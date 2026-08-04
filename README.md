@@ -113,8 +113,8 @@ cargo run --release --bin sparse_cml -- \
 (PMU) counters are requested directly with Linux `perf_event_open`; unavailable counters
 are printed as `NA`, never replaced with timers under hardware labels.
 
-See `NIGHTROAD_REVIEW.md` and `docs/nightroad_gemma4_31b.tex` for definitions, evidence,
-loss trajectories, limitations, and the experiment grid.
+See `docs/nightroad_gemma4_31b.tex` for definitions, evidence, loss trajectories,
+limitations, and the experiment grid.
 
 `docs/cross_path_bridge_sampler.md` defines the bridge mixture and
 `scripts/run_bridge_lint.sh` runs its 52.43M-ambient/1M-active real-corpus lint arm.
