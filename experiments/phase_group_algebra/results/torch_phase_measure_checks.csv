@@ -1,0 +1,7 @@
+metric,value
+dense_convolution_relative_error,2.7775588486039344e-14
+translation_relative_error,1.3475304560004834e-14
+finite_difference_relative_error,9.237844226493766e-15
+stream_vectorized_relative_error,2.668845328483714e-16
+jvp_relative_error,3.48526260642145e-10
+hvp_relative_error,3.7029826920811725e-10

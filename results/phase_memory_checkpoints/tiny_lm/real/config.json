@@ -1,0 +1,20 @@
+{
+  "corpus": "corpora/carter_turns_24h_grouped_v1_20260729T1514NYC_690ed1564c8b.jsonl",
+  "out": "results/phase_memory_lm_real",
+  "models": [
+    "real_linear"
+  ],
+  "seed": 71,
+  "steps": 300,
+  "batch": 12,
+  "seq": 64,
+  "d_model": 48,
+  "address": 8,
+  "value": 16,
+  "modes": 2,
+  "local_window": 8,
+  "lr": 0.002,
+  "eval_batches": 25,
+  "threads": 1,
+  "bytes": 10307
+}

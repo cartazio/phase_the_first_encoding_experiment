@@ -1,0 +1,13 @@
+{"model": "real_linear", "step": 1, "train_nats": 5.543639659881592, "elapsed_seconds": 0.06373413400069694}
+{"model": "real_linear", "step": 25, "train_nats": 3.2229883670806885, "elapsed_seconds": 1.3233920829989074}
+{"model": "real_linear", "step": 50, "train_nats": 2.9581708908081055, "elapsed_seconds": 2.6396702679994632}
+{"model": "real_linear", "step": 75, "train_nats": 2.7404754161834717, "elapsed_seconds": 3.9376710369979264}
+{"model": "real_linear", "step": 100, "train_nats": 2.715721845626831, "elapsed_seconds": 5.321979224998358}
+{"model": "real_linear", "step": 125, "train_nats": 2.6835358142852783, "elapsed_seconds": 6.619739251000283}
+{"model": "real_linear", "step": 150, "train_nats": 2.660815954208374, "elapsed_seconds": 7.974757412001054}
+{"model": "real_linear", "step": 175, "train_nats": 2.6147046089172363, "elapsed_seconds": 9.34164809700087}
+{"model": "real_linear", "step": 200, "train_nats": 2.616946220397949, "elapsed_seconds": 10.618376477999846}
+{"model": "real_linear", "step": 225, "train_nats": 2.492835760116577, "elapsed_seconds": 11.974692403000518}
+{"model": "real_linear", "step": 250, "train_nats": 2.435941696166992, "elapsed_seconds": 13.264763236998988}
+{"model": "real_linear", "step": 275, "train_nats": 2.432008743286133, "elapsed_seconds": 14.493489483000303}
+{"model": "real_linear", "step": 300, "train_nats": 2.4359874725341797, "elapsed_seconds": 15.772432055000536}

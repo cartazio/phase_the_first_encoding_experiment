@@ -1,0 +1,83 @@
+{
+  "cpp": {
+    "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "flags": [
+      "-std=c++20",
+      "-O3",
+      "-march=native",
+      "-DNDEBUG"
+    ],
+    "independent_runs": 5,
+    "pinned_cpu": 2,
+    "timed_repetitions_per_case": 17,
+    "warmups_per_case": 4
+  },
+  "mechanism_latest": {
+    "address_real_scalars": 32,
+    "batch_size": 128,
+    "evaluation_batches": 30,
+    "evaluation_collision_probabilities": [
+      0.0,
+      0.1,
+      0.25,
+      0.5
+    ],
+    "learning_rate": 0.005,
+    "local_window": 8,
+    "seeds": [
+      11,
+      23,
+      47
+    ],
+    "steps": 900,
+    "train_collision_probability": 0.15,
+    "value_width": 8,
+    "writes": 24
+  },
+  "mechanism_relation": {
+    "address_real_scalars": 32,
+    "batch_size": 256,
+    "character_frequency": [
+      1,
+      3,
+      5
+    ],
+    "evaluation_batches": 30,
+    "group": "Z_8^3",
+    "learning_rate": 0.005,
+    "seeds": [
+      11,
+      23,
+      47
+    ],
+    "steps": 1600,
+    "test_writes": 32,
+    "train_writes": 8,
+    "value_width": 8
+  },
+  "python": {
+    "torch_version": "2.10.0+cpu",
+    "version": "3.13.5"
+  },
+  "rust_validation": {
+    "cargo_available": false,
+    "rustc_available": false,
+    "status": "source and delimiter audit only; not compiled in this environment"
+  },
+  "source_archive_sha256": "febc13762f1a8f6ddbe4dfab32c361c068905fa4d473e9deff793d4680b6ccf4",
+  "tiny_byte_lm": {
+    "batch_size": 12,
+    "complex_address_width": 8,
+    "corpus_bytes_after_extraction": 10307,
+    "d_model": 48,
+    "evaluation_batches": 25,
+    "learning_rate": 0.002,
+    "local_window": 8,
+    "modes": 2,
+    "seed": 71,
+    "sequence_length": 64,
+    "steps": 300,
+    "value_width": 16
+  }
+}

@@ -1,0 +1,2 @@
+model,parameters,steps,train_seconds,ms_per_step,validation_nats_per_byte,validation_bits_per_byte
+amp_phase,25668,300,11.463697136998235,38.212323789994116,2.481180944442749,3.5795874440957487

@@ -1,0 +1,107 @@
+{
+  "exact_algebra": {
+    "cyclic_identity_accuracy": 1.0,
+    "cyclic_all_pair_add_accuracy": 1.0,
+    "cyclic_all_pair_sub_accuracy": 1.0,
+    "cyclic_emphasis_invariance_accuracy": 1.0,
+    "crt_modulus": 1155,
+    "crt_identity_accuracy": 1.0,
+    "crt_all_pair_integer_sum_accuracy": 1.0,
+    "crt_all_pair_signed_diff_accuracy": 1.0
+  },
+  "pair_generalization": {
+    "fixed_phase_concat_mlp": {
+      "mean": 0.4836658296130952,
+      "std": 0.016641724706612748
+    },
+    "learned_embedding_mlp": {
+      "mean": 0.0019008091517857002,
+      "std": 6.975446428569994e-05
+    },
+    "phase_product_linear": {
+      "mean": 0.9850086030505952,
+      "std": 0.009419957747347548
+    },
+    "phase_product_prototype": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "random_code_product_linear": {
+      "mean": 0.005975632440476133,
+      "std": 0.00018646548237938803
+    }
+  },
+  "noise_accuracy_sigma_0_05": {
+    "one_phase": 0.19412,
+    "four_harmonics": 0.97586,
+    "eight_harmonics": 1.0
+  },
+  "byte_lm_bits_per_byte": {
+    "fixed_phase_carrier": {
+      "mean": 3.634812577562716,
+      "std": 0.030639546653471798
+    },
+    "fixed_phase_plus_deltas": {
+      "mean": 3.66703524989475,
+      "std": 0.026373673714161737
+    },
+    "fixed_random_carrier": {
+      "mean": 3.7874317046312584,
+      "std": 0.03002485142594386
+    },
+    "learned_embedding": {
+      "mean": 3.4099544654977927,
+      "std": 0.07712789137985868
+    }
+  },
+  "prefix_100m": {
+    "float32": {
+      "n": 100000000,
+      "phase_checksum": 109,
+      "uint8_checksum": 121,
+      "correct": 0,
+      "update_ns_per_byte": 13.741152,
+      "decode_ns": 1442.0,
+      "state_bytes": 64,
+      "snap_period": 0
+    },
+    "float32_snap1024": {
+      "n": 100000000,
+      "phase_checksum": 121,
+      "uint8_checksum": 121,
+      "correct": 1,
+      "update_ns_per_byte": 15.920497,
+      "decode_ns": 1452.0,
+      "state_bytes": 64,
+      "snap_period": 1024
+    },
+    "float32_snap256": {
+      "n": 100000000,
+      "phase_checksum": 121,
+      "uint8_checksum": 121,
+      "correct": 1,
+      "update_ns_per_byte": 20.02395,
+      "decode_ns": 1722.0,
+      "state_bytes": 64,
+      "snap_period": 256
+    },
+    "float64": {
+      "n": 100000000,
+      "phase_checksum": 121,
+      "uint8_checksum": 121,
+      "correct": 1,
+      "update_ns_per_byte": 5.540516,
+      "decode_ns": 1743.0,
+      "state_bytes": 128,
+      "snap_period": 0
+    }
+  },
+  "coherence_bottom_decile_accuracy": 0.1108,
+  "coherence_top_decile_accuracy": 1.0,
+  "environment": {
+    "python": "3.13.5",
+    "torch": "2.10.0+cpu",
+    "machine": "x86_64",
+    "processor": ""
+  }
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "model": "real_linear",
+    "real_parameter_scalars": 2305,
+    "directional_autograd": 0.0003163375658914447,
+    "directional_finite_difference": 0.0003159046173095703,
+    "directional_relative_error": 0.0013686284164649053,
+    "hvp_relative_error": 4.130869638174772e-05,
+    "forward_median_us": 97.02399984234944,
+    "forward_backward_median_us": 494.02399963582866,
+    "hvp_median_us": 1347.5619998644106,
+    "backward_over_forward": 5.091771112699427,
+    "hvp_over_forward": 13.88895533119653
+  },
+  {
+    "model": "complex_raw",
+    "real_parameter_scalars": 800,
+    "directional_autograd": -0.010285021737217903,
+    "directional_finite_difference": -0.010281801223754883,
+    "directional_relative_error": 0.00031312655872825344,
+    "hvp_relative_error": 2.5674369680928066e-05,
+    "forward_median_us": 211.66500300751068,
+    "forward_backward_median_us": 562.4359982903115,
+    "hvp_median_us": 1281.6140006179921,
+    "backward_over_forward": 2.6571988297486957,
+    "hvp_over_forward": 6.054916884736564
+  },
+  {
+    "model": "amp_phase",
+    "real_parameter_scalars": 800,
+    "directional_autograd": 0.002264418639242649,
+    "directional_finite_difference": 0.0022649765014648438,
+    "directional_relative_error": 0.0002462993421052632,
+    "hvp_relative_error": 9.75288639892824e-05,
+    "forward_median_us": 239.64600040926598,
+    "forward_backward_median_us": 696.4650019654073,
+    "hvp_median_us": 1809.068999136798,
+    "backward_over_forward": 2.906224183904545,
+    "hvp_over_forward": 7.548922143692284
+  },
+  {
+    "model": "phase_local",
+    "real_parameter_scalars": 803,
+    "directional_autograd": -0.17602556943893433,
+    "directional_finite_difference": -0.1760244369506836,
+    "directional_relative_error": 6.433657646114291e-06,
+    "hvp_relative_error": 6.266265700105578e-05,
+    "forward_median_us": 686.9710014143493,
+    "forward_backward_median_us": 1944.2500015429687,
+    "hvp_median_us": 5390.416001318954,
+    "backward_over_forward": 2.830177689509614,
+    "hvp_over_forward": 7.846642711586166
+  }
+]

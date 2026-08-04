@@ -1,0 +1,10 @@
+{
+  "cyclic_identity_accuracy": 1.0,
+  "cyclic_all_pair_add_accuracy": 1.0,
+  "cyclic_all_pair_sub_accuracy": 1.0,
+  "cyclic_emphasis_invariance_accuracy": 1.0,
+  "crt_modulus": 1155,
+  "crt_identity_accuracy": 1.0,
+  "crt_all_pair_integer_sum_accuracy": 1.0,
+  "crt_all_pair_signed_diff_accuracy": 1.0
+}

@@ -1,0 +1,9 @@
+{
+  "complex_vs_explicit_real_pair_key_grad_max_abs_error": 9.5367431640625e-07,
+  "complex_vs_explicit_real_pair_max_abs_error": 3.7242173220874975e-06,
+  "complex_vs_explicit_real_pair_query_grad_max_abs_error": 2.1324806311895372e-06,
+  "complex_vs_explicit_real_pair_value_grad_max_abs_error": 1.0728836059570312e-06,
+  "phase_positive_rescaling_invariance_max_abs_error": 4.629251634469256e-06,
+  "real_scalar_state_complex": 110,
+  "real_scalar_state_explicit_pair": 110
+}

@@ -1,0 +1,10 @@
+Execution environment used for selected evidence:
+- OS: Linux x86_64, kernel 6.12.13, KVM guest
+- CPU: AMD EPYC 9V74, 5 visible single-threaded cores
+- Python: 3.13.5
+- PyTorch: 2.10.0+cpu
+- C++: g++ with -O3 -march=native -std=c++20
+- Seeds: 17, 41, 89
+- Pair split: 8192 train pairs, 57344 unseen test pairs
+- Pair optimization: 2500 AdamW updates
+- Byte-model smoke: 300 AdamW updates, 16-byte context, about 2 MB corpus

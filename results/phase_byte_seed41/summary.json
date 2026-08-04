@@ -1,0 +1,28 @@
+{
+  "exact_algebra": {
+    "cyclic_identity_accuracy": 1.0,
+    "cyclic_all_pair_add_accuracy": 1.0,
+    "cyclic_all_pair_sub_accuracy": 1.0,
+    "cyclic_emphasis_invariance_accuracy": 1.0,
+    "crt_modulus": 1155,
+    "crt_identity_accuracy": 1.0,
+    "crt_all_pair_integer_sum_accuracy": 1.0,
+    "crt_all_pair_signed_diff_accuracy": 1.0
+  },
+  "mean_unseen_pair_accuracy": {
+    "fixed_phase_concat_mlp": 0.36197335379464285,
+    "learned_embedding_mlp": 0.0016741071428571428,
+    "phase_product_linear": 0.8316650390625,
+    "random_code_product_linear": 0.006016322544642857
+  },
+  "noise_accuracy_at_sigma_0_05": {
+    "one_phase": 0.19412,
+    "four_harmonics": 0.97586,
+    "eight_harmonics": 1.0
+  },
+  "mean_validation_bits_per_byte": {
+    "fixed_phase_carrier": 3.657395762766387,
+    "fixed_random_carrier": 3.82184170391176,
+    "learned_embedding": 3.497086752498796
+  }
+}

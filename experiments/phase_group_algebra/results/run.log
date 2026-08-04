@@ -1,0 +1,3 @@
+threads=5 group_size=1133927
+all laws PASS; sink=150088527
+exact full-group convolution seconds=0.417489

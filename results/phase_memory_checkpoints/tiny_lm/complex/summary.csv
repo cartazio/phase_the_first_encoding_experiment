@@ -1,0 +1,2 @@
+model,parameters,steps,train_seconds,ms_per_step,validation_nats_per_byte,validation_bits_per_byte
+complex_raw,25668,300,11.52669192599933,38.42230641999777,2.473246307373047,3.568140182544036
