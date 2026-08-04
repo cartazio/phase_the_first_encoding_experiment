@@ -1,0 +1,284 @@
+{
+  "author": "Carter Schonwald",
+  "block_transports": [
+    {
+      "kind": "native_polar"
+    }
+  ],
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "corpus": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+  "corpus_sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e",
+  "cuda_version": "13.0",
+  "deterministic_runtime": {
+    "algorithms_enabled": true,
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "debug_mode": 2,
+    "warn_only": false
+  },
+  "device": "cuda",
+  "experiment_root": "b63086c2b2a6e3a6660d0d60922934cbdb66579c0da1a711e00f82cd90a60f09",
+  "phase_lane_layouts": [
+    {
+      "kind": "semantic_only"
+    }
+  ],
+  "results": [
+    {
+      "block_transport": {
+        "kind": "native_polar"
+      },
+      "block_transport_diagnostics": [],
+      "curve": [
+        {
+          "gradient_norm": 5.990744113922119,
+          "step": 1,
+          "train_bits_per_byte": 8.940444496528539,
+          "train_nats_per_byte": 6.1970438957214355
+        },
+        {
+          "gradient_norm": 0.9666827321052551,
+          "step": 25,
+          "train_bits_per_byte": 5.912969915844396,
+          "train_nats_per_byte": 4.09855842590332
+        },
+        {
+          "gradient_norm": 0.7672500610351562,
+          "step": 50,
+          "train_bits_per_byte": 5.4999738737501636,
+          "train_nats_per_byte": 3.812291383743286
+        },
+        {
+          "gradient_norm": 0.9833977222442627,
+          "step": 75,
+          "train_bits_per_byte": 5.382188459619053,
+          "train_nats_per_byte": 3.7306487560272217
+        },
+        {
+          "gradient_norm": 1.570738673210144,
+          "step": 100,
+          "train_bits_per_byte": 5.2690300667267564,
+          "train_nats_per_byte": 3.6522133350372314
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.851186876591948,
+          8.80530809671718,
+          8.818142130055167
+        ],
+        "batch_nats_per_byte": [
+          6.1351752281188965,
+          6.103374481201172,
+          6.112270355224609
+        ],
+        "bits_per_byte": 8.824879034454765,
+        "byte_accuracy": 0.023871527777777776,
+        "nats_per_byte": 6.116940021514893
+      },
+      "model": "phase_coupled",
+      "parameters": 306061,
+      "seconds": 4.011713320971467,
+      "seeds": {
+        "codec_initialization": 172815486456910162,
+        "initial_validation_sampler": 274230328134674354,
+        "paired_training_sampler": 4576568379622410840,
+        "test_evaluation_sampler": 4226904877025148595,
+        "training_evaluation_sampler": 750119436281497767,
+        "transformer_initialization": 4303455946888776905,
+        "validation_evaluation_sampler": 2803055561885020577
+      },
+      "steps": 100,
+      "steps_per_second": 24.92700549594213,
+      "test": {
+        "batch_bits_per_byte": [
+          5.4863260185082945,
+          5.593513173762634,
+          5.41713808599679,
+          5.4571460661017035,
+          5.550537804999734,
+          5.444072288948414,
+          5.3712713449075835,
+          5.3429506178247035,
+          5.515068103085788,
+          5.651992434535515,
+          5.538205617036966,
+          5.3605138300961155
+        ],
+        "batch_nats_per_byte": [
+          3.8028314113616943,
+          3.8771278858184814,
+          3.7548739910125732,
+          3.7826054096221924,
+          3.847339630126953,
+          3.773543357849121,
+          3.723081588745117,
+          3.703451156616211,
+          3.82275390625,
+          3.9176626205444336,
+          3.838791608810425,
+          3.715625047683716
+        ],
+        "bits_per_byte": 5.477394615483687,
+        "byte_accuracy": 0.2781032986111111,
+        "nats_per_byte": 3.796640634536743
+      },
+      "token_codec": {
+        "context_complex_lanes": 32,
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_typed_context",
+        "mode": "typed_context",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 9.737586975097656
+      },
+      "token_embedding": "etf16_typed_context",
+      "train": {
+        "batch_bits_per_byte": [
+          5.247491647463302,
+          5.106173503249332,
+          5.061520959675217,
+          5.185744716324027,
+          5.1954252757757935,
+          5.194134373998417,
+          5.126845129952438,
+          5.236875502390842,
+          5.35601992342907,
+          5.259695536368526,
+          5.1990713079740845,
+          5.123064951286473
+        ],
+        "batch_nats_per_byte": [
+          3.63728404045105,
+          3.539329767227173,
+          3.5083789825439453,
+          3.594484329223633,
+          3.601194381713867,
+          3.600299596786499,
+          3.5536582469940186,
+          3.629925489425659,
+          3.712510108947754,
+          3.6457431316375732,
+          3.6037216186523438,
+          3.5510380268096924
+        ],
+        "bits_per_byte": 5.191005235657293,
+        "byte_accuracy": 0.3103841145833333,
+        "nats_per_byte": 3.5981306433677673
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          5.348672480618909,
+          5.222656320782807,
+          5.348719603865246,
+          5.297822026273001,
+          5.188719328253351,
+          5.326817613277867,
+          5.207608870728216,
+          5.541332261629652,
+          5.291136716668662,
+          5.348135206817614,
+          5.324334183799408,
+          5.304261400686606
+        ],
+        "batch_nats_per_byte": [
+          3.7074172496795654,
+          3.6200695037841797,
+          3.7074499130249023,
+          3.672170400619507,
+          3.596546173095703,
+          3.6922686100006104,
+          3.6096394062042236,
+          3.840958833694458,
+          3.667536497116089,
+          3.707044839859009,
+          3.690547227859497,
+          3.676633834838867
+        ],
+        "bits_per_byte": 5.312518001116778,
+        "byte_accuracy": 0.2883029513888889,
+        "nats_per_byte": 3.682356874148051
+      }
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "7ce7932bf6924874edf9f1bcc7a924cfd7d24498fbf03cf4e979b0eb4fdb567e",
+  "split_documents": {
+    "test": 1,
+    "train": 5,
+    "val": 1
+  },
+  "task": "prose",
+  "token_codecs": [
+    {
+      "context_complex_lanes": 32,
+      "context_lane_plan": {
+        "flags": [
+          "document_start",
+          "line_start",
+          "paragraph_start",
+          "word_start",
+          "after_sentence_terminal",
+          "indentation",
+          "utf8_continuation",
+          "ascii_uppercase"
+        ],
+        "line_harmonics": 4,
+        "paragraph_harmonics": 4,
+        "position_harmonics": 8,
+        "reserved_constant_lanes": 8
+      },
+      "initial_logit_scale": 8.0,
+      "kind": "etf16_typed_context",
+      "mode": "typed_context",
+      "semantic_complex_lanes": 16,
+      "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+      "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+    }
+  ],
+  "token_embedding": "etf16_typed_context",
+  "torch_version": "2.13.0+cu130"
+}
