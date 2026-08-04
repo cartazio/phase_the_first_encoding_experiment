@@ -24,8 +24,11 @@ from zoneinfo import ZoneInfo
 
 AUTHOR = "Carter Schonwald"
 ARTIFACT_VERSION = 2
+TRANSFORMER_SCHEMA_VERSION = 10
 EQUALITY_BAND_BPB = 1e-4
 MINIMUM_SCIENTIFIC_UPDATES = 1_000
+FLOAT_RELATIVE_TOLERANCE = 1e-12
+FLOAT_ABSOLUTE_TOLERANCE = 1e-12
 
 type Factor = Literal["position", "line", "paragraph", "flags"]
 type Resolution = Literal["equal_within_band", "separated_at_observed_root"]
@@ -50,6 +53,82 @@ PAIRED_SCREEN_SEED_NAMES: tuple[str, ...] = (
     "initial_validation_sampler",
     "training_evaluation_sampler",
     "validation_evaluation_sampler",
+)
+V10_ENVELOPE_KEYS = frozenset(
+    {
+        "author",
+        "task",
+        "experiment_root",
+        "device",
+        "deterministic_runtime",
+        "torch_version",
+        "cuda_version",
+        "source_sha3_256",
+        "config",
+        "study",
+        "evidence_tier",
+        "training",
+        "evaluation",
+        "sequence_length",
+        "token_embedding",
+        "context_factor_order",
+        "context_arms",
+        "phase_lane_layouts",
+        "token_codecs",
+        "block_transports",
+        "inputs",
+        "results",
+    }
+)
+V10_STUDY_KEYS = frozenset(
+    {
+        "stage",
+        "optimizer_updates",
+        "primary_update",
+        "validation_updates",
+        "test_policy",
+    }
+)
+V10_EVALUATION_PLAN_KEYS = frozenset(
+    {
+        "batches",
+        "validation_checkpoint_steps",
+        "primary_step",
+        "test_policy",
+    }
+)
+V10_EVALUATION_KEYS = frozenset(
+    {
+        "nats_per_byte",
+        "bits_per_byte",
+        "byte_accuracy",
+        "batch_nats_per_byte",
+        "batch_bits_per_byte",
+    }
+)
+V10_CHECKPOINT_KEYS = frozenset({"step", "evaluation"})
+V10_SCREEN_RESULT_KEYS = frozenset(
+    {
+        "model",
+        "study",
+        "seeds",
+        "token_embedding",
+        "token_codec",
+        "token_codec_diagnostics",
+        "block_transport",
+        "block_transport_diagnostics",
+        "training_block_transport_trace",
+        "parameters",
+        "steps",
+        "synchronized_training_update_seconds",
+        "synchronized_training_updates_per_second",
+        "timing_protocol",
+        "initial_validation",
+        "train",
+        "validation",
+        "validation_curve",
+        "curve",
+    }
 )
 
 
@@ -101,6 +180,19 @@ def require_key(mapping: Mapping[str, object], key: str, context: str) -> object
     return mapping[key]
 
 
+def require_exact_keys(
+    mapping: Mapping[str, object], expected: frozenset[str], context: str
+) -> None:
+    observed = frozenset(mapping)
+    if observed != expected:
+        missing = sorted(expected - observed)
+        unexpected = sorted(observed - expected)
+        raise ValueError(
+            f"{context} does not match the v{TRANSFORMER_SCHEMA_VERSION} schema: "
+            f"missing={missing}, unexpected={unexpected}"
+        )
+
+
 def require_string_tuple(value: object, context: str) -> tuple[str, ...]:
     return tuple(
         require_string(item, f"{context}[{index}]")
@@ -126,34 +218,95 @@ def arm_bits(arm_id: str) -> ArmBits:
     )
 
 
-def canonical_json_value(value: object) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"))
-
-
 @dataclass(frozen=True, slots=True)
 class Evaluation:
+    nats_per_byte: float
     bits_per_byte: float
+    byte_accuracy: float
+    batch_nats_per_byte: tuple[float, ...]
     batch_bits_per_byte: tuple[float, ...]
     raw: dict[str, object]
 
     @classmethod
     def parse(cls, value: object, context: str) -> Evaluation:
         raw = require_mapping(value, context)
+        require_exact_keys(raw, V10_EVALUATION_KEYS, context)
+        nats_per_byte = require_number(
+            require_key(raw, "nats_per_byte", context),
+            f"{context}.nats_per_byte",
+        )
         bits_per_byte = require_number(
             require_key(raw, "bits_per_byte", context),
             f"{context}.bits_per_byte",
         )
-        batch_values = require_sequence(
+        byte_accuracy = require_number(
+            require_key(raw, "byte_accuracy", context),
+            f"{context}.byte_accuracy",
+        )
+        if not 0.0 <= byte_accuracy <= 1.0:
+            raise ValueError(f"{context}.byte_accuracy must lie in [0, 1]")
+        batch_nats_values = require_sequence(
+            require_key(raw, "batch_nats_per_byte", context),
+            f"{context}.batch_nats_per_byte",
+        )
+        batch_bits_values = require_sequence(
             require_key(raw, "batch_bits_per_byte", context),
             f"{context}.batch_bits_per_byte",
         )
+        batch_nats_per_byte = tuple(
+            require_number(item, f"{context}.batch_nats_per_byte[{index}]")
+            for index, item in enumerate(batch_nats_values)
+        )
         batch_bits_per_byte = tuple(
             require_number(item, f"{context}.batch_bits_per_byte[{index}]")
-            for index, item in enumerate(batch_values)
+            for index, item in enumerate(batch_bits_values)
         )
-        if not batch_bits_per_byte:
-            raise ValueError(f"{context} must contain at least one evaluation batch")
-        return cls(bits_per_byte, batch_bits_per_byte, raw)
+        if not batch_nats_per_byte or len(batch_nats_per_byte) != len(
+            batch_bits_per_byte
+        ):
+            raise ValueError(
+                f"{context} must contain equal nonzero nats/bits batch arrays"
+            )
+        expected_bits = nats_per_byte / math.log(2.0)
+        if not math.isclose(
+            bits_per_byte,
+            expected_bits,
+            rel_tol=FLOAT_RELATIVE_TOLERANCE,
+            abs_tol=FLOAT_ABSOLUTE_TOLERANCE,
+        ):
+            raise ValueError(f"{context} aggregate nats/bits disagree")
+        for index, (batch_nats, batch_bits) in enumerate(
+            zip(batch_nats_per_byte, batch_bits_per_byte, strict=True)
+        ):
+            if not math.isclose(
+                batch_bits,
+                batch_nats / math.log(2.0),
+                rel_tol=FLOAT_RELATIVE_TOLERANCE,
+                abs_tol=FLOAT_ABSOLUTE_TOLERANCE,
+            ):
+                raise ValueError(f"{context} batch {index} nats/bits disagree")
+        mean_nats = sum(batch_nats_per_byte) / len(batch_nats_per_byte)
+        mean_bits = sum(batch_bits_per_byte) / len(batch_bits_per_byte)
+        if not math.isclose(
+            nats_per_byte,
+            mean_nats,
+            rel_tol=FLOAT_RELATIVE_TOLERANCE,
+            abs_tol=FLOAT_ABSOLUTE_TOLERANCE,
+        ) or not math.isclose(
+            bits_per_byte,
+            mean_bits,
+            rel_tol=FLOAT_RELATIVE_TOLERANCE,
+            abs_tol=FLOAT_ABSOLUTE_TOLERANCE,
+        ):
+            raise ValueError(f"{context} aggregate does not equal its batch mean")
+        return cls(
+            nats_per_byte,
+            bits_per_byte,
+            byte_accuracy,
+            batch_nats_per_byte,
+            batch_bits_per_byte,
+            raw,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +318,7 @@ class ValidationCheckpoint:
     @classmethod
     def parse(cls, value: object, context: str) -> ValidationCheckpoint:
         raw = require_mapping(value, context)
+        require_exact_keys(raw, V10_CHECKPOINT_KEYS, context)
         step = require_int(require_key(raw, "step", context), f"{context}.step")
         evaluation = Evaluation.parse(
             require_key(raw, "evaluation", context), f"{context}.evaluation"
@@ -180,10 +334,13 @@ class ContextArmResult:
     parameters: int
     seeds: dict[str, int]
     block_transport: dict[str, object]
-    codec_invariant: str
+    token_codec: dict[str, object]
+    codec_invariant: dict[str, object]
     initial_validation: Evaluation
+    training_evaluation: Evaluation
     primary_validation: Evaluation
     checkpoints: tuple[ValidationCheckpoint, ...]
+    raw: dict[str, object]
 
     @classmethod
     def parse(
@@ -201,33 +358,45 @@ class ContextArmResult:
         raw = require_mapping(value, context)
         if "test" in raw:
             raise ValueError(f"{context} opened test during a screen")
-        if require_string(
-            require_key(raw, "token_embedding", context),
-            f"{context}.token_embedding",
-        ) != "etf16_context32":
+        require_exact_keys(raw, V10_SCREEN_RESULT_KEYS, context)
+        if (
+            require_string(
+                require_key(raw, "token_embedding", context),
+                f"{context}.token_embedding",
+            )
+            != "etf16_context32"
+        ):
             raise ValueError(f"{context} is not an etf16_context32 arm")
         result_study = require_mapping(
             require_key(raw, "study", context), f"{context}.study"
         )
+        require_exact_keys(result_study, V10_STUDY_KEYS, f"{context}.study")
         if result_study != expected_study:
             raise ValueError(f"{context} study does not match the envelope")
-        if require_string(
-            require_key(result_study, "test_policy", f"{context}.study"),
-            f"{context}.study.test_policy",
-        ) != "omitted":
+        if (
+            require_string(
+                require_key(result_study, "test_policy", f"{context}.study"),
+                f"{context}.study.test_policy",
+            )
+            != "omitted"
+        ):
             raise ValueError(f"{context} study did not seal test")
-        if require_int(
-            require_key(raw, "steps", context), f"{context}.steps"
-        ) != expected_steps:
+        if (
+            require_int(require_key(raw, "steps", context), f"{context}.steps")
+            != expected_steps
+        ):
             raise ValueError(f"{context} optimizer step count differs")
 
         codec = require_mapping(
             require_key(raw, "token_codec", context), f"{context}.token_codec"
         )
-        if require_string(
-            require_key(codec, "kind", f"{context}.token_codec"),
-            f"{context}.token_codec.kind",
-        ) != "etf16_context32":
+        if (
+            require_string(
+                require_key(codec, "kind", f"{context}.token_codec"),
+                f"{context}.token_codec.kind",
+            )
+            != "etf16_context32"
+        ):
             raise ValueError(f"{context} codec kind differs")
         arm_id = require_string(
             require_key(codec, "context_arm_id", f"{context}.token_codec"),
@@ -253,10 +422,13 @@ class ContextArmResult:
         )
         if codec_order != FACTOR_ORDER:
             raise ValueError(f"{context} codec factor order differs")
-        if require_string(
-            require_key(codec, "off_semantics", f"{context}.token_codec"),
-            f"{context}.token_codec.off_semantics",
-        ) != "zero_phase_same_radius":
+        if (
+            require_string(
+                require_key(codec, "off_semantics", f"{context}.token_codec"),
+                f"{context}.token_codec.off_semantics",
+            )
+            != "zero_phase_same_radius"
+        ):
             raise ValueError(f"{context} codec off semantics differ")
         codec_common = {
             key: item
@@ -293,9 +465,7 @@ class ContextArmResult:
             require_key(raw, "validation", context), f"{context}.validation"
         )
         primary_matches = tuple(
-            checkpoint
-            for checkpoint in checkpoints
-            if checkpoint.step == primary_step
+            checkpoint for checkpoint in checkpoints if checkpoint.step == primary_step
         )
         if len(primary_matches) != 1:
             raise ValueError(f"{context} has no unique primary checkpoint")
@@ -305,9 +475,15 @@ class ContextArmResult:
             require_key(raw, "initial_validation", context),
             f"{context}.initial_validation",
         )
-        model = require_string(
-            require_key(raw, "model", context), f"{context}.model"
+        expected_initial_batches = max(2, expected_eval_batches // 4)
+        if len(initial_validation.batch_bits_per_byte) != expected_initial_batches:
+            raise ValueError(f"{context} initial validation batch count differs")
+        training_evaluation = Evaluation.parse(
+            require_key(raw, "train", context), f"{context}.train"
         )
+        if len(training_evaluation.batch_bits_per_byte) != expected_eval_batches:
+            raise ValueError(f"{context} training evaluation batch count differs")
+        model = require_string(require_key(raw, "model", context), f"{context}.model")
         parameters = require_int(
             require_key(raw, "parameters", context), f"{context}.parameters"
         )
@@ -324,10 +500,13 @@ class ContextArmResult:
             parameters=parameters,
             seeds=seeds,
             block_transport=block_transport,
-            codec_invariant=canonical_json_value(codec_common),
+            token_codec=codec,
+            codec_invariant=codec_common,
             initial_validation=initial_validation,
+            training_evaluation=training_evaluation,
             primary_validation=primary_validation,
             checkpoints=checkpoints,
+            raw=raw,
         )
 
     def checkpoint(self, step: int) -> ValidationCheckpoint:
@@ -339,7 +518,9 @@ class ContextArmResult:
     def raw_validation_payload(self) -> dict[str, object]:
         return {
             "initial_validation": self.initial_validation.raw,
-            "validation_curve": tuple(checkpoint.raw for checkpoint in self.checkpoints),
+            "validation_curve": tuple(
+                checkpoint.raw for checkpoint in self.checkpoints
+            ),
             "primary_validation": self.primary_validation.raw,
         }
 
@@ -369,23 +550,34 @@ class ScreenCube:
         value: object,
     ) -> ScreenCube:
         envelope = require_mapping(value, "envelope")
-        if require_string(
-            require_key(envelope, "author", "envelope"), "envelope.author"
-        ) != AUTHOR:
+        require_exact_keys(envelope, V10_ENVELOPE_KEYS, "envelope")
+        if (
+            require_string(
+                require_key(envelope, "author", "envelope"), "envelope.author"
+            )
+            != AUTHOR
+        ):
             raise ValueError("screen author differs")
-        if require_string(
-            require_key(envelope, "task", "envelope"), "envelope.task"
-        ) != "prose":
+        if (
+            require_string(require_key(envelope, "task", "envelope"), "envelope.task")
+            != "prose"
+        ):
             raise ValueError("context-factor analysis requires a prose envelope")
-        if require_string(
-            require_key(envelope, "evidence_tier", "envelope"),
-            "envelope.evidence_tier",
-        ) != "scientific_screen":
+        if (
+            require_string(
+                require_key(envelope, "evidence_tier", "envelope"),
+                "envelope.evidence_tier",
+            )
+            != "scientific_screen"
+        ):
             raise ValueError("context-factor analysis requires scientific_screen")
-        if require_string(
-            require_key(envelope, "token_embedding", "envelope"),
-            "envelope.token_embedding",
-        ) != "etf16_context32":
+        if (
+            require_string(
+                require_key(envelope, "token_embedding", "envelope"),
+                "envelope.token_embedding",
+            )
+            != "etf16_context32"
+        ):
             raise ValueError("envelope token embedding differs")
         factor_order = require_string_tuple(
             require_key(envelope, "context_factor_order", "envelope"),
@@ -403,15 +595,22 @@ class ScreenCube:
         study = require_mapping(
             require_key(envelope, "study", "envelope"), "envelope.study"
         )
-        if require_string(
-            require_key(study, "stage", "envelope.study"),
-            "envelope.study.stage",
-        ) != "screen":
+        require_exact_keys(study, V10_STUDY_KEYS, "envelope.study")
+        if (
+            require_string(
+                require_key(study, "stage", "envelope.study"),
+                "envelope.study.stage",
+            )
+            != "screen"
+        ):
             raise ValueError("analysis accepts only a screen study")
-        if require_string(
-            require_key(study, "test_policy", "envelope.study"),
-            "envelope.study.test_policy",
-        ) != "omitted":
+        if (
+            require_string(
+                require_key(study, "test_policy", "envelope.study"),
+                "envelope.study.test_policy",
+            )
+            != "omitted"
+        ):
             raise ValueError("screen study did not seal test")
         optimizer_updates = require_int(
             require_key(study, "optimizer_updates", "envelope.study"),
@@ -438,30 +637,43 @@ class ScreenCube:
         training = require_mapping(
             require_key(envelope, "training", "envelope"), "envelope.training"
         )
-        if require_int(
-            require_key(training, "steps", "envelope.training"),
-            "envelope.training.steps",
-        ) != optimizer_updates:
+        if (
+            require_int(
+                require_key(training, "steps", "envelope.training"),
+                "envelope.training.steps",
+            )
+            != optimizer_updates
+        ):
             raise ValueError("training steps do not match study")
         evaluation = require_mapping(
             require_key(envelope, "evaluation", "envelope"), "envelope.evaluation"
         )
-        if require_string(
-            require_key(evaluation, "test_policy", "envelope.evaluation"),
-            "envelope.evaluation.test_policy",
-        ) != "omitted":
+        require_exact_keys(evaluation, V10_EVALUATION_PLAN_KEYS, "envelope.evaluation")
+        if (
+            require_string(
+                require_key(evaluation, "test_policy", "envelope.evaluation"),
+                "envelope.evaluation.test_policy",
+            )
+            != "omitted"
+        ):
             raise ValueError("screen evaluation did not seal test")
-        if require_int_tuple(
-            require_key(
-                evaluation, "validation_checkpoint_steps", "envelope.evaluation"
-            ),
-            "envelope.evaluation.validation_checkpoint_steps",
-        ) != checkpoint_steps:
+        if (
+            require_int_tuple(
+                require_key(
+                    evaluation, "validation_checkpoint_steps", "envelope.evaluation"
+                ),
+                "envelope.evaluation.validation_checkpoint_steps",
+            )
+            != checkpoint_steps
+        ):
             raise ValueError("evaluation checkpoints do not match study")
-        if require_int(
-            require_key(evaluation, "primary_step", "envelope.evaluation"),
-            "envelope.evaluation.primary_step",
-        ) != primary_step:
+        if (
+            require_int(
+                require_key(evaluation, "primary_step", "envelope.evaluation"),
+                "envelope.evaluation.primary_step",
+            )
+            != primary_step
+        ):
             raise ValueError("evaluation primary step does not match study")
         eval_batches = require_int(
             require_key(evaluation, "batches", "envelope.evaluation"),
@@ -477,14 +689,17 @@ class ScreenCube:
             require_key(inputs, "materialized_document_counts", "envelope.inputs"),
             "envelope.inputs.materialized_document_counts",
         )
-        if require_int(
-            require_key(
-                materialized_counts,
-                "test",
-                "envelope.inputs.materialized_document_counts",
-            ),
-            "envelope.inputs.materialized_document_counts.test",
-        ) != 0:
+        if (
+            require_int(
+                require_key(
+                    materialized_counts,
+                    "test",
+                    "envelope.inputs.materialized_document_counts",
+                ),
+                "envelope.inputs.materialized_document_counts.test",
+            )
+            != 0
+        ):
             raise ValueError("screen materialized test documents")
 
         top_block_transports = require_sequence(
@@ -518,8 +733,33 @@ class ScreenCube:
             raise ValueError("results do not contain each canonical arm exactly once")
         arms = tuple(arms_by_id[arm_id] for arm_id in CANONICAL_ARM_IDS)
 
+        top_token_codec_values = require_sequence(
+            require_key(envelope, "token_codecs", "envelope"),
+            "envelope.token_codecs",
+        )
+        if len(top_token_codec_values) != 16:
+            raise ValueError("screen envelope must contain exactly 16 token codecs")
+        top_token_codecs_by_id: dict[str, dict[str, object]] = {}
+        for index, codec_value in enumerate(top_token_codec_values):
+            context = f"envelope.token_codecs[{index}]"
+            codec = require_mapping(codec_value, context)
+            codec_arm_id = require_string(
+                require_key(codec, "context_arm_id", context),
+                f"{context}.context_arm_id",
+            )
+            _ = arm_bits(codec_arm_id)
+            if codec_arm_id in top_token_codecs_by_id:
+                raise ValueError(f"duplicate top-level token codec {codec_arm_id}")
+            top_token_codecs_by_id[codec_arm_id] = codec
+        if tuple(sorted(top_token_codecs_by_id)) != CANONICAL_ARM_IDS:
+            raise ValueError("top-level token codecs do not cover the canonical cube")
+        for arm in arms:
+            if top_token_codecs_by_id[arm.arm_id] != arm.token_codec:
+                raise ValueError(
+                    f"top-level and result token codecs differ for arm {arm.arm_id}"
+                )
+
         reference = arms[0]
-        initial_batch_count = len(reference.initial_validation.batch_bits_per_byte)
         for arm in arms:
             if arm.model != reference.model:
                 raise ValueError("screen results mix model strata")
@@ -533,8 +773,6 @@ class ScreenCube:
                 raise ValueError("result transport does not match envelope")
             if arm.codec_invariant != reference.codec_invariant:
                 raise ValueError("non-arm codec configuration differs")
-            if len(arm.initial_validation.batch_bits_per_byte) != initial_batch_count:
-                raise ValueError("initial validation batch counts differ")
 
         config = require_mapping(
             require_key(envelope, "config", "envelope"), "envelope.config"
@@ -545,12 +783,20 @@ class ScreenCube:
             require_key(envelope, "source_sha3_256", "envelope"),
             "envelope.source_sha3_256",
         )
-        if len(source_sha3) != 64 or any(char not in "0123456789abcdef" for char in source_sha3):
+        if len(source_sha3) != 64 or any(
+            char not in "0123456789abcdef" for char in source_sha3
+        ):
             raise ValueError("envelope source SHA3-256 is malformed")
         experiment_root = require_string(
             require_key(envelope, "experiment_root", "envelope"),
             "envelope.experiment_root",
         )
+        try:
+            experiment_root_bytes = bytes.fromhex(experiment_root)
+        except ValueError as error:
+            raise ValueError("envelope experiment root is malformed") from error
+        if len(experiment_root_bytes) != 32:
+            raise ValueError("envelope experiment root must encode 32 bytes")
         return cls(
             input_path=input_path,
             input_sha3_256=input_sha3_256,
@@ -623,9 +869,7 @@ class WalshEffect:
             "factorial_effect_bpb": self.factorial_effect_bpb,
             "benefit_bpb": -self.factorial_effect_bpb,
             "resolution": resolution(self.factorial_effect_bpb),
-            "direction_at_observed_root": observed_direction(
-                self.factorial_effect_bpb
-            ),
+            "direction_at_observed_root": observed_direction(self.factorial_effect_bpb),
             "batch_factorial_effects_bpb": self.batch_factorial_effects_bpb,
             "batch_helps": self.helps,
             "batch_equals_within_band": self.equals,
@@ -731,6 +975,7 @@ def analyze(cube: ScreenCube, analyzer_source_sha3_256: str) -> dict[str, object
     return {
         "author": AUTHOR,
         "analyzer_version": ARTIFACT_VERSION,
+        "transformer_schema_version": TRANSFORMER_SCHEMA_VERSION,
         "analyzer_source_sha3_256": analyzer_source_sha3_256,
         "input": {
             "path": str(cube.input_path),
@@ -757,6 +1002,7 @@ def analyze(cube: ScreenCube, analyzer_source_sha3_256: str) -> dict[str, object
             "corpus-split variability."
         ),
         "verified_contract": {
+            "exact_transformer_v10_schema": True,
             "canonical_complete_cube": True,
             "screen_at_least_1000_updates": True,
             "test_omitted_and_not_materialized": True,
@@ -765,10 +1011,14 @@ def analyze(cube: ScreenCube, analyzer_source_sha3_256: str) -> dict[str, object
             "single_model_config_transport_stratum": True,
             "fixed_checkpoint_and_batch_alignment": True,
             "primary_validation_curve_binding": True,
+            "evaluation_nats_bits_batch_consistency": True,
+            "top_result_token_codec_binding": True,
+            "full_raw_results_preserved": True,
         },
         "raw_validation_by_arm": {
             arm.arm_id: arm.raw_validation_payload() for arm in cube.arms
         },
+        "raw_results_by_arm": {arm.arm_id: arm.raw for arm in cube.arms},
         "checkpoints": checkpoint_payloads,
     }
 
@@ -777,9 +1027,7 @@ def stamped_json(out_dir: Path, payload: Mapping[str, object]) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     data = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
     digest = hashlib.sha3_256(data).hexdigest()[:12]
-    stamp = datetime.now(ZoneInfo("America/New_York")).strftime(
-        "%Y%m%dT%H%M%SNYC"
-    )
+    stamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
     path = out_dir / (
         f"context_factor_screen_analysis_v{ARTIFACT_VERSION}_{stamp}_{digest}.json"
     )
@@ -787,8 +1035,11 @@ def stamped_json(out_dir: Path, payload: Mapping[str, object]) -> Path:
     return path
 
 
-def synthetic_evaluation(bits_per_byte: float) -> dict[str, object]:
-    batch_bpb = (bits_per_byte - 0.01, bits_per_byte, bits_per_byte + 0.01)
+def synthetic_evaluation(
+    bits_per_byte: float, batch_count: Literal[2, 3] = 3
+) -> dict[str, object]:
+    offsets = (-0.01, 0.01) if batch_count == 2 else (-0.01, 0.0, 0.01)
+    batch_bpb = tuple(bits_per_byte + offset for offset in offsets)
     return {
         "nats_per_byte": bits_per_byte * math.log(2.0),
         "bits_per_byte": bits_per_byte,
@@ -807,9 +1058,7 @@ def synthetic_screen_envelope() -> dict[str, object]:
         "validation_updates": checkpoints,
         "test_policy": "omitted",
     }
-    seeds = {
-        name: index + 100 for index, name in enumerate(PAIRED_SCREEN_SEED_NAMES)
-    }
+    seeds = {name: index + 100 for index, name in enumerate(PAIRED_SCREEN_SEED_NAMES)}
     results: list[dict[str, object]] = []
     token_codecs: list[dict[str, object]] = []
     for arm_id in CANONICAL_ARM_IDS:
@@ -825,8 +1074,7 @@ def synthetic_screen_envelope() -> dict[str, object]:
             "kind": "etf16_context32",
             "context_arm_id": arm_id,
             "context_factors": {
-                factor: bit
-                for factor, bit in zip(FACTOR_ORDER, bits, strict=True)
+                factor: bit for factor, bit in zip(FACTOR_ORDER, bits, strict=True)
             },
             "context_factor_order": FACTOR_ORDER,
             "off_semantics": "zero_phase_same_radius",
@@ -855,12 +1103,29 @@ def synthetic_screen_envelope() -> dict[str, object]:
                 "seeds": seeds,
                 "token_embedding": "etf16_context32",
                 "token_codec": codec,
+                "token_codec_diagnostics": {},
                 "block_transport": {"kind": "tensor"},
+                "block_transport_diagnostics": {},
+                "training_block_transport_trace": (),
                 "parameters": 486_829,
                 "steps": 1_000,
-                "initial_validation": synthetic_evaluation(8.0),
+                "synchronized_training_update_seconds": 10.0,
+                "synchronized_training_updates_per_second": 100.0,
+                "timing_protocol": (
+                    "device_synchronized_each_update_excludes_evaluation"
+                ),
+                "initial_validation": synthetic_evaluation(8.0, 2),
+                "train": synthetic_evaluation(4.9),
                 "validation": primary_validation,
                 "validation_curve": validation_curve,
+                "curve": (
+                    {
+                        "step": 1_000,
+                        "train_nats_per_byte": 4.9 * math.log(2.0),
+                        "train_bits_per_byte": 4.9,
+                        "gradient_norm": 1.0,
+                    },
+                ),
             }
         )
     return {
@@ -868,6 +1133,10 @@ def synthetic_screen_envelope() -> dict[str, object]:
         "task": "prose",
         "evidence_tier": "scientific_screen",
         "experiment_root": "01" * 32,
+        "device": "cpu",
+        "deterministic_runtime": {"synthetic": True},
+        "torch_version": "synthetic",
+        "cuda_version": None,
         "source_sha3_256": "02" * 32,
         "config": {"d_model": 96, "layers": 3},
         "study": study,
@@ -878,10 +1147,12 @@ def synthetic_screen_envelope() -> dict[str, object]:
             "primary_step": 1_000,
             "test_policy": "omitted",
         },
+        "sequence_length": 64,
         "token_embedding": "etf16_context32",
         "context_factor_order": FACTOR_ORDER,
         "context_arms": CANONICAL_ARM_IDS,
         "token_codecs": token_codecs,
+        "phase_lane_layouts": ({"kind": "semantic_only"},),
         "block_transports": ({"kind": "tensor"},),
         "inputs": {
             "materialized_document_counts": {
@@ -896,12 +1167,42 @@ def synthetic_screen_envelope() -> dict[str, object]:
 
 
 def run_self_test() -> dict[str, object]:
-    synthetic_payload = cast(
-        object, json.loads(json.dumps(synthetic_screen_envelope()))
-    )
-    cube = ScreenCube.parse(
-        Path("<synthetic-screen>"), "03" * 32, synthetic_payload
-    )
+    def fresh_payload() -> dict[str, object]:
+        return require_mapping(
+            cast(object, json.loads(json.dumps(synthetic_screen_envelope()))),
+            "synthetic",
+        )
+
+    def expect_contract_rejection(malformed: dict[str, object], label: str) -> None:
+        try:
+            _ = ScreenCube.parse(Path(f"<{label}>"), "05" * 32, malformed)
+        except (KeyError, TypeError, ValueError):
+            return
+        raise AssertionError(f"screen parser accepted {label}")
+
+    def first_result(screen: Mapping[str, object]) -> dict[str, object]:
+        results = require_sequence(
+            require_key(screen, "results", "synthetic"), "synthetic.results"
+        )
+        return require_mapping(results[0], "synthetic.results[0]")
+
+    def initial_evaluation(screen: Mapping[str, object]) -> dict[str, object]:
+        result = first_result(screen)
+        return require_mapping(
+            require_key(result, "initial_validation", "synthetic.results[0]"),
+            "synthetic.results[0].initial_validation",
+        )
+
+    def first_checkpoint(screen: Mapping[str, object]) -> dict[str, object]:
+        result = first_result(screen)
+        curve = require_sequence(
+            require_key(result, "validation_curve", "synthetic.results[0]"),
+            "synthetic.results[0].validation_curve",
+        )
+        return require_mapping(curve[0], "synthetic.results[0].validation_curve[0]")
+
+    synthetic_payload = fresh_payload()
+    cube = ScreenCube.parse(Path("<synthetic-screen>"), "03" * 32, synthetic_payload)
     payload = analyze(cube, "04" * 32)
     checkpoint_values = require_sequence(payload["checkpoints"], "analysis.checkpoints")
     if len(checkpoint_values) != 4:
@@ -939,20 +1240,103 @@ def run_self_test() -> dict[str, object]:
     if resolution(EQUALITY_BAND_BPB / 2.0) != "equal_within_band":
         raise AssertionError("equality band was not applied")
 
-    opened_test = require_mapping(
-        cast(object, json.loads(json.dumps(synthetic_screen_envelope()))),
-        "synthetic",
+    raw_results = require_mapping(
+        require_key(payload, "raw_results_by_arm", "analysis"),
+        "analysis.raw_results_by_arm",
     )
-    opened_results = require_sequence(opened_test["results"], "synthetic.results")
-    require_mapping(opened_results[0], "synthetic.results[0]")["test"] = (
-        synthetic_evaluation(1.0)
+    input_results = require_sequence(
+        require_key(synthetic_payload, "results", "synthetic"),
+        "synthetic.results",
     )
-    try:
-        _ = ScreenCube.parse(Path("<opened-test>"), "05" * 32, opened_test)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("screen parser accepted an opened test payload")
+    for index, input_result_value in enumerate(input_results):
+        input_result = require_mapping(
+            input_result_value, f"synthetic.results[{index}]"
+        )
+        input_codec = require_mapping(
+            require_key(input_result, "token_codec", f"synthetic.results[{index}]"),
+            f"synthetic.results[{index}].token_codec",
+        )
+        arm_id = require_string(
+            require_key(
+                input_codec,
+                "context_arm_id",
+                f"synthetic.results[{index}].token_codec",
+            ),
+            f"synthetic.results[{index}].token_codec.context_arm_id",
+        )
+        if raw_results.get(arm_id) != input_result:
+            raise AssertionError(f"full raw result was not preserved for arm {arm_id}")
+
+    opened_test = fresh_payload()
+    first_result(opened_test)["test"] = synthetic_evaluation(1.0)
+    expect_contract_rejection(opened_test, "an opened test payload")
+
+    unknown_envelope = fresh_payload()
+    unknown_envelope["future_envelope_field"] = None
+    expect_contract_rejection(unknown_envelope, "an unknown envelope field")
+
+    unknown_study = fresh_payload()
+    require_mapping(unknown_study["study"], "synthetic.study")["future_study_field"] = (
+        None
+    )
+    expect_contract_rejection(unknown_study, "an unknown study field")
+
+    unknown_result = fresh_payload()
+    first_result(unknown_result)["future_result_field"] = None
+    expect_contract_rejection(unknown_result, "an unknown result field")
+
+    unknown_checkpoint = fresh_payload()
+    first_checkpoint(unknown_checkpoint)["future_checkpoint_field"] = None
+    expect_contract_rejection(unknown_checkpoint, "an unknown checkpoint field")
+
+    conversion_mismatch = fresh_payload()
+    conversion_initial = initial_evaluation(conversion_mismatch)
+    conversion_initial["bits_per_byte"] = (
+        require_number(
+            conversion_initial["bits_per_byte"],
+            "synthetic.results[0].initial_validation.bits_per_byte",
+        )
+        + 1.0
+    )
+    expect_contract_rejection(conversion_mismatch, "a nats/bits mismatch")
+
+    aggregate_mismatch = fresh_payload()
+    aggregate_initial = initial_evaluation(aggregate_mismatch)
+    aggregate_initial["nats_per_byte"] = require_number(
+        aggregate_initial["nats_per_byte"],
+        "synthetic.results[0].initial_validation.nats_per_byte",
+    ) + math.log(2.0)
+    aggregate_initial["bits_per_byte"] = (
+        require_number(
+            aggregate_initial["bits_per_byte"],
+            "synthetic.results[0].initial_validation.bits_per_byte",
+        )
+        + 1.0
+    )
+    expect_contract_rejection(aggregate_mismatch, "an aggregate/batch mismatch")
+
+    batch_length_mismatch = fresh_payload()
+    batch_length_initial = initial_evaluation(batch_length_mismatch)
+    batch_bits = require_sequence(
+        batch_length_initial["batch_bits_per_byte"],
+        "synthetic.results[0].initial_validation.batch_bits_per_byte",
+    )
+    _ = batch_bits.pop()
+    expect_contract_rejection(batch_length_mismatch, "unequal batch array lengths")
+
+    accuracy_out_of_range = fresh_payload()
+    accuracy_initial = initial_evaluation(accuracy_out_of_range)
+    accuracy_initial["byte_accuracy"] = 1.01
+    expect_contract_rejection(accuracy_out_of_range, "out-of-range accuracy")
+
+    codec_mismatch = fresh_payload()
+    codec_values = require_sequence(
+        codec_mismatch["token_codecs"], "synthetic.token_codecs"
+    )
+    require_mapping(codec_values[0], "synthetic.token_codecs[0]")["source_path"] = (
+        "mismatched"
+    )
+    expect_contract_rejection(codec_mismatch, "a top/result token codec mismatch")
     return {
         "self_test": "pass",
         "canonical_arms": len(cube.arms),
@@ -961,6 +1345,10 @@ def run_self_test() -> dict[str, object]:
         "holm_family_size": len(checkpoint_values) * len(effects),
         "test_seal_rejection": "pass",
         "literal_equality_boundary": "pass",
+        "v10_exact_schema_rejections": "pass",
+        "evaluation_consistency_rejections": "pass",
+        "token_codec_cross_binding": "pass",
+        "full_raw_result_preservation": "pass",
     }
 
 
