@@ -5,19 +5,20 @@
 Author: Carter Schonwald
 
 The prose task pairs an exact 16-dimensional complex ETF byte code with 32
-baseline-equal-energy context lanes.  A constant all-zero-angle context controls
-for the typed position, hierarchy, and flag phases.  V11 can instead learn one
-positive radial gain per context factor, with an explicit zero-centered L2
-pressure on the position/line/paragraph gains while leaving flags unpenalized.
-The older arbitrary paired-real
-transformer remains available beside a complex-polar block with complex-linear
-mixing, Hermitian attention, an explicit all-zero-angle reference gauge, and
-nonlinear radius/phase-evidence cross-coupling.  V9 established exact parameter
-budget equality and stable 100-update plumbing, but its authoritative angle chart
-amplified float32 cancellation residue near the cone apex.  V10 makes lossless
-Cartesian complex values authoritative and treats polar quantities as lawful
-observables and operations rather than forcing residual sums through a singular
-angle chart.
+equal-energy context lanes. V12 separates exact window-local sequence arrival
+from parent-local source provenance. Sequence characters alone parameterize
+relative attention; paragraph CRT, line, and byte characters form a nested
+provenance product. A tied phase-codebook head forecasts provenance eight bytes
+ahead as a categorical posterior and its complex moment. Dormant, detached, and
+auxiliary arms distinguish random emission, decodability, and representation
+shaping without feeding predictions back into the model.
+
+The older arbitrary paired-real transformer remains available beside a
+complex-polar block with complex-linear mixing, Hermitian attention, an explicit
+all-zero-angle reference gauge, and nonlinear radius/phase-evidence
+cross-coupling. Lossless Cartesian complex values stay authoritative; polar
+quantities are lawful observables and operations rather than a singular storage
+chart near the cone apex.
 
 The file also retains contextual positional layouts, the synthetic typed-coordinate
 retrieval task, projective and magnitude controls, and their algebraic laws so new
@@ -53,7 +54,7 @@ from torch.nn import functional as F
 
 TAU = 2.0 * math.pi
 AUTHOR = "Carter Schonwald"
-ARTIFACT_VERSION = 11
+ARTIFACT_VERSION = 12
 
 type ModelKind = Literal[
     "none",
@@ -72,6 +73,7 @@ type TokenEmbeddingKind = Literal[
     "etf16_context_control",
     "etf16_typed_context",
     "etf16_context32",
+    "etf16_nested_context",
     "projective_phase_moments",
 ]
 type PhaseLaneLayoutKind = Literal[
@@ -83,10 +85,24 @@ type BlockMagnitudeTransportKind = Literal[
 ]
 type TaskKind = Literal["retrieval", "prose"]
 type StudyStage = Literal["smoke", "screen", "confirm"]
+type CoordinateForecastMode = Literal[
+    "none", "dormant_head", "detached_probe", "auxiliary_forecast"
+]
 
 STUDY_STAGE_KINDS: tuple[StudyStage, ...] = ("smoke", "screen", "confirm")
 MINIMUM_SCIENTIFIC_UPDATES = 1_000
 PROSE_VALIDATION_CHECKPOINTS: tuple[int, ...] = (100, 250, 500, 1_000)
+COORDINATE_FORECAST_MODES: tuple[CoordinateForecastMode, ...] = (
+    "dormant_head",
+    "detached_probe",
+    "auxiliary_forecast",
+)
+PROSE_SEQUENCE_RELATION_MODULI: tuple[int, ...] = (67, 71, 73, 79)
+PARAGRAPH_CRT_MODULI: tuple[int, int] = (97, 101)
+PARAGRAPH_CAPACITY = 97 * 101
+LINE_LOCAL_MODULUS = 127
+BYTE_LOCAL_MODULUS = 127
+DEFAULT_FORECAST_HORIZON = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +134,8 @@ class ProseCandidateProgress:
     token_embedding: str
     context_arm_id: str | None
     context_radial_gain_l2: float | None
+    coordinate_forecast_mode: CoordinateForecastMode
+    coordinate_forecast_horizon: int | None
     block_transport: str
 
     def payload(self) -> dict[str, object]:
@@ -128,6 +146,8 @@ class ProseCandidateProgress:
             "token_embedding": self.token_embedding,
             "context_arm_id": self.context_arm_id,
             "context_radial_gain_l2": self.context_radial_gain_l2,
+            "coordinate_forecast_mode": self.coordinate_forecast_mode,
+            "coordinate_forecast_horizon": self.coordinate_forecast_horizon,
             "block_transport": self.block_transport,
         }
 
@@ -226,6 +246,7 @@ TOKEN_EMBEDDING_KINDS: tuple[TokenEmbeddingKind, ...] = (
     "etf16_context_control",
     "etf16_typed_context",
     "etf16_context32",
+    "etf16_nested_context",
     "projective_phase_moments",
 )
 type ContextFactorName = Literal["position", "line", "paragraph", "flags"]
@@ -818,6 +839,22 @@ class Etf16Context32TokenCodecSpec:
 
 
 @dataclass(frozen=True)
+class Etf16NestedContextTokenCodecSpec:
+    """Exact byte ETF plus separated sequence and nested-provenance phases."""
+
+    source_path: Path = KNOWN_ETF_PATH
+    initial_logit_scale: float = 8.0
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.initial_logit_scale) or self.initial_logit_scale <= 0:
+            raise ValueError("initial logit scale must be finite and positive")
+
+    @property
+    def kind(self) -> Literal["etf16_nested_context"]:
+        return "etf16_nested_context"
+
+
+@dataclass(frozen=True)
 class FixedMagnitudePower:
     value: float = 0.0
 
@@ -862,6 +899,7 @@ type TokenCodecSpec = (
     | PhaseMomentTokenCodecSpec
     | QuadrantBitTokenCodecSpec
     | Etf16Context32TokenCodecSpec
+    | Etf16NestedContextTokenCodecSpec
     | ProjectivePhaseMomentTokenCodecSpec
 )
 REAL_TOKEN_CODEC_SPEC = RealTokenCodecSpec()
@@ -990,6 +1028,16 @@ def codec_spec_from_cli(
             initial_logit_scale=phase_initial_logit_scale,
             radial_gains=context_radial_gains,
         )
+    if kind == "etf16_nested_context":
+        if context_arm is not None:
+            raise ValueError("nested context owns its complete lane plan")
+        if not isinstance(context_radial_gains, FixedContextRadialGains):
+            raise ValueError("nested context does not use the obsolete gain screen")
+        if not isinstance(phase_lane_layout, SemanticOnlyPhaseLayout):
+            raise ValueError("nested context owns its phase lane layout")
+        return Etf16NestedContextTokenCodecSpec(
+            initial_logit_scale=phase_initial_logit_scale
+        )
     if context_arm is not None:
         raise ValueError(f"{kind} does not accept a context-factor arm")
     if not isinstance(context_radial_gains, FixedContextRadialGains):
@@ -1067,6 +1115,33 @@ def token_codec_payload(spec: TokenCodecSpec) -> dict[str, object]:
             "initial_logit_scale": spec.initial_logit_scale,
             "context_radial_gains": context_radial_gain_payload(spec.radial_gains),
         }
+    if isinstance(spec, Etf16NestedContextTokenCodecSpec):
+        return {
+            "kind": spec.kind,
+            "semantic_complex_lanes": 16,
+            "context_complex_lanes": 32,
+            "context_lane_plan": {
+                "sequence_arrival": 8,
+                "paragraph_crt": {
+                    "lanes": 4,
+                    "moduli": PARAGRAPH_CRT_MODULI,
+                    "harmonics_per_modulus": 2,
+                },
+                "line_within_paragraph": {
+                    "lanes": 4,
+                    "modulus": LINE_LOCAL_MODULUS,
+                },
+                "flags": PROSE_CONTEXT_FLAG_NAMES,
+                "byte_within_line": {
+                    "lanes": 8,
+                    "modulus": BYTE_LOCAL_MODULUS,
+                },
+            },
+            "source_path": str(spec.source_path),
+            "source_sha3_256": KNOWN_ETF_SHA3_256,
+            "initial_logit_scale": spec.initial_logit_scale,
+            "distinguished_reference": "all_zero_angles",
+        }
     return {
         "kind": spec.kind,
         "measure": phase_measure_payload(spec.measure),
@@ -1096,6 +1171,9 @@ class CliArgs:
     token_embedding: TokenEmbeddingKind
     context_arm_ids: tuple[str, ...] | None
     context_radial_gain_l2: tuple[float, ...] | None
+    coordinate_forecast_modes: tuple[CoordinateForecastMode, ...] | None
+    forecast_horizon: int
+    coordinate_loss_weight: float
     phase_lane_layouts: tuple[PhaseLaneLayoutKind, ...]
     phase_initial_logit_scale: float
     projective_initial_affinity_scale: float
@@ -1154,6 +1232,10 @@ def prose_seed_payload(
     }
     if study.opens_test:
         domains["test_evaluation_sampler"] = "prose/test-eval"
+    if token_codec_kind == "etf16_nested_context":
+        domains["coordinate_forecast_initialization"] = (
+            "prose/coordinate-forecast"
+        )
     return {name: derive_seed(root, domain) for name, domain in domains.items()}
 
 
@@ -1617,12 +1699,56 @@ class CoordinateTransformer(nn.Module):
         return self.head(self.norm(x[:, -1]))
 
 
+@dataclass(frozen=True, slots=True)
+class SourceProvenance:
+    """Parent-local source hierarchy; document identity stays categorical."""
+
+    values: Tensor
+
+    def __post_init__(self) -> None:
+        if self.values.ndim < 1 or self.values.shape[-1] != 3:
+            raise ValueError("source provenance requires (..., 3) hierarchy values")
+        if bool(self.values.lt(0).any()):
+            raise ValueError("source provenance ordinals must be nonnegative")
+
+    @property
+    def paragraph(self) -> Tensor:
+        return self.values[..., 0]
+
+    @property
+    def line_within_paragraph(self) -> Tensor:
+        return self.values[..., 1]
+
+    @property
+    def byte_within_line(self) -> Tensor:
+        return self.values[..., 2]
+
+
+@dataclass(frozen=True, slots=True)
+class SequenceArrival:
+    """Runtime sequence position, explicitly not source provenance."""
+
+    ordinal: Tensor
+    relation_coordinates: Tensor
+
+    def __post_init__(self) -> None:
+        if self.relation_coordinates.shape[:-1] != self.ordinal.shape:
+            raise ValueError("sequence ordinal/relation-coordinate shape mismatch")
+        if self.relation_coordinates.shape[-1] != len(
+            PROSE_SEQUENCE_RELATION_MODULI
+        ):
+            raise ValueError("sequence arrival has the wrong relation arity")
+        if bool(self.ordinal.lt(0).any()):
+            raise ValueError("sequence arrival ordinals must be nonnegative")
+
+
 @dataclass(frozen=True)
 class ProseDocument:
     document_id: str
     tokens: Tensor
     coords: Tensor
     flags: Tensor
+    provenance: SourceProvenance
 
 
 @dataclass(frozen=True, slots=True)
@@ -1658,12 +1784,70 @@ class ProseCorpus:
     split_document_ids: SplitDocumentIds
 
 
+@dataclass(frozen=True, slots=True)
+class ProvenanceInnovationAudit:
+    horizon: int
+    comparisons: int
+    paragraph_changes: int
+    line_changes: int
+    byte_nontranslations: int
+
+    def payload(self) -> dict[str, int | float]:
+        denominator = float(self.comparisons)
+        return {
+            "horizon": self.horizon,
+            "comparisons": self.comparisons,
+            "paragraph_changes": self.paragraph_changes,
+            "line_changes": self.line_changes,
+            "byte_nontranslations": self.byte_nontranslations,
+            "paragraph_innovation_rate": self.paragraph_changes / denominator,
+            "line_innovation_rate": self.line_changes / denominator,
+            "byte_innovation_rate": self.byte_nontranslations / denominator,
+        }
+
+
+def audit_provenance_innovation(
+    documents: Sequence[ProseDocument], horizon: int
+) -> ProvenanceInnovationAudit:
+    if horizon <= 0:
+        raise ValueError("innovation horizon must be positive")
+    comparisons = 0
+    paragraph_changes = 0
+    line_changes = 0
+    byte_nontranslations = 0
+    for document in documents:
+        if document.tokens.numel() <= horizon:
+            continue
+        source = SourceProvenance(document.provenance.values[:-horizon])
+        target = SourceProvenance(document.provenance.values[horizon:])
+        comparisons += source.paragraph.numel()
+        paragraph_changes += int(target.paragraph.ne(source.paragraph).sum())
+        line_changes += int(
+            target.line_within_paragraph.ne(source.line_within_paragraph).sum()
+        )
+        byte_nontranslations += int(
+            target.byte_within_line.ne(source.byte_within_line + horizon).sum()
+        )
+    if comparisons == 0:
+        raise ValueError("no documents support the requested innovation horizon")
+    return ProvenanceInnovationAudit(
+        horizon,
+        comparisons,
+        paragraph_changes,
+        line_changes,
+        byte_nontranslations,
+    )
+
+
 @dataclass
 class ProseBatch:
     tokens: Tensor
     targets: Tensor
     coords: Tensor
     flags: Tensor
+    source_provenance: SourceProvenance | None = None
+    forecast_target_provenance: SourceProvenance | None = None
+    sequence_arrival: SequenceArrival | None = None
 
 
 @dataclass(frozen=True)
@@ -1671,6 +1855,8 @@ class TokenEncodingInput:
     byte_ids: Tensor
     coordinates: Tensor
     flags: Tensor
+    provenance: SourceProvenance | None = None
+    sequence_arrival: SequenceArrival | None = None
 
     def __post_init__(self) -> None:
         if self.coordinates.shape[:-1] != self.byte_ids.shape:
@@ -1684,6 +1870,16 @@ class TokenEncodingInput:
                 f"token/flag shape mismatch: {self.flags.shape} != "
                 f"{expected_flag_shape}"
             )
+        if (
+            self.provenance is not None
+            and self.provenance.values.shape[:-1] != self.byte_ids.shape
+        ):
+            raise ValueError("token/provenance shape mismatch")
+        if (
+            self.sequence_arrival is not None
+            and self.sequence_arrival.ordinal.shape != self.byte_ids.shape
+        ):
+            raise ValueError("token/sequence-arrival shape mismatch")
 
 
 @dataclass(frozen=True)
@@ -1705,6 +1901,44 @@ class ProseEvaluation:
             "batch_bits_per_byte": tuple(
                 value / math.log(2.0) for value in self.batch_nats_per_byte
             ),
+        }
+
+
+@dataclass(frozen=True)
+class ProvenanceForecastEvaluation:
+    total_nats: float
+    paragraph_nats: float
+    line_nats: float
+    byte_nats: float
+    paragraph_exact_accuracy: float
+    line_accuracy: float
+    byte_accuracy: float
+    paragraph_innovation_rate: float
+    line_innovation_rate: float
+    byte_innovation_rate: float
+    mean_posterior_entropy: float
+    mean_emitted_lane_radius: float
+
+    def payload(self) -> dict[str, float]:
+        return {
+            "total_nats": self.total_nats,
+            "total_bits": self.total_nats / math.log(2.0),
+            "paragraph_nats": self.paragraph_nats,
+            "line_nats": self.line_nats,
+            "byte_nats": self.byte_nats,
+            "paragraph_exact_accuracy": self.paragraph_exact_accuracy,
+            "line_accuracy": self.line_accuracy,
+            "byte_accuracy": self.byte_accuracy,
+            "paragraph_innovation_rate": self.paragraph_innovation_rate,
+            "line_innovation_rate": self.line_innovation_rate,
+            "byte_innovation_rate": self.byte_innovation_rate,
+            "paragraph_no_boundary_baseline_accuracy": (
+                1.0 - self.paragraph_innovation_rate
+            ),
+            "line_no_boundary_baseline_accuracy": 1.0 - self.line_innovation_rate,
+            "byte_no_boundary_baseline_accuracy": 1.0 - self.byte_innovation_rate,
+            "mean_posterior_entropy": self.mean_posterior_entropy,
+            "mean_emitted_lane_radius": self.mean_emitted_lane_radius,
         }
 
 
@@ -1749,6 +1983,38 @@ def prose_context_flags(tokens: Tensor) -> Tensor:
     ).to(torch.int32)
 
 
+def source_provenance_from_flags(flags: Tensor) -> SourceProvenance:
+    """Build parent-local hierarchy ordinals from honest source-local flags."""
+    expected_shape = (flags.shape[0], len(PROSE_CONTEXT_FLAG_NAMES))
+    if flags.ndim != 2 or flags.shape != expected_shape:
+        raise ValueError(f"provenance flags have shape {flags.shape}, expected {expected_shape}")
+    line_start = flags[:, 1].bool()
+    paragraph_start = flags[:, 2].bool()
+    if not bool(line_start[0]) or not bool(paragraph_start[0]):
+        raise ValueError("the first source byte must start a line and paragraph")
+    paragraph = paragraph_start.long().cumsum(dim=0) - 1
+    global_line = line_start.long().cumsum(dim=0) - 1
+    zero = torch.zeros_like(global_line)
+    paragraph_line_origin = torch.cummax(
+        torch.where(paragraph_start, global_line, zero), dim=0
+    )[0]
+    line_local = global_line - paragraph_line_origin
+    position = torch.arange(flags.shape[0], device=flags.device)
+    last_line_start = torch.cummax(
+        torch.where(line_start, position, torch.zeros_like(position)), dim=0
+    )[0]
+    byte_local = position - last_line_start
+    if int(paragraph.max()) >= PARAGRAPH_CAPACITY:
+        raise ValueError("document exceeds paragraph CRT capacity")
+    if int(line_local.max()) >= LINE_LOCAL_MODULUS:
+        raise ValueError("paragraph exceeds local line capacity")
+    if int(byte_local.max()) >= BYTE_LOCAL_MODULUS:
+        raise ValueError("line exceeds local byte capacity")
+    return SourceProvenance(
+        torch.stack((paragraph, line_local, byte_local), dim=-1).to(torch.int32)
+    )
+
+
 def load_prose_documents(
     corpus_path: Path,
     ledger_path: Path,
@@ -1782,6 +2048,7 @@ def load_prose_documents(
             continue
         tokens = torch.frombuffer(bytearray(body), dtype=torch.uint8).long()
         flags = prose_context_flags(tokens)
+        provenance = source_provenance_from_flags(flags)
         newline = tokens.eq(10)
         previous_newline = torch.cat((torch.zeros(1, dtype=torch.bool), newline[:-1]))
         paragraph = (newline & previous_newline).long().cumsum(dim=0)
@@ -1797,7 +2064,7 @@ def load_prose_documents(
             ),
             dim=-1,
         ).to(torch.int32)
-        document = ProseDocument(document_id, tokens, coords, flags)
+        document = ProseDocument(document_id, tokens, coords, flags, provenance)
         if split == "train":
             train_documents.append(document)
         elif split == "val":
@@ -1836,14 +2103,23 @@ class ProseSampler:
         seq_len: int,
         seed: int,
         device: torch.device,
+        forecast_horizon: int = 1,
     ):
-        self.documents = [doc for doc in documents if doc.tokens.numel() > seq_len + 1]
+        if forecast_horizon <= 0:
+            raise ValueError("forecast horizon must be positive")
+        lookahead = max(1, forecast_horizon)
+        self.documents = [
+            doc for doc in documents if doc.tokens.numel() >= seq_len + lookahead
+        ]
         if not self.documents:
             raise ValueError("no document is long enough for the requested sequence")
         self.seq_len = seq_len
+        self.forecast_horizon = forecast_horizon
         self.device = device
         self.random = random.Random(seed)
-        self.weights = [doc.tokens.numel() - seq_len for doc in self.documents]
+        self.weights = [
+            doc.tokens.numel() - seq_len - lookahead + 1 for doc in self.documents
+        ]
 
     def batch(self, batch_size: int) -> ProseBatch:
         chosen = self.random.choices(
@@ -1853,19 +2129,55 @@ class ProseSampler:
         targets: list[Tensor] = []
         coords: list[Tensor] = []
         flags: list[Tensor] = []
+        source_provenance: list[Tensor] = []
+        target_provenance: list[Tensor] = []
         for document_index in chosen:
             document = self.documents[document_index]
-            start = self.random.randrange(document.tokens.numel() - self.seq_len)
+            window_count = (
+                document.tokens.numel()
+                - self.seq_len
+                - max(1, self.forecast_horizon)
+                + 1
+            )
+            start = self.random.randrange(window_count)
             window = document.tokens[start : start + self.seq_len + 1]
             tokens.append(window[:-1])
             targets.append(window[1:])
             coords.append(document.coords[start : start + self.seq_len])
             flags.append(document.flags[start : start + self.seq_len])
+            source_provenance.append(
+                document.provenance.values[start : start + self.seq_len]
+            )
+            target_start = start + self.forecast_horizon
+            target_provenance.append(
+                document.provenance.values[
+                    target_start : target_start + self.seq_len
+                ]
+            )
+        device_tokens = torch.stack(tokens).to(self.device, non_blocking=True)
+        ordinal = torch.arange(self.seq_len, device=self.device).expand(
+            batch_size, -1
+        )
+        relation_moduli = torch.tensor(
+            PROSE_SEQUENCE_RELATION_MODULI, device=self.device
+        )
+        relation_coordinates = ordinal[..., None].remainder(relation_moduli)
         return ProseBatch(
-            torch.stack(tokens).to(self.device, non_blocking=True),
+            device_tokens,
             torch.stack(targets).to(self.device, non_blocking=True),
             torch.stack(coords).long().to(self.device, non_blocking=True),
             torch.stack(flags).long().to(self.device, non_blocking=True),
+            SourceProvenance(
+                torch.stack(source_provenance)
+                .long()
+                .to(self.device, non_blocking=True)
+            ),
+            SourceProvenance(
+                torch.stack(target_provenance)
+                .long()
+                .to(self.device, non_blocking=True)
+            ),
+            SequenceArrival(ordinal, relation_coordinates),
         )
 
 
@@ -2822,6 +3134,130 @@ class Etf16Context32TokenCodec(TokenCodec):
         return diagnostics
 
 
+def phase_characters(values: Tensor, modulus: int, harmonics: int) -> Tensor:
+    """Zero-anchored unitary characters for integer half-open phase cells."""
+    if modulus <= 1 or harmonics <= 0:
+        raise ValueError("phase-character modulus and harmonic count must be positive")
+    dtype = torch.float32 if values.dtype not in {torch.float32, torch.float64} else values.dtype
+    frequencies = torch.arange(1, harmonics + 1, device=values.device, dtype=dtype)
+    angles = TAU * values.to(dtype)[..., None] * frequencies / float(modulus)
+    return torch.polar(torch.ones_like(angles), angles)
+
+
+class Etf16NestedContextTokenCodec(TokenCodec):
+    """ETF bytes plus independent sequence and nested provenance phase banks."""
+
+    semantic_codebook: Tensor
+    decode_prototypes: Tensor
+    paragraph_97_codebook: Tensor
+    paragraph_101_codebook: Tensor
+    line_codebook: Tensor
+    byte_codebook: Tensor
+
+    def __init__(
+        self, vocab: int, d_model: int, spec: Etf16NestedContextTokenCodecSpec
+    ) -> None:
+        super().__init__()
+        if d_model != 96:
+            raise ValueError("ETF16/nested-context codec requires 48 complex lanes")
+        self.spec = spec
+        semantic = load_etf16_codebook(spec.source_path, vocab)
+        self.register_buffer("semantic_codebook", semantic)
+        zero_context = torch.zeros(vocab, 32, dtype=semantic.dtype)
+        self.register_buffer(
+            "decode_prototypes",
+            complex_to_paired_real(torch.cat((semantic, zero_context), dim=-1)),
+        )
+        self.register_buffer(
+            "paragraph_97_codebook",
+            phase_characters(
+                torch.arange(PARAGRAPH_CRT_MODULI[0]),
+                PARAGRAPH_CRT_MODULI[0],
+                2,
+            ),
+        )
+        self.register_buffer(
+            "paragraph_101_codebook",
+            phase_characters(
+                torch.arange(PARAGRAPH_CRT_MODULI[1]),
+                PARAGRAPH_CRT_MODULI[1],
+                2,
+            ),
+        )
+        self.register_buffer(
+            "line_codebook",
+            phase_characters(
+                torch.arange(LINE_LOCAL_MODULUS), LINE_LOCAL_MODULUS, 4
+            ),
+        )
+        self.register_buffer(
+            "byte_codebook",
+            phase_characters(
+                torch.arange(BYTE_LOCAL_MODULUS), BYTE_LOCAL_MODULUS, 8
+            ),
+        )
+        self.logit_scale = nn.Parameter(torch.tensor(math.log(spec.initial_logit_scale)))
+
+    def provenance_codebooks(self) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        return (
+            self.paragraph_97_codebook,
+            self.paragraph_101_codebook,
+            self.line_codebook,
+            self.byte_codebook,
+        )
+
+    def context_code(self, encoding_input: TokenEncodingInput) -> Tensor:
+        provenance = encoding_input.provenance
+        sequence = encoding_input.sequence_arrival
+        if provenance is None or sequence is None:
+            raise ValueError("nested context requires provenance and sequence arrival")
+        sequence_banks = tuple(
+            phase_characters(sequence.ordinal, modulus, 2)
+            for modulus in PROSE_SEQUENCE_RELATION_MODULI
+        )
+        paragraph_banks = (
+            self.paragraph_97_codebook[
+                provenance.paragraph.remainder(PARAGRAPH_CRT_MODULI[0])
+            ],
+            self.paragraph_101_codebook[
+                provenance.paragraph.remainder(PARAGRAPH_CRT_MODULI[1])
+            ],
+        )
+        line_bank = self.line_codebook[
+            provenance.line_within_paragraph.remainder(LINE_LOCAL_MODULUS)
+        ]
+        flag_angles = (math.pi / 2.0) * encoding_input.flags.to(
+            self.semantic_codebook.real.dtype
+        )
+        flag_bank = torch.polar(torch.ones_like(flag_angles), flag_angles)
+        byte_bank = self.byte_codebook[
+            provenance.byte_within_line.remainder(BYTE_LOCAL_MODULUS)
+        ]
+        context = torch.cat(
+            (*sequence_banks, *paragraph_banks, line_bank, flag_bank, byte_bank),
+            dim=-1,
+        )
+        expected_shape = (*encoding_input.byte_ids.shape, 32)
+        if context.shape != expected_shape:
+            raise AssertionError(f"nested context produced {context.shape} != {expected_shape}")
+        return context / math.sqrt(32.0)
+
+    def forward(self, encoding_input: TokenEncodingInput) -> ComplexPolarTensor:
+        semantic = self.semantic_codebook[encoding_input.byte_ids]
+        context = self.context_code(encoding_input)
+        return ComplexPolarTensor.from_complex(
+            torch.cat((semantic, context), dim=-1) / math.sqrt(2.0)
+        )
+
+    def decode(self, readout: TokenReadoutState) -> Tensor:
+        prototypes = F.normalize(self.decode_prototypes, dim=-1)
+        normalized_hidden = F.normalize(readout.normalized_hidden, dim=-1)
+        return self.logit_scale.exp().clamp(max=100.0) * normalized_hidden @ prototypes.T
+
+    def diagnostics(self) -> dict[str, float]:
+        return {"final_logit_scale": float(self.logit_scale.exp().detach())}
+
+
 class ProjectivePhaseMomentTokenCodec(TokenCodec):
     def __init__(
         self,
@@ -2871,6 +3307,102 @@ class ProjectivePhaseMomentTokenCodec(TokenCodec):
         }
 
 
+@dataclass(frozen=True)
+class ProvenanceForecast:
+    paragraph_97_logits: Tensor
+    paragraph_101_logits: Tensor
+    line_logits: Tensor
+    byte_logits: Tensor
+    paragraph_97_moment: Tensor
+    paragraph_101_moment: Tensor
+    line_moment: Tensor
+    byte_moment: Tensor
+
+
+@dataclass(frozen=True)
+class CoordinateForecastLoss:
+    paragraph: Tensor
+    line: Tensor
+    byte: Tensor
+    total: Tensor
+
+
+def provenance_forecast_loss(
+    forecast: ProvenanceForecast, target: SourceProvenance
+) -> CoordinateForecastLoss:
+    def residue_loss(logits: Tensor, values: Tensor, modulus: int) -> Tensor:
+        return F.cross_entropy(
+            logits.flatten(0, -2), values.remainder(modulus).flatten()
+        )
+
+    paragraph_97 = residue_loss(
+        forecast.paragraph_97_logits, target.paragraph, PARAGRAPH_CRT_MODULI[0]
+    )
+    paragraph_101 = residue_loss(
+        forecast.paragraph_101_logits, target.paragraph, PARAGRAPH_CRT_MODULI[1]
+    )
+    paragraph = (paragraph_97 + paragraph_101) / 2.0
+    line = residue_loss(
+        forecast.line_logits, target.line_within_paragraph, LINE_LOCAL_MODULUS
+    )
+    byte = residue_loss(
+        forecast.byte_logits, target.byte_within_line, BYTE_LOCAL_MODULUS
+    )
+    total = (paragraph + line + byte) / 3.0
+    return CoordinateForecastLoss(paragraph, line, byte, total)
+
+
+class NestedProvenanceForecaster(nn.Module):
+    """Tied phase-codebook posterior over an H-step provenance cell."""
+
+    def __init__(self, d_model: int) -> None:
+        super().__init__()
+        self.query = nn.Linear(d_model, 32, bias=True)
+        self.log_temperatures = nn.Parameter(torch.zeros(4))
+        self.apply(initialize_projection)
+
+    def _bank(self, query: Tensor, codebook: Tensor, temperature: Tensor) -> tuple[Tensor, Tensor]:
+        safe_query = query / query.abs().square().sum(dim=-1, keepdim=True).sqrt().clamp_min(1e-8)
+        logits = temperature.exp().clamp(max=100.0) * torch.einsum(
+            "...k,mk->...m", safe_query, codebook.conj()
+        ).real / math.sqrt(query.shape[-1])
+        probabilities = logits.softmax(dim=-1).to(codebook.dtype)
+        return logits, probabilities @ codebook
+
+    def forward(
+        self,
+        hidden: Tensor,
+        codebooks: tuple[Tensor, Tensor, Tensor, Tensor],
+    ) -> ProvenanceForecast:
+        paragraph_97_codebook, paragraph_101_codebook, line_codebook, byte_codebook = codebooks
+        complex_query = paired_real_to_complex(self.query(hidden))
+        paragraph_97_query, paragraph_101_query, line_query, byte_query = torch.split(
+            complex_query, [2, 2, 4, 8], dim=-1
+        )
+        paragraph_97_logits, paragraph_97_moment = self._bank(
+            paragraph_97_query, paragraph_97_codebook, self.log_temperatures[0]
+        )
+        paragraph_101_logits, paragraph_101_moment = self._bank(
+            paragraph_101_query, paragraph_101_codebook, self.log_temperatures[1]
+        )
+        line_logits, line_moment = self._bank(
+            line_query, line_codebook, self.log_temperatures[2]
+        )
+        byte_logits, byte_moment = self._bank(
+            byte_query, byte_codebook, self.log_temperatures[3]
+        )
+        return ProvenanceForecast(
+            paragraph_97_logits,
+            paragraph_101_logits,
+            line_logits,
+            byte_logits,
+            paragraph_97_moment,
+            paragraph_101_moment,
+            line_moment,
+            byte_moment,
+        )
+
+
 class CausalByteTransformer(nn.Module):
     """Small causal transformer with typed coordinate operators in every layer."""
 
@@ -2884,6 +3416,8 @@ class CausalByteTransformer(nn.Module):
         transformer_seed: int,
         token_codec_spec: TokenCodecSpec = REAL_TOKEN_CODEC_SPEC,
         block_transport_spec: BlockTransportSpec = TENSOR_BLOCK_TRANSPORT,
+        coordinate_forecast_mode: CoordinateForecastMode = "none",
+        forecast_seed: int | None = None,
     ) -> None:
         super().__init__()
         if kind not in MODEL_KINDS:
@@ -2893,6 +3427,18 @@ class CausalByteTransformer(nn.Module):
         self.kind = kind
         self.token_codec_spec = token_codec_spec
         self.block_transport_spec = block_transport_spec
+        self.coordinate_forecast_mode = coordinate_forecast_mode
+        nested_context = isinstance(
+            token_codec_spec, Etf16NestedContextTokenCodecSpec
+        )
+        if nested_context != (coordinate_forecast_mode != "none"):
+            raise ValueError(
+                "nested context and coordinate forecast mode must be selected together"
+            )
+        if nested_context and not isinstance(block_transport_spec, TensorBlockTransport):
+            raise ValueError("v12 nested forecast initially supports tensor blocks only")
+        if nested_context and forecast_seed is None:
+            raise ValueError("nested forecast requires an independently derived seed")
         seed_torch(codec_seed)
         if isinstance(token_codec_spec, RealTokenCodecSpec):
             self.token_codec = RealTiedTokenCodec(256, config.d_model)
@@ -2906,6 +3452,10 @@ class CausalByteTransformer(nn.Module):
             )
         elif isinstance(token_codec_spec, Etf16Context32TokenCodecSpec):
             self.token_codec = Etf16Context32TokenCodec(
+                256, config.d_model, token_codec_spec
+            )
+        elif isinstance(token_codec_spec, Etf16NestedContextTokenCodecSpec):
+            self.token_codec = Etf16NestedContextTokenCodec(
                 256, config.d_model, token_codec_spec
             )
         else:
@@ -2987,15 +3537,43 @@ class CausalByteTransformer(nn.Module):
             self.final_gauge = None
         self.relation.apply(initialize_projection)
         self.blocks.apply(initialize_projection)
+        if nested_context:
+            seed_torch(cast(int, forecast_seed))
+            self.provenance_forecaster: NestedProvenanceForecaster | None = (
+                NestedProvenanceForecaster(config.d_model)
+            )
+        else:
+            self.provenance_forecaster = None
+
+    def _encoding_and_relation(
+        self, batch: ProseBatch
+    ) -> tuple[TokenEncodingInput, Tensor]:
+        if isinstance(self.token_codec, Etf16NestedContextTokenCodec):
+            if batch.source_provenance is None or batch.sequence_arrival is None:
+                raise ValueError("nested model received a legacy prose batch")
+            return (
+                TokenEncodingInput(
+                    batch.tokens,
+                    batch.coords,
+                    batch.flags,
+                    batch.source_provenance,
+                    batch.sequence_arrival,
+                ),
+                batch.sequence_arrival.relation_coordinates,
+            )
+        return TokenEncodingInput(batch.tokens, batch.coords, batch.flags), batch.coords
 
     def forward(self, batch: ProseBatch) -> Tensor:
-        encoding_input = TokenEncodingInput(batch.tokens, batch.coords, batch.flags)
+        if self.provenance_forecaster is not None:
+            logits, _ = self.forward_with_coordinate_forecast(batch)
+            return logits
+        encoding_input, relation_coordinates = self._encoding_and_relation(batch)
         if isinstance(self.block_transport_spec, TensorBlockTransport):
             state = self.token_codec(encoding_input)
             for block in self.blocks:
                 if not isinstance(block, Block):
                     raise TypeError("causal transformer contains a non-Block module")
-                x = block(state.to_paired_real(), batch.coords)
+                x = block(state.to_paired_real(), relation_coordinates)
                 state = ComplexPolarTensor.from_paired_real(x)
             x = state.to_paired_real()
         elif isinstance(
@@ -3011,7 +3589,7 @@ class CausalByteTransformer(nn.Module):
                     raise TypeError(
                         "native polar transformer contains a non-polar block"
                     )
-                state = block(state, batch.coords)
+                state = block(state, relation_coordinates)
             if self.polar_norm is None:
                 raise RuntimeError("native polar transformer lacks its final norm")
             normalized_state = self.polar_norm(state)
@@ -3027,6 +3605,39 @@ class CausalByteTransformer(nn.Module):
         readout = TokenReadoutState.from_hidden(x, self.norm(x))
         return self.token_codec.decode(readout)
 
+    def forward_with_coordinate_forecast(
+        self, batch: ProseBatch
+    ) -> tuple[Tensor, ProvenanceForecast]:
+        forecaster = self.provenance_forecaster
+        if forecaster is None:
+            raise TypeError("model has no provenance forecaster")
+        if not isinstance(self.block_transport_spec, TensorBlockTransport):
+            raise TypeError("nested provenance forecast requires tensor transport")
+        encoding_input, relation_coordinates = self._encoding_and_relation(batch)
+        state = self.token_codec(encoding_input)
+        forecast: ProvenanceForecast | None = None
+        for layer, block in enumerate(self.blocks):
+            if not isinstance(block, Block):
+                raise TypeError("causal transformer contains a non-Block module")
+            hidden = block(state.to_paired_real(), relation_coordinates)
+            state = ComplexPolarTensor.from_paired_real(hidden)
+            if layer == 0:
+                forecast_hidden = (
+                    hidden
+                    if self.coordinate_forecast_mode == "auxiliary_forecast"
+                    else hidden.detach()
+                )
+                if not isinstance(self.token_codec, Etf16NestedContextTokenCodec):
+                    raise AssertionError("provenance forecaster lacks its tied codec")
+                forecast = forecaster(
+                    forecast_hidden, self.token_codec.provenance_codebooks()
+                )
+        if forecast is None:
+            raise AssertionError("provenance forecast requires at least one block")
+        paired = state.to_paired_real()
+        readout = TokenReadoutState.from_hidden(paired, self.norm(paired))
+        return self.token_codec.decode(readout), forecast
+
     def forward_with_block_traces(
         self, batch: ProseBatch
     ) -> tuple[Tensor, tuple[PolarBlockTrace, ...]]:
@@ -3039,7 +3650,7 @@ class CausalByteTransformer(nn.Module):
             ),
         ):
             raise TypeError(f"{self.block_transport_spec.kind} has no magnitude trace")
-        encoding_input = TokenEncodingInput(batch.tokens, batch.coords, batch.flags)
+        encoding_input, relation_coordinates = self._encoding_and_relation(batch)
         token_state = self.token_codec(encoding_input)
         state = PolarHiddenState.from_paired_real(token_state.to_paired_real())
         observe = isinstance(self.block_transport_spec, ObservedMagnitudeTransport)
@@ -3047,7 +3658,9 @@ class CausalByteTransformer(nn.Module):
         for block in self.blocks:
             if not isinstance(block, Block):
                 raise TypeError("causal transformer contains a non-Block module")
-            state, trace = block.forward_polar_with_trace(state, batch.coords, observe)
+            state, trace = block.forward_polar_with_trace(
+                state, relation_coordinates, observe
+            )
             traces.append(trace)
         x = state.to_paired_real()
         readout = TokenReadoutState.from_hidden(x, self.norm(x))
@@ -3207,6 +3820,102 @@ def evaluate_prose(
     return ProseEvaluation(nats, correct / total_tokens, tuple(batch_losses))
 
 
+@torch.no_grad()
+def evaluate_provenance_forecast(
+    model: CausalByteTransformer,
+    panel: Sequence[ProseBatch],
+    forecast_horizon: int,
+) -> ProvenanceForecastEvaluation:
+    if not panel:
+        raise ValueError("forecast evaluation panel must be nonempty")
+    model.eval()
+    loss_sums = torch.zeros(4, dtype=torch.float64)
+    correct = torch.zeros(3, dtype=torch.float64)
+    innovations = torch.zeros(3, dtype=torch.float64)
+    entropy_sum = 0.0
+    lane_radius_sum = 0.0
+    lane_radius_count = 0
+    token_count = 0
+    for batch in panel:
+        target = batch.forecast_target_provenance
+        source = batch.source_provenance
+        if target is None or source is None:
+            raise ValueError("forecast evaluation requires typed provenance")
+        _, forecast = model.forward_with_coordinate_forecast(batch)
+        losses = provenance_forecast_loss(forecast, target)
+        count = target.paragraph.numel()
+        loss_sums += torch.tensor(
+            (
+                float(losses.total),
+                float(losses.paragraph),
+                float(losses.line),
+                float(losses.byte),
+            ),
+            dtype=torch.float64,
+        ) * count
+        paragraph_97 = forecast.paragraph_97_logits.argmax(dim=-1)
+        paragraph_101 = forecast.paragraph_101_logits.argmax(dim=-1)
+        paragraph_prediction = paragraph_97 + PARAGRAPH_CRT_MODULI[0] * (
+            (paragraph_101 - paragraph_97) * 25
+        ).remainder(PARAGRAPH_CRT_MODULI[1])
+        line_prediction = forecast.line_logits.argmax(dim=-1)
+        byte_prediction = forecast.byte_logits.argmax(dim=-1)
+        correct += torch.tensor(
+            (
+                int(paragraph_prediction.eq(target.paragraph).sum()),
+                int(line_prediction.eq(target.line_within_paragraph).sum()),
+                int(byte_prediction.eq(target.byte_within_line).sum()),
+            ),
+            dtype=torch.float64,
+        )
+        innovations += torch.tensor(
+            (
+                int(target.paragraph.ne(source.paragraph).sum()),
+                int(
+                    target.line_within_paragraph.ne(
+                        source.line_within_paragraph
+                    ).sum()
+                ),
+                int(
+                    target.byte_within_line.ne(
+                        source.byte_within_line + forecast_horizon
+                    ).sum()
+                ),
+            ),
+            dtype=torch.float64,
+        )
+        banks = (
+            (forecast.paragraph_97_logits, forecast.paragraph_97_moment),
+            (forecast.paragraph_101_logits, forecast.paragraph_101_moment),
+            (forecast.line_logits, forecast.line_moment),
+            (forecast.byte_logits, forecast.byte_moment),
+        )
+        for logits, moment in banks:
+            probabilities = logits.softmax(dim=-1)
+            entropy_sum += float(
+                (-(probabilities * probabilities.clamp_min(1e-12).log()).sum(dim=-1)).sum()
+            )
+            lane_radius_sum += float(moment.abs().sum())
+            lane_radius_count += moment.numel()
+        token_count += count
+    denominator = float(token_count)
+    bank_denominator = 4.0 * denominator
+    return ProvenanceForecastEvaluation(
+        total_nats=float(loss_sums[0] / denominator),
+        paragraph_nats=float(loss_sums[1] / denominator),
+        line_nats=float(loss_sums[2] / denominator),
+        byte_nats=float(loss_sums[3] / denominator),
+        paragraph_exact_accuracy=float(correct[0] / denominator),
+        line_accuracy=float(correct[1] / denominator),
+        byte_accuracy=float(correct[2] / denominator),
+        paragraph_innovation_rate=float(innovations[0] / denominator),
+        line_innovation_rate=float(innovations[1] / denominator),
+        byte_innovation_rate=float(innovations[2] / denominator),
+        mean_posterior_entropy=entropy_sum / bank_denominator,
+        mean_emitted_lane_radius=lane_radius_sum / lane_radius_count,
+    )
+
+
 def materialize_prose_panel(
     documents: Sequence[ProseDocument],
     seq_len: int,
@@ -3214,10 +3923,13 @@ def materialize_prose_panel(
     device: torch.device,
     batches: int,
     batch_size: int,
+    forecast_horizon: int = 1,
 ) -> tuple[ProseBatch, ...]:
     if batches <= 0 or batch_size <= 0:
         raise ValueError("evaluation batches and batch size must be positive")
-    sampler = ProseSampler(documents, seq_len, seed, device)
+    sampler = ProseSampler(
+        documents, seq_len, seed, device, forecast_horizon=forecast_horizon
+    )
     return tuple(sampler.batch(batch_size) for _ in range(batches))
 
 
@@ -3236,6 +3948,7 @@ def train_prose_model(
     block_transport_spec: BlockTransportSpec,
     progress: ProgressJournal,
     candidate: ProseCandidateProgress,
+    coordinate_loss_weight: float,
 ) -> dict[str, object]:
     seeds = prose_seed_payload(root, kind, token_codec_spec.kind, study)
     model = CausalByteTransformer(
@@ -3245,7 +3958,10 @@ def train_prose_model(
         seeds["transformer_initialization"],
         token_codec_spec,
         block_transport_spec,
+        candidate.coordinate_forecast_mode,
+        seeds.get("coordinate_forecast_initialization"),
     ).to(device)
+    forecast_horizon = candidate.coordinate_forecast_horizon or 1
     context_gain_parameter = (
         model.token_codec.context_log_radial_gains
         if isinstance(model.token_codec, Etf16Context32TokenCodec)
@@ -3273,6 +3989,7 @@ def train_prose_model(
         seq_len,
         seeds["paired_training_sampler"],
         device,
+        forecast_horizon=forecast_horizon,
     )
     initial_panel = materialize_prose_panel(
         documents.validation,
@@ -3281,6 +3998,7 @@ def train_prose_model(
         device,
         max(2, eval_batches // 4),
         batch_size,
+        forecast_horizon,
     )
     validation_panel = materialize_prose_panel(
         documents.validation,
@@ -3289,15 +4007,28 @@ def train_prose_model(
         device,
         eval_batches,
         batch_size,
+        forecast_horizon,
     )
     initial = evaluate_prose(model, initial_panel)
+    initial_forecast = (
+        evaluate_provenance_forecast(model, initial_panel, forecast_horizon)
+        if candidate.coordinate_forecast_mode != "none"
+        else None
+    )
     progress.emit(
         "initial_validation",
-        {**candidate.payload(), "evaluation": initial.payload()},
+        {
+            **candidate.payload(),
+            "evaluation": initial.payload(),
+            "coordinate_forecast": (
+                None if initial_forecast is None else initial_forecast.payload()
+            ),
+        },
     )
     curve: list[dict[str, int | float]] = []
     validation_curve: list[dict[str, object]] = []
     primary_validation: ProseEvaluation | None = None
+    primary_forecast: ProvenanceForecastEvaluation | None = None
     checkpoint_set = frozenset(study.validation_updates)
     training_transport_trace: list[dict[str, object]] = []
     training_seconds = 0.0
@@ -3306,7 +4037,15 @@ def train_prose_model(
         model.train()
         batch = train_sampler.batch(batch_size)
         layer_trace_payload: tuple[dict[str, object], ...] = ()
-        if isinstance(
+        coordinate_loss: CoordinateForecastLoss | None = None
+        if candidate.coordinate_forecast_mode != "none":
+            logits, forecast = model.forward_with_coordinate_forecast(batch)
+            if batch.forecast_target_provenance is None:
+                raise AssertionError("forecast batch lacks its H-step target")
+            coordinate_loss = provenance_forecast_loss(
+                forecast, batch.forecast_target_provenance
+            )
+        elif isinstance(
             block_transport_spec,
             (
                 TensorBlockTransport,
@@ -3329,6 +4068,11 @@ def train_prose_model(
             if context_gain_penalty is None
             else byte_nll + context_gain_penalty
         )
+        if (
+            coordinate_loss is not None
+            and candidate.coordinate_forecast_mode != "dormant_head"
+        ):
+            objective = objective + coordinate_loss_weight * coordinate_loss.total
         optimizer.zero_grad(set_to_none=True)
         backward_scalar(objective)
         grad_norm = float(nn.utils.clip_grad_norm_(model.parameters(), 1.0))
@@ -3358,6 +4102,15 @@ def train_prose_model(
                     if context_gain_penalty is None
                     else float(context_gain_penalty.detach())
                 ),
+                "coordinate_forecast_nats": (
+                    0.0 if coordinate_loss is None else float(coordinate_loss.total.detach())
+                ),
+                "coordinate_forecast_weighted_objective": (
+                    0.0
+                    if coordinate_loss is None
+                    or candidate.coordinate_forecast_mode == "dormant_head"
+                    else coordinate_loss_weight * float(coordinate_loss.total.detach())
+                ),
                 "gradient_norm": grad_norm,
             }
             if isinstance(model.token_codec, Etf16Context32TokenCodec):
@@ -3382,8 +4135,23 @@ def train_prose_model(
             )
         if step in checkpoint_set:
             checkpoint_evaluation = evaluate_prose(model, validation_panel)
+            checkpoint_forecast = (
+                evaluate_provenance_forecast(
+                    model, validation_panel, forecast_horizon
+                )
+                if candidate.coordinate_forecast_mode != "none"
+                else None
+            )
             validation_curve.append(
-                {"step": step, "evaluation": checkpoint_evaluation.payload()}
+                {
+                    "step": step,
+                    "evaluation": checkpoint_evaluation.payload(),
+                    "coordinate_forecast": (
+                        None
+                        if checkpoint_forecast is None
+                        else checkpoint_forecast.payload()
+                    ),
+                }
             )
             progress.emit(
                 "validation_checkpoint",
@@ -3391,10 +4159,16 @@ def train_prose_model(
                     **candidate.payload(),
                     "step": step,
                     "evaluation": checkpoint_evaluation.payload(),
+                    "coordinate_forecast": (
+                        None
+                        if checkpoint_forecast is None
+                        else checkpoint_forecast.payload()
+                    ),
                 },
             )
             if step == study.primary_update:
                 primary_validation = checkpoint_evaluation
+                primary_forecast = checkpoint_forecast
     if primary_validation is None:
         raise AssertionError("primary validation checkpoint was not evaluated")
     train_panel = materialize_prose_panel(
@@ -3404,8 +4178,14 @@ def train_prose_model(
         device,
         eval_batches,
         batch_size,
+        forecast_horizon,
     )
     train_eval = evaluate_prose(model, train_panel)
+    train_forecast = (
+        evaluate_provenance_forecast(model, train_panel, forecast_horizon)
+        if candidate.coordinate_forecast_mode != "none"
+        else None
+    )
     test_eval: ProseEvaluation | None = None
     if study.opens_test:
         if documents.test is None:
@@ -3419,6 +4199,7 @@ def train_prose_model(
                 device,
                 eval_batches,
                 batch_size,
+                forecast_horizon,
             ),
         )
     elif documents.test is not None:
@@ -3428,6 +4209,13 @@ def train_prose_model(
         "study": study.payload(),
         "seeds": seeds,
         "token_embedding": token_codec_spec.kind,
+        "coordinate_forecast_mode": candidate.coordinate_forecast_mode,
+        "coordinate_forecast_horizon": candidate.coordinate_forecast_horizon,
+        "coordinate_loss_weight": (
+            coordinate_loss_weight
+            if candidate.coordinate_forecast_mode != "none"
+            else None
+        ),
         "token_codec": token_codec_payload(token_codec_spec),
         "token_codec_diagnostics": model.token_codec.diagnostics(),
         "block_transport": block_transport_payload(block_transport_spec),
@@ -3452,8 +4240,17 @@ def train_prose_model(
         ),
         "timing_protocol": "device_synchronized_each_update_excludes_evaluation",
         "initial_validation": initial.payload(),
+        "initial_coordinate_forecast": (
+            None if initial_forecast is None else initial_forecast.payload()
+        ),
         "train": train_eval.payload(),
+        "train_coordinate_forecast": (
+            None if train_forecast is None else train_forecast.payload()
+        ),
         "validation": primary_validation.payload(),
+        "validation_coordinate_forecast": (
+            None if primary_forecast is None else primary_forecast.payload()
+        ),
         "validation_curve": validation_curve,
         "curve": curve,
     }
@@ -3462,7 +4259,260 @@ def train_prose_model(
     return result
 
 
+def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | bool]:
+    parser_tokens = torch.tensor(list(b"A\nB\n\nC\nD"), dtype=torch.long)
+    parser_flags = prose_context_flags(parser_tokens)
+    parser_provenance = source_provenance_from_flags(parser_flags)
+    expected = torch.tensor(
+        (
+            (0, 0, 0),
+            (0, 0, 1),
+            (0, 1, 0),
+            (0, 1, 1),
+            (0, 2, 0),
+            (1, 0, 0),
+            (1, 0, 1),
+            (1, 1, 0),
+        ),
+        dtype=torch.int32,
+    )
+    if not torch.equal(parser_provenance.values.cpu(), expected):
+        raise AssertionError(
+            f"nested parser boundary ownership failed: {parser_provenance.values}"
+        )
+
+    document_tokens = torch.arange(64, dtype=torch.long)
+    document_flags = prose_context_flags(document_tokens)
+    document_provenance = source_provenance_from_flags(document_flags)
+    document = ProseDocument(
+        "nested-law-probe",
+        document_tokens,
+        torch.zeros(64, 4, dtype=torch.int32),
+        document_flags,
+        document_provenance,
+    )
+    batch = ProseSampler(
+        (document,), 8, 7321, device, forecast_horizon=DEFAULT_FORECAST_HORIZON
+    ).batch(2)
+    if batch.source_provenance is None or batch.forecast_target_provenance is None:
+        raise AssertionError("nested sampler omitted provenance")
+    if batch.sequence_arrival is None:
+        raise AssertionError("nested sampler omitted sequence arrival")
+    for row in range(batch.tokens.shape[0]):
+        start = int(batch.tokens[row, 0])
+        if not torch.equal(
+            batch.source_provenance.values[row].cpu(),
+            document.provenance.values[start : start + 8],
+        ):
+            raise AssertionError("source provenance crop is misaligned")
+        if not torch.equal(
+            batch.forecast_target_provenance.values[row].cpu(),
+            document.provenance.values[
+                start + DEFAULT_FORECAST_HORIZON :
+                start + DEFAULT_FORECAST_HORIZON + 8
+            ],
+        ):
+            raise AssertionError("H-step provenance target is misaligned")
+    expected_ordinal = torch.arange(8, device=device).expand(2, -1)
+    if not torch.equal(batch.sequence_arrival.ordinal, expected_ordinal):
+        raise AssertionError("sampled sequence arrival did not reset to zero")
+    expected_relations = expected_ordinal[..., None].remainder(
+        torch.tensor(PROSE_SEQUENCE_RELATION_MODULI, device=device)
+    )
+    if not torch.equal(
+        batch.sequence_arrival.relation_coordinates, expected_relations
+    ):
+        raise AssertionError("sequence relation residues are incorrect")
+
+    nested_spec = Etf16NestedContextTokenCodecSpec()
+    codec = Etf16NestedContextTokenCodec(256, 96, nested_spec).to(device)
+    encoding = TokenEncodingInput(
+        batch.tokens,
+        batch.coords,
+        batch.flags,
+        batch.source_provenance,
+        batch.sequence_arrival,
+    )
+    base_context = codec.context_code(encoding)
+    changed_values = batch.source_provenance.values.clone()
+    changed_values[..., 0] += 1
+    paragraph_context = codec.context_code(
+        TokenEncodingInput(
+            batch.tokens,
+            batch.coords,
+            batch.flags,
+            SourceProvenance(changed_values),
+            batch.sequence_arrival,
+        )
+    )
+    paragraph_change = (base_context - paragraph_context).abs()
+    if float(paragraph_change[..., :8].max()) != 0.0 or float(
+        paragraph_change[..., 12:].max()
+    ) != 0.0:
+        raise AssertionError("paragraph provenance escaped its lane bank")
+    if float(paragraph_change[..., 8:12].max()) == 0.0:
+        raise AssertionError("paragraph provenance did not change its lane bank")
+    shifted_ordinal = batch.sequence_arrival.ordinal + 1
+    shifted_sequence = SequenceArrival(
+        shifted_ordinal,
+        shifted_ordinal[..., None].remainder(
+            torch.tensor(PROSE_SEQUENCE_RELATION_MODULI, device=device)
+        ),
+    )
+    sequence_context = codec.context_code(
+        TokenEncodingInput(
+            batch.tokens,
+            batch.coords,
+            batch.flags,
+            batch.source_provenance,
+            shifted_sequence,
+        )
+    )
+    sequence_change = (base_context - sequence_context).abs()
+    if float(sequence_change[..., :8].max()) == 0.0 or float(
+        sequence_change[..., 8:].max()
+    ) != 0.0:
+        raise AssertionError("sequence arrival escaped its independent lane bank")
+
+    nested_config = ExperimentConfig(
+        moduli=PROSE_SEQUENCE_RELATION_MODULI,
+        vocab=256,
+        memory=8,
+        d_model=96,
+        heads=4,
+        layers=2,
+    )
+    models: dict[CoordinateForecastMode, CausalByteTransformer] = {}
+    for mode in COORDINATE_FORECAST_MODES:
+        models[mode] = CausalByteTransformer(
+            nested_config,
+            "none",
+            1101,
+            1102,
+            nested_spec,
+            TENSOR_BLOCK_TRANSPORT,
+            mode,
+            1103,
+        ).to(device)
+    reference_parameters = dict(models["dormant_head"].named_parameters())
+    for mode in ("detached_probe", "auxiliary_forecast"):
+        compared_parameters = dict(models[mode].named_parameters())
+        if reference_parameters.keys() != compared_parameters.keys():
+            raise AssertionError("forecast arms differ in parameter names")
+        for name, reference in reference_parameters.items():
+            if not torch.equal(reference, compared_parameters[name]):
+                raise AssertionError(
+                    f"forecast arms differ at initialization for {name}"
+                )
+
+    mutated_target = SourceProvenance(
+        batch.forecast_target_provenance.values.roll(1, dims=0).clone()
+    )
+    target_mutated_batch = ProseBatch(
+        batch.tokens,
+        batch.targets,
+        batch.coords,
+        batch.flags,
+        batch.source_provenance,
+        mutated_target,
+        batch.sequence_arrival,
+    )
+    detached_model = models["detached_probe"].eval()
+    original_logits, original_forecast = detached_model.forward_with_coordinate_forecast(
+        batch
+    )
+    mutated_logits, mutated_forecast = detached_model.forward_with_coordinate_forecast(
+        target_mutated_batch
+    )
+    if not torch.equal(original_logits, mutated_logits):
+        raise AssertionError("byte logits depend on forecast targets")
+    original_banks = (
+        original_forecast.paragraph_97_logits,
+        original_forecast.paragraph_101_logits,
+        original_forecast.line_logits,
+        original_forecast.byte_logits,
+    )
+    mutated_banks = (
+        mutated_forecast.paragraph_97_logits,
+        mutated_forecast.paragraph_101_logits,
+        mutated_forecast.line_logits,
+        mutated_forecast.byte_logits,
+    )
+    if not all(
+        torch.equal(left, right)
+        for left, right in zip(original_banks, mutated_banks, strict=True)
+    ):
+        raise AssertionError("forecast logits depend on forecast targets")
+
+    state_keys = tuple(detached_model.state_dict())
+    if any(
+        key.startswith("provenance_forecaster.") and "codebook" in key
+        for key in state_keys
+    ):
+        raise AssertionError("forecaster copied rather than tied phase codebooks")
+    tied_codec = detached_model.token_codec
+    if not isinstance(tied_codec, Etf16NestedContextTokenCodec):
+        raise TypeError("nested model resolved the wrong codec")
+    one_hot = F.one_hot(
+        torch.tensor(17, device=device), PARAGRAPH_CRT_MODULI[0]
+    ).to(tied_codec.paragraph_97_codebook.dtype)
+    if not torch.equal(
+        one_hot @ tied_codec.paragraph_97_codebook,
+        tied_codec.paragraph_97_codebook[17],
+    ):
+        raise AssertionError("one-hot emission did not reproduce the source code")
+    moment_radius = max(
+        float(moment.detach().abs().max())
+        for moment in (
+            original_forecast.paragraph_97_moment,
+            original_forecast.paragraph_101_moment,
+            original_forecast.line_moment,
+            original_forecast.byte_moment,
+        )
+    )
+    if moment_radius > 1.0 + 8.0 * torch.finfo(torch.float32).eps:
+        raise AssertionError("mixed-state phase moment escaped the unit disk")
+
+    block_gradient_norms: dict[CoordinateForecastMode, float] = {}
+    for mode in ("detached_probe", "auxiliary_forecast"):
+        gradient_model = models[mode].train()
+        gradient_model.zero_grad(set_to_none=True)
+        _, gradient_forecast = gradient_model.forward_with_coordinate_forecast(batch)
+        gradient_loss = provenance_forecast_loss(
+            gradient_forecast, batch.forecast_target_provenance
+        ).total
+        backward_scalar(gradient_loss)
+        forecaster = gradient_model.provenance_forecaster
+        if forecaster is None or forecaster.query.weight.grad is None:
+            raise AssertionError(f"{mode} did not train its forecast head")
+        block_gradient_norms[mode] = sum(
+            float(parameter.grad.abs().sum())
+            for parameter in gradient_model.blocks.parameters()
+            if parameter.grad is not None
+        )
+    if block_gradient_norms["detached_probe"] != 0.0:
+        raise AssertionError("detached forecast loss reached the backbone")
+    if block_gradient_norms["auxiliary_forecast"] <= 0.0:
+        raise AssertionError("auxiliary forecast loss did not reach the backbone")
+    return {
+        "nested_parser_exact": True,
+        "nested_h8_crop_exact": True,
+        "nested_sequence_relation_separation": True,
+        "nested_lane_partition_exact": True,
+        "nested_target_independence_exact": True,
+        "nested_tied_codebook_exact": True,
+        "nested_mixed_state_max_lane_radius": moment_radius,
+        "nested_detached_backbone_gradient_l1": block_gradient_norms[
+            "detached_probe"
+        ],
+        "nested_auxiliary_backbone_gradient_l1": block_gradient_norms[
+            "auxiliary_forecast"
+        ],
+    }
+
+
 def self_test(device: torch.device) -> None:
+    nested_coordinate_laws = self_test_nested_coordinate_laws(device)
     config = ExperimentConfig(d_model=48, heads=4, layers=2, memory=8)
     screen_study = resolve_prose_study("screen", None)
     smoke_study = resolve_prose_study("smoke", 100)
@@ -4038,6 +5088,11 @@ def self_test(device: torch.device) -> None:
         prose.tokens[0],
         prose.coords[0],
         prose.flags[0],
+        SourceProvenance(
+            torch.zeros(
+                prose.tokens.shape[1], 3, device=device, dtype=torch.long
+            )
+        ),
     )
     panel_left = materialize_prose_panel(
         (panel_document,), 4, 91273, device, batches=2, batch_size=2
@@ -4886,6 +5941,7 @@ def self_test(device: torch.device) -> None:
                 "self_test": "passed",
                 "device": str(device),
                 "deterministic_runtime": deterministic_runtime_payload(),
+                **nested_coordinate_laws,
                 "phase_translation_invariance_max_error": invariance_error,
                 "random_code_translation_change_mean": random_shift_error,
                 "phase_coupling_equivariance_max_error": equivariance_error,
@@ -5051,6 +6107,17 @@ def parse_args() -> CliArgs:
         ),
     )
     parser.add_argument(
+        "--coordinate-forecast-modes",
+        nargs="+",
+        choices=COORDINATE_FORECAST_MODES,
+        default=None,
+        help="nested-context graph-connectivity arms",
+    )
+    parser.add_argument(
+        "--forecast-horizon", type=int, default=DEFAULT_FORECAST_HORIZON
+    )
+    parser.add_argument("--coordinate-loss-weight", type=float, default=0.25)
+    parser.add_argument(
         "--phase-lane-layouts",
         nargs="+",
         choices=PHASE_LANE_LAYOUT_KINDS,
@@ -5115,6 +6182,9 @@ def parse_args() -> CliArgs:
     raw_context_radial_gain_l2 = cast(
         list[float] | None, raw.context_radial_gain_l2
     )
+    raw_coordinate_forecast_modes = cast(
+        list[str] | None, raw.coordinate_forecast_modes
+    )
     return CliArgs(
         task=cast(TaskKind, raw.task),
         study_stage=cast(StudyStage | None, raw.study_stage),
@@ -5133,6 +6203,16 @@ def parse_args() -> CliArgs:
             if raw_context_radial_gain_l2 is None
             else tuple(raw_context_radial_gain_l2)
         ),
+        coordinate_forecast_modes=(
+            None
+            if raw_coordinate_forecast_modes is None
+            else cast(
+                tuple[CoordinateForecastMode, ...],
+                tuple(raw_coordinate_forecast_modes),
+            )
+        ),
+        forecast_horizon=cast(int, raw.forecast_horizon),
+        coordinate_loss_weight=cast(float, raw.coordinate_loss_weight),
         phase_lane_layouts=phase_lane_layouts,
         phase_initial_logit_scale=cast(float, raw.phase_initial_logit_scale),
         projective_initial_affinity_scale=cast(
@@ -5177,6 +6257,8 @@ def main() -> None:
     if args.task == "retrieval":
         if args.study_stage is not None:
             raise ValueError("--study-stage applies only to the prose task")
+        if args.coordinate_forecast_modes is not None:
+            raise ValueError("coordinate forecasting applies only to nested prose")
         config = ExperimentConfig()
         train_combos, test_combos = offset_combinations(config)
         models = args.models or MODEL_KINDS
@@ -5214,8 +6296,34 @@ def main() -> None:
         }
     else:
         study = resolve_prose_study(args.study_stage, args.steps)
+        nested_context = args.token_embedding == "etf16_nested_context"
+        if args.forecast_horizon <= 0:
+            raise ValueError("forecast horizon must be positive")
+        if (
+            not math.isfinite(args.coordinate_loss_weight)
+            or args.coordinate_loss_weight < 0.0
+        ):
+            raise ValueError("coordinate loss weight must be finite and nonnegative")
+        if nested_context:
+            coordinate_forecast_modes = (
+                args.coordinate_forecast_modes or COORDINATE_FORECAST_MODES
+            )
+            if len(set(coordinate_forecast_modes)) != len(
+                coordinate_forecast_modes
+            ):
+                raise ValueError("coordinate forecast modes must be unique")
+        else:
+            if args.coordinate_forecast_modes is not None:
+                raise ValueError(
+                    "--coordinate-forecast-modes requires etf16_nested_context"
+                )
+            coordinate_forecast_modes = (cast(CoordinateForecastMode, "none"),)
         config = ExperimentConfig(
-            moduli=(11, 97, 193, 257),
+            moduli=(
+                PROSE_SEQUENCE_RELATION_MODULI
+                if nested_context
+                else (11, 97, 193, 257)
+            ),
             vocab=256,
             memory=args.seq_len,
         )
@@ -5272,7 +6380,10 @@ def main() -> None:
             block_transport_from_cli(kind) for kind in args.block_magnitude_transports
         )
         candidate_count = (
-            len(token_codec_specs) * len(models) * len(block_transport_specs)
+            len(token_codec_specs)
+            * len(models)
+            * len(block_transport_specs)
+            * len(coordinate_forecast_modes)
         )
         if study.opens_test and candidate_count != 1:
             raise ValueError(
@@ -5283,6 +6394,25 @@ def main() -> None:
         documents = load_prose_documents(
             args.corpus, args.ledger, config, include_test=study.opens_test
         )
+        provenance_innovation_audits: dict[str, dict[str, int | float]] = {}
+        if nested_context:
+            for split_name, split_documents in (
+                ("train", documents.train),
+                ("validation", documents.validation),
+            ):
+                audit = audit_provenance_innovation(
+                    split_documents, args.forecast_horizon
+                )
+                if (
+                    audit.paragraph_changes
+                    + audit.line_changes
+                    + audit.byte_nontranslations
+                    == 0
+                ):
+                    raise ValueError(
+                        f"{split_name} has no H={args.forecast_horizon} provenance innovation"
+                    )
+                provenance_innovation_audits[split_name] = audit.payload()
         batch_size = args.batch_size if args.batch_size is not None else 24
         progress.emit(
             "prose_grid_resolved",
@@ -5292,6 +6422,7 @@ def main() -> None:
                 "batch_size": batch_size,
                 "evaluation_batches": args.eval_batches,
                 "sequence_length": args.seq_len,
+                "provenance_innovation_audits": provenance_innovation_audits,
             },
         )
         results = []
@@ -5299,8 +6430,9 @@ def main() -> None:
         for token_codec_spec in token_codec_specs:
             for kind in models:
                 for block_transport_spec in block_transport_specs:
-                    candidate_index += 1
-                    candidate = ProseCandidateProgress(
+                    for coordinate_forecast_mode in coordinate_forecast_modes:
+                        candidate_index += 1
+                        candidate = ProseCandidateProgress(
                         index=candidate_index,
                         count=candidate_count,
                         model=kind,
@@ -5321,16 +6453,20 @@ def main() -> None:
                             )
                             else None
                         ),
-                        block_transport=block_transport_spec.kind,
-                    )
-                    print(
+                            coordinate_forecast_mode=coordinate_forecast_mode,
+                            coordinate_forecast_horizon=(
+                                args.forecast_horizon if nested_context else None
+                            ),
+                            block_transport=block_transport_spec.kind,
+                        )
+                        print(
                         f"training prose {kind} / {token_codec_spec.kind} / "
                         f"{block_transport_spec.kind}",
                         flush=True,
                     )
-                    progress.emit("candidate_started", candidate.payload())
-                    try:
-                        result = train_prose_model(
+                        progress.emit("candidate_started", candidate.payload())
+                        try:
+                            result = train_prose_model(
                             kind,
                             config,
                             documents,
@@ -5344,32 +6480,33 @@ def main() -> None:
                             token_codec_spec,
                             block_transport_spec,
                             progress,
-                            candidate,
-                        )
-                    except Exception as error:
-                        progress.emit(
+                                candidate,
+                                args.coordinate_loss_weight,
+                            )
+                        except Exception as error:
+                            progress.emit(
                             "candidate_failed",
                             {
                                 **candidate.payload(),
                                 "error_type": type(error).__name__,
                                 "error": str(error),
                             },
-                        )
-                        raise
-                    results.append(result)
-                    progress.emit(
+                            )
+                            raise
+                        results.append(result)
+                        progress.emit(
                         "candidate_completed",
                         {**candidate.payload(), "result": result},
-                    )
-                    console_result = {
+                        )
+                        console_result = {
                         key: value
                         for key, value in result.items()
                         if key != "training_block_transport_trace"
-                    }
-                    console_result["training_block_transport_trace_records"] = len(
+                        }
+                        console_result["training_block_transport_trace_records"] = len(
                         cast(list[object], result["training_block_transport_trace"])
-                    )
-                    print(json.dumps(console_result, indent=2), flush=True)
+                        )
+                        print(json.dumps(console_result, indent=2), flush=True)
         description = "phase_prose_transformer_results"
         payload = {
             "task": args.task,
@@ -5405,6 +6542,14 @@ def main() -> None:
                 else "omitted",
             },
             "sequence_length": args.seq_len,
+            "coordinate_forecast_modes": coordinate_forecast_modes,
+            "coordinate_forecast_horizon": (
+                args.forecast_horizon if nested_context else None
+            ),
+            "coordinate_loss_weight": (
+                args.coordinate_loss_weight if nested_context else None
+            ),
+            "provenance_innovation_audits": provenance_innovation_audits,
             "token_embedding": args.token_embedding,
             "context_factor_order": CONTEXT_FACTOR_ORDER,
             "context_arms": tuple(
