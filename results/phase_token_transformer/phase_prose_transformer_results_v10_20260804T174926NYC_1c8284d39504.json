@@ -1,0 +1,482 @@
+{
+  "author": "Carter Schonwald",
+  "block_transports": [
+    {
+      "kind": "tensor"
+    }
+  ],
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "context_arms": [
+    "0000",
+    "1111"
+  ],
+  "context_factor_order": [
+    "position",
+    "line",
+    "paragraph",
+    "flags"
+  ],
+  "cuda_version": "13.0",
+  "deterministic_runtime": {
+    "algorithms_enabled": true,
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "debug_mode": 2,
+    "warn_only": false
+  },
+  "device": "cuda",
+  "evaluation": {
+    "batches": 2,
+    "primary_step": 10,
+    "test_policy": "omitted",
+    "validation_checkpoint_steps": [
+      10
+    ]
+  },
+  "evidence_tier": "plumbing_smoke",
+  "experiment_root": "8f740fb7e7e450c4c2a3280d98b3bf9a52be9953affd02c09707d32d002b563d",
+  "inputs": {
+    "corpus": {
+      "path": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+      "sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e"
+    },
+    "ledger": {
+      "path": "data/phase_prose_sources_v1_20260804T134524NYC_c0c054c2b001.jsonl",
+      "sha3_256": "c0c054c2b0018aab7ba6090fe8c8d2c4a802b0b2f983fcaabd6aa87c3454ed11"
+    },
+    "materialized_document_counts": {
+      "test": 0,
+      "train": 5,
+      "validation": 1
+    },
+    "split_document_ids": {
+      "test": [
+        "afea24b7f95a7fef82f227e7fbb81518944c5a305ce73b4e75954d0501154207"
+      ],
+      "train": [
+        "399071c92734451f331eea212e9e61cc1e5f8052dcb646610eca62f4fd9fbef4",
+        "298ee0afe2d81ea01b39493459278184082ba0c7f1873cfef529718cdab49bef",
+        "0e98c24c3077c58587a3281145959e6ca81ec7c40dd5f0d3f465b8552fce1cbf",
+        "896330a5d252396dd75e4ffda43bd697156859e6221493a7c4c540da9de3fe3d",
+        "db6f7a8ccb10b80d7e2fd454698108b5ef92d065a84586df021fb59dfeb131e5"
+      ],
+      "validation": [
+        "202a9e1b0063a199d396244d9c83de43ebdc4952a035fa0649fba5ac20da2467"
+      ]
+    }
+  },
+  "phase_lane_layouts": [
+    {
+      "kind": "semantic_only"
+    }
+  ],
+  "results": [
+    {
+      "block_transport": {
+        "kind": "tensor"
+      },
+      "block_transport_diagnostics": [],
+      "curve": [
+        {
+          "gradient_norm": 8.854589462280273,
+          "step": 1,
+          "train_bits_per_byte": 8.650435655823411,
+          "train_nats_per_byte": 5.996025085449219
+        },
+        {
+          "gradient_norm": 1.3904026746749878,
+          "step": 10,
+          "train_bits_per_byte": 6.40278544859952,
+          "train_nats_per_byte": 4.438072681427002
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.743377832072087,
+          8.68046038701104
+        ],
+        "batch_nats_per_byte": [
+          6.060447692871094,
+          6.016836643218994
+        ],
+        "bits_per_byte": 8.711919109541563,
+        "byte_accuracy": 0.017578125,
+        "nats_per_byte": 6.038642168045044
+      },
+      "model": "phase_coupled",
+      "parameters": 486829,
+      "seeds": {
+        "codec_initialization": 6586619862798888147,
+        "initial_validation_sampler": 1966789062857703130,
+        "paired_training_sampler": 3892250780245453515,
+        "training_evaluation_sampler": 4884822145669844070,
+        "transformer_initialization": 5118019851396230897,
+        "validation_evaluation_sampler": 6352189995014142811
+      },
+      "steps": 10,
+      "study": {
+        "optimizer_updates": 10,
+        "primary_update": 10,
+        "stage": "smoke",
+        "test_policy": "omitted",
+        "validation_updates": [
+          10
+        ]
+      },
+      "synchronized_training_update_seconds": 0.38898021198110655,
+      "synchronized_training_updates_per_second": 25.70824862547434,
+      "timing_protocol": "device_synchronized_each_update_excludes_evaluation",
+      "token_codec": {
+        "context_arm_id": "0000",
+        "context_complex_lanes": 32,
+        "context_factor_order": [
+          "position",
+          "line",
+          "paragraph",
+          "flags"
+        ],
+        "context_factors": {
+          "flags": false,
+          "line": false,
+          "paragraph": false,
+          "position": false
+        },
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_context32",
+        "off_semantics": "zero_phase_same_radius",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 8.068882942199707
+      },
+      "token_embedding": "etf16_context32",
+      "train": {
+        "batch_bits_per_byte": [
+          10.070321669624345,
+          9.118518084954303
+        ],
+        "batch_nats_per_byte": [
+          6.980215072631836,
+          6.320475101470947
+        ],
+        "bits_per_byte": 9.594419877289324,
+        "byte_accuracy": 0.068359375,
+        "nats_per_byte": 6.650345087051392
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          9.503528078204235,
+          9.340604097527672
+        ],
+        "batch_nats_per_byte": [
+          6.587343692779541,
+          6.4744133949279785
+        ],
+        "bits_per_byte": 9.422066087865954,
+        "byte_accuracy": 0.07421875,
+        "nats_per_byte": 6.53087854385376
+      },
+      "validation_curve": [
+        {
+          "evaluation": {
+            "batch_bits_per_byte": [
+              9.503528078204235,
+              9.340604097527672
+            ],
+            "batch_nats_per_byte": [
+              6.587343692779541,
+              6.4744133949279785
+            ],
+            "bits_per_byte": 9.422066087865954,
+            "byte_accuracy": 0.07421875,
+            "nats_per_byte": 6.53087854385376
+          },
+          "step": 10
+        }
+      ]
+    },
+    {
+      "block_transport": {
+        "kind": "tensor"
+      },
+      "block_transport_diagnostics": [],
+      "curve": [
+        {
+          "gradient_norm": 7.696292400360107,
+          "step": 1,
+          "train_bits_per_byte": 8.685829685370978,
+          "train_nats_per_byte": 6.0205583572387695
+        },
+        {
+          "gradient_norm": 1.6952061653137207,
+          "step": 10,
+          "train_bits_per_byte": 6.251806006990681,
+          "train_nats_per_byte": 4.33342170715332
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.686730874461498,
+          8.639368228275087
+        ],
+        "batch_nats_per_byte": [
+          6.021183013916016,
+          5.988353729248047
+        ],
+        "bits_per_byte": 8.663049551368292,
+        "byte_accuracy": 0.017578125,
+        "nats_per_byte": 6.004768371582031
+      },
+      "model": "phase_coupled",
+      "parameters": 486829,
+      "seeds": {
+        "codec_initialization": 6586619862798888147,
+        "initial_validation_sampler": 1966789062857703130,
+        "paired_training_sampler": 3892250780245453515,
+        "training_evaluation_sampler": 4884822145669844070,
+        "transformer_initialization": 5118019851396230897,
+        "validation_evaluation_sampler": 6352189995014142811
+      },
+      "steps": 10,
+      "study": {
+        "optimizer_updates": 10,
+        "primary_update": 10,
+        "stage": "smoke",
+        "test_policy": "omitted",
+        "validation_updates": [
+          10
+        ]
+      },
+      "synchronized_training_update_seconds": 0.15114562102826312,
+      "synchronized_training_updates_per_second": 66.16136102368506,
+      "timing_protocol": "device_synchronized_each_update_excludes_evaluation",
+      "token_codec": {
+        "context_arm_id": "1111",
+        "context_complex_lanes": 32,
+        "context_factor_order": [
+          "position",
+          "line",
+          "paragraph",
+          "flags"
+        ],
+        "context_factors": {
+          "flags": true,
+          "line": true,
+          "paragraph": true,
+          "position": true
+        },
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_context32",
+        "off_semantics": "zero_phase_same_radius",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 8.069435119628906
+      },
+      "token_embedding": "etf16_context32",
+      "train": {
+        "batch_bits_per_byte": [
+          6.1333395415621546,
+          6.2280985425345445
+        ],
+        "batch_nats_per_byte": [
+          4.251307010650635,
+          4.316988945007324
+        ],
+        "bits_per_byte": 6.1807190420483495,
+        "byte_accuracy": 0.23046875,
+        "nats_per_byte": 4.2841479778289795
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          6.374096678643793,
+          6.052302004406203
+        ],
+        "batch_nats_per_byte": [
+          4.418187141418457,
+          4.195136070251465
+        ],
+        "bits_per_byte": 6.213199341524998,
+        "byte_accuracy": 0.23828125,
+        "nats_per_byte": 4.306661605834961
+      },
+      "validation_curve": [
+        {
+          "evaluation": {
+            "batch_bits_per_byte": [
+              6.374096678643793,
+              6.052302004406203
+            ],
+            "batch_nats_per_byte": [
+              4.418187141418457,
+              4.195136070251465
+            ],
+            "bits_per_byte": 6.213199341524998,
+            "byte_accuracy": 0.23828125,
+            "nats_per_byte": 4.306661605834961
+          },
+          "step": 10
+        }
+      ]
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "53e5dd5b2a71b875f7e5b36e61b359b9c1d7bcd3340d4f13ff26ed4edb4b9d71",
+  "study": {
+    "optimizer_updates": 10,
+    "primary_update": 10,
+    "stage": "smoke",
+    "test_policy": "omitted",
+    "validation_updates": [
+      10
+    ]
+  },
+  "task": "prose",
+  "token_codecs": [
+    {
+      "context_arm_id": "0000",
+      "context_complex_lanes": 32,
+      "context_factor_order": [
+        "position",
+        "line",
+        "paragraph",
+        "flags"
+      ],
+      "context_factors": {
+        "flags": false,
+        "line": false,
+        "paragraph": false,
+        "position": false
+      },
+      "context_lane_plan": {
+        "flags": [
+          "document_start",
+          "line_start",
+          "paragraph_start",
+          "word_start",
+          "after_sentence_terminal",
+          "indentation",
+          "utf8_continuation",
+          "ascii_uppercase"
+        ],
+        "line_harmonics": 4,
+        "paragraph_harmonics": 4,
+        "position_harmonics": 8,
+        "reserved_constant_lanes": 8
+      },
+      "initial_logit_scale": 8.0,
+      "kind": "etf16_context32",
+      "off_semantics": "zero_phase_same_radius",
+      "semantic_complex_lanes": 16,
+      "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+      "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+    },
+    {
+      "context_arm_id": "1111",
+      "context_complex_lanes": 32,
+      "context_factor_order": [
+        "position",
+        "line",
+        "paragraph",
+        "flags"
+      ],
+      "context_factors": {
+        "flags": true,
+        "line": true,
+        "paragraph": true,
+        "position": true
+      },
+      "context_lane_plan": {
+        "flags": [
+          "document_start",
+          "line_start",
+          "paragraph_start",
+          "word_start",
+          "after_sentence_terminal",
+          "indentation",
+          "utf8_continuation",
+          "ascii_uppercase"
+        ],
+        "line_harmonics": 4,
+        "paragraph_harmonics": 4,
+        "position_harmonics": 8,
+        "reserved_constant_lanes": 8
+      },
+      "initial_logit_scale": 8.0,
+      "kind": "etf16_context32",
+      "off_semantics": "zero_phase_same_radius",
+      "semantic_complex_lanes": 16,
+      "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+      "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+    }
+  ],
+  "token_embedding": "etf16_context32",
+  "torch_version": "2.13.0+cu130",
+  "training": {
+    "batch_size": 4,
+    "candidate_count": 2,
+    "learning_rate": 0.002,
+    "steps": 10
+  }
+}
