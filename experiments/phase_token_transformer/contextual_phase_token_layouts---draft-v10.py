@@ -107,6 +107,65 @@ class ProseStudy:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class ProseCandidateProgress:
+    index: int
+    count: int
+    model: ModelKind
+    token_embedding: str
+    context_arm_id: str | None
+    block_transport: str
+
+    def payload(self) -> dict[str, object]:
+        return {
+            "candidate_index": self.index,
+            "candidate_count": self.count,
+            "model": self.model,
+            "token_embedding": self.token_embedding,
+            "context_arm_id": self.context_arm_id,
+            "block_transport": self.block_transport,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ProgressJournal:
+    """Kill-resilient, line-oriented progress for long experiment grids."""
+
+    path: Path | None
+    experiment_root: str
+    source_sha3_256: str
+
+    @classmethod
+    def create(
+        cls, path: Path | None, experiment_root: str, source_sha3_256: str
+    ) -> ProgressJournal:
+        journal = cls(path, experiment_root, source_sha3_256)
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb"):
+                pass
+            journal.emit("run_started", {})
+        return journal
+
+    def emit(self, event: str, payload: Mapping[str, object]) -> None:
+        if self.path is None:
+            return
+        record: dict[str, object] = {
+            "event": event,
+            "observed_at": datetime.now(ZoneInfo("America/New_York")).isoformat(
+                timespec="seconds"
+            ),
+            "experiment_root": self.experiment_root,
+            "source_sha3_256": self.source_sha3_256,
+            "payload": dict(payload),
+        }
+        encoded = (json.dumps(record, sort_keys=True) + "\n").encode("utf-8")
+        with self.path.open("ab") as stream:
+            _ = stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+
 def resolve_prose_study(
     stage: StudyStage | None, requested_updates: int | None
 ) -> ProseStudy:
@@ -975,6 +1034,7 @@ class CliArgs:
     root: str | None
     device: str
     self_test: bool
+    status_jsonl: Path | None
     out: Path
     corpus: Path
     ledger: Path
@@ -3031,8 +3091,10 @@ def train_prose_model(
     eval_batches: int,
     seq_len: int,
     learning_rate: float,
-    token_codec_spec: TokenCodecSpec = REAL_TOKEN_CODEC_SPEC,
-    block_transport_spec: BlockTransportSpec = TENSOR_BLOCK_TRANSPORT,
+    token_codec_spec: TokenCodecSpec,
+    block_transport_spec: BlockTransportSpec,
+    progress: ProgressJournal,
+    candidate: ProseCandidateProgress,
 ) -> dict[str, object]:
     seeds = prose_seed_payload(root, kind, token_codec_spec.kind, study)
     model = CausalByteTransformer(
@@ -3069,6 +3131,10 @@ def train_prose_model(
         batch_size,
     )
     initial = evaluate_prose(model, initial_panel)
+    progress.emit(
+        "initial_validation",
+        {**candidate.payload(), "evaluation": initial.payload()},
+    )
     curve: list[dict[str, int | float]] = []
     validation_curve: list[dict[str, object]] = []
     primary_validation: ProseEvaluation | None = None
@@ -3111,18 +3177,37 @@ def train_prose_model(
         step_optimizer(optimizer)
         training_seconds += synchronized_perf_counter(device) - step_started
         if step == 1 or step % 25 == 0 or step == study.optimizer_updates:
-            curve.append(
+            train_nats_per_byte = float(loss.detach())
+            curve_record: dict[str, int | float] = {
+                "step": step,
+                "train_nats_per_byte": train_nats_per_byte,
+                "train_bits_per_byte": train_nats_per_byte / math.log(2.0),
+                "gradient_norm": grad_norm,
+            }
+            curve.append(curve_record)
+            progress.emit(
+                "training_update",
                 {
-                    "step": step,
-                    "train_nats_per_byte": float(loss.detach()),
-                    "train_bits_per_byte": float(loss.detach()) / math.log(2.0),
-                    "gradient_norm": grad_norm,
-                }
+                    **candidate.payload(),
+                    **curve_record,
+                    "synchronized_training_update_seconds": training_seconds,
+                    "synchronized_training_updates_per_second": (
+                        step / training_seconds
+                    ),
+                },
             )
         if step in checkpoint_set:
             checkpoint_evaluation = evaluate_prose(model, validation_panel)
             validation_curve.append(
                 {"step": step, "evaluation": checkpoint_evaluation.payload()}
+            )
+            progress.emit(
+                "validation_checkpoint",
+                {
+                    **candidate.payload(),
+                    "step": step,
+                    "evaluation": checkpoint_evaluation.payload(),
+                },
             )
             if step == study.primary_update:
                 primary_validation = checkpoint_evaluation
@@ -4677,6 +4762,12 @@ def parse_args() -> CliArgs:
     )
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument(
+        "--status-jsonl",
+        type=Path,
+        default=None,
+        help="exclusive-create, fsynced progress journal for long runs",
+    )
+    parser.add_argument(
         "--out", type=Path, default=Path("results/phase_token_transformer")
     )
     parser.add_argument(
@@ -4731,6 +4822,7 @@ def parse_args() -> CliArgs:
         root=cast(str | None, raw.root),
         device=cast(str, raw.device),
         self_test=cast(bool, raw.self_test),
+        status_jsonl=cast(Path | None, raw.status_jsonl),
         out=cast(Path, raw.out),
         corpus=cast(Path, raw.corpus),
         ledger=cast(Path, raw.ledger),
@@ -4754,6 +4846,7 @@ def main() -> None:
     if len(root_bytes) != 32:
         raise ValueError("root must encode exactly 32 bytes")
     source_sha3_256 = hashlib.sha3_256(Path(__file__).read_bytes()).hexdigest()
+    progress = ProgressJournal.create(args.status_jsonl, root, source_sha3_256)
     description: str
     payload: dict[str, object]
     results: list[dict[str, object]]
@@ -4841,30 +4934,74 @@ def main() -> None:
             args.corpus, args.ledger, config, include_test=study.opens_test
         )
         batch_size = args.batch_size if args.batch_size is not None else 24
+        progress.emit(
+            "prose_grid_resolved",
+            {
+                "study": study.payload(),
+                "candidate_count": candidate_count,
+                "batch_size": batch_size,
+                "evaluation_batches": args.eval_batches,
+                "sequence_length": args.seq_len,
+            },
+        )
         results = []
+        candidate_index = 0
         for token_codec_spec in token_codec_specs:
             for kind in models:
                 for block_transport_spec in block_transport_specs:
+                    candidate_index += 1
+                    candidate = ProseCandidateProgress(
+                        index=candidate_index,
+                        count=candidate_count,
+                        model=kind,
+                        token_embedding=token_codec_spec.kind,
+                        context_arm_id=(
+                            token_codec_spec.arm.arm_id
+                            if isinstance(
+                                token_codec_spec, Etf16Context32TokenCodecSpec
+                            )
+                            else None
+                        ),
+                        block_transport=block_transport_spec.kind,
+                    )
                     print(
                         f"training prose {kind} / {token_codec_spec.kind} / "
                         f"{block_transport_spec.kind}",
                         flush=True,
                     )
-                    result = train_prose_model(
-                        kind,
-                        config,
-                        documents,
-                        study,
-                        root,
-                        device,
-                        batch_size,
-                        args.eval_batches,
-                        args.seq_len,
-                        args.learning_rate,
-                        token_codec_spec,
-                        block_transport_spec,
-                    )
+                    progress.emit("candidate_started", candidate.payload())
+                    try:
+                        result = train_prose_model(
+                            kind,
+                            config,
+                            documents,
+                            study,
+                            root,
+                            device,
+                            batch_size,
+                            args.eval_batches,
+                            args.seq_len,
+                            args.learning_rate,
+                            token_codec_spec,
+                            block_transport_spec,
+                            progress,
+                            candidate,
+                        )
+                    except Exception as error:
+                        progress.emit(
+                            "candidate_failed",
+                            {
+                                **candidate.payload(),
+                                "error_type": type(error).__name__,
+                                "error": str(error),
+                            },
+                        )
+                        raise
                     results.append(result)
+                    progress.emit(
+                        "candidate_completed",
+                        {**candidate.payload(), "result": result},
+                    )
                     console_result = {
                         key: value
                         for key, value in result.items()
@@ -4938,6 +5075,13 @@ def main() -> None:
             "results": results,
         }
     path = stamped_json(args.out, description, payload)
+    progress.emit(
+        "run_completed",
+        {
+            "artifact_path": str(path),
+            "artifact_sha3_256": hashlib.sha3_256(path.read_bytes()).hexdigest(),
+        },
+    )
     print(f"wrote {path}")
 
 
