@@ -1,0 +1,253 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 16,
+    "moduli": [
+      11,
+      13,
+      17,
+      19
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 32
+  },
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "experiment_root": "570087f83d274623c6562883e41738c3dbe62e354d150169cebd87d2a2f2194a",
+  "heldout_offset_combinations": 125,
+  "results": [
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_loss": 3.4777908325195312
+        },
+        {
+          "step": 25,
+          "train_loss": 3.473846673965454
+        },
+        {
+          "step": 50,
+          "train_loss": 3.3505373001098633
+        },
+        {
+          "step": 75,
+          "train_loss": 1.3843631744384766
+        },
+        {
+          "step": 100,
+          "train_loss": 0.1447245478630066
+        },
+        {
+          "step": 125,
+          "train_loss": 0.036176346242427826
+        },
+        {
+          "step": 150,
+          "train_loss": 0.015614079311490059
+        },
+        {
+          "step": 175,
+          "train_loss": 0.01403062418103218
+        },
+        {
+          "step": 200,
+          "train_loss": 0.020540624856948853
+        },
+        {
+          "step": 225,
+          "train_loss": 0.014702921733260155
+        },
+        {
+          "step": 250,
+          "train_loss": 0.027116738259792328
+        },
+        {
+          "step": 275,
+          "train_loss": 0.00903107225894928
+        },
+        {
+          "step": 300,
+          "train_loss": 0.004880863707512617
+        }
+      ],
+      "heldout_combinations": {
+        "accuracy": 0.998046875,
+        "loss": 0.011283947248011827
+      },
+      "initial_heldout": {
+        "accuracy": 0.028125,
+        "loss": 3.494048070907593
+      },
+      "model": "phase_score",
+      "parameters": 484908,
+      "seconds": 2.9688509840052575,
+      "steps": 300,
+      "steps_per_second": 101.04919432341194,
+      "train": {
+        "accuracy": 0.9984375,
+        "loss": 0.011286376300267876
+      }
+    },
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_loss": 3.4731969833374023
+        },
+        {
+          "step": 25,
+          "train_loss": 3.4899120330810547
+        },
+        {
+          "step": 50,
+          "train_loss": 3.1455607414245605
+        },
+        {
+          "step": 75,
+          "train_loss": 1.2699511051177979
+        },
+        {
+          "step": 100,
+          "train_loss": 0.1150394082069397
+        },
+        {
+          "step": 125,
+          "train_loss": 0.027333702892065048
+        },
+        {
+          "step": 150,
+          "train_loss": 0.016216915100812912
+        },
+        {
+          "step": 175,
+          "train_loss": 0.012755518779158592
+        },
+        {
+          "step": 200,
+          "train_loss": 0.013546500355005264
+        },
+        {
+          "step": 225,
+          "train_loss": 0.01253572478890419
+        },
+        {
+          "step": 250,
+          "train_loss": 0.00900458637624979
+        },
+        {
+          "step": 275,
+          "train_loss": 0.09282851964235306
+        },
+        {
+          "step": 300,
+          "train_loss": 0.006949364673346281
+        }
+      ],
+      "heldout_combinations": {
+        "accuracy": 0.998046875,
+        "loss": 0.010948256123811007
+      },
+      "initial_heldout": {
+        "accuracy": 0.040625,
+        "loss": 3.4784389972686767
+      },
+      "model": "phase_coupled",
+      "parameters": 499020,
+      "seconds": 3.9305570180295035,
+      "steps": 300,
+      "steps_per_second": 76.3250599403334,
+      "train": {
+        "accuracy": 0.998828125,
+        "loss": 0.010398211888968945
+      }
+    },
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_loss": 3.4522862434387207
+        },
+        {
+          "step": 25,
+          "train_loss": 3.4708030223846436
+        },
+        {
+          "step": 50,
+          "train_loss": 3.4450252056121826
+        },
+        {
+          "step": 75,
+          "train_loss": 1.488098382949829
+        },
+        {
+          "step": 100,
+          "train_loss": 0.12435774505138397
+        },
+        {
+          "step": 125,
+          "train_loss": 0.025727689266204834
+        },
+        {
+          "step": 150,
+          "train_loss": 0.01555329654365778
+        },
+        {
+          "step": 175,
+          "train_loss": 0.014478430151939392
+        },
+        {
+          "step": 200,
+          "train_loss": 0.0436321422457695
+        },
+        {
+          "step": 225,
+          "train_loss": 0.07335029542446136
+        },
+        {
+          "step": 250,
+          "train_loss": 0.011486276052892208
+        },
+        {
+          "step": 275,
+          "train_loss": 0.008668969385325909
+        },
+        {
+          "step": 300,
+          "train_loss": 0.007902066223323345
+        }
+      ],
+      "heldout_combinations": {
+        "accuracy": 0.99765625,
+        "loss": 0.011676641600206494
+      },
+      "initial_heldout": {
+        "accuracy": 0.0296875,
+        "loss": 3.486777591705322
+      },
+      "model": "phase_coupled_rotate",
+      "parameters": 505944,
+      "seconds": 5.4391870780382305,
+      "steps": 300,
+      "steps_per_second": 55.15530091092252,
+      "train": {
+        "accuracy": 0.998828125,
+        "loss": 0.010258364584296941
+      }
+    }
+  ],
+  "torch_version": "2.13.0+cu130",
+  "train_offset_combinations": 500
+}
