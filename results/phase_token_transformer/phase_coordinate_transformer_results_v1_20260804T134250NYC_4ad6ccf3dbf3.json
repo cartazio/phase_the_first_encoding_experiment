@@ -1,0 +1,108 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 16,
+    "moduli": [
+      11,
+      13,
+      17,
+      19
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 32
+  },
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "experiment_root": "acdbc11be1558a293a0341622e10713b06f43d1f767fc9e51fcdfa1a01d03e8e",
+  "heldout_offset_combinations": 125,
+  "results": [
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_loss": 3.469794750213623
+        },
+        {
+          "step": 25,
+          "train_loss": 3.496161937713623
+        },
+        {
+          "step": 50,
+          "train_loss": 3.4478325843811035
+        },
+        {
+          "step": 75,
+          "train_loss": 3.4513375759124756
+        }
+      ],
+      "heldout_combinations": {
+        "accuracy": 0.06380208333333333,
+        "loss": 3.4512603282928467
+      },
+      "initial_heldout": {
+        "accuracy": 0.01171875,
+        "loss": 3.505142331123352
+      },
+      "model": "none",
+      "parameters": 484908,
+      "seconds": 1.0447292140452191,
+      "steps": 75,
+      "steps_per_second": 71.78893725925211,
+      "train": {
+        "accuracy": 0.057291666666666664,
+        "loss": 3.4533255894978843
+      }
+    },
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_loss": 3.4798812866210938
+        },
+        {
+          "step": 25,
+          "train_loss": 3.495859146118164
+        },
+        {
+          "step": 50,
+          "train_loss": 3.0782034397125244
+        },
+        {
+          "step": 75,
+          "train_loss": 1.4613792896270752
+        }
+      ],
+      "heldout_combinations": {
+        "accuracy": 0.90625,
+        "loss": 1.423566957314809
+      },
+      "initial_heldout": {
+        "accuracy": 0.0234375,
+        "loss": 3.4996860027313232
+      },
+      "model": "phase_rotate",
+      "parameters": 491832,
+      "seconds": 1.1913356699515134,
+      "steps": 75,
+      "steps_per_second": 62.954549159979784,
+      "train": {
+        "accuracy": 0.8932291666666666,
+        "loss": 1.4159363905588787
+      }
+    }
+  ],
+  "torch_version": "2.13.0+cu130",
+  "train_offset_combinations": 500
+}
