@@ -1,0 +1,320 @@
+{
+  "author": "Carter Schonwald",
+  "block_transports": [
+    {
+      "kind": "native_polar_matched",
+      "law": "exact_per_block_final_state_and_total_trainable_budget",
+      "reference": "paired_real_tensor"
+    }
+  ],
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "context_arms": [
+    "0000"
+  ],
+  "context_factor_order": [
+    "position",
+    "line",
+    "paragraph",
+    "flags"
+  ],
+  "cuda_version": "13.0",
+  "deterministic_runtime": {
+    "algorithms_enabled": true,
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "debug_mode": 2,
+    "warn_only": false
+  },
+  "device": "cuda",
+  "evaluation": {
+    "batches": 2,
+    "primary_step": 25,
+    "test_policy": "omitted",
+    "validation_checkpoint_steps": [
+      25
+    ]
+  },
+  "evidence_tier": "plumbing_smoke",
+  "experiment_root": "ee6cd26677f48bbfe9b254c9aede13a5d609adffe5a63bd42e6afaa2b2cb19c1",
+  "inputs": {
+    "corpus": {
+      "path": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+      "sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e"
+    },
+    "ledger": {
+      "path": "data/phase_prose_sources_v1_20260804T134524NYC_c0c054c2b001.jsonl",
+      "sha3_256": "c0c054c2b0018aab7ba6090fe8c8d2c4a802b0b2f983fcaabd6aa87c3454ed11"
+    },
+    "materialized_document_counts": {
+      "test": 0,
+      "train": 5,
+      "validation": 1
+    },
+    "split_document_ids": {
+      "test": [
+        "afea24b7f95a7fef82f227e7fbb81518944c5a305ce73b4e75954d0501154207"
+      ],
+      "train": [
+        "399071c92734451f331eea212e9e61cc1e5f8052dcb646610eca62f4fd9fbef4",
+        "298ee0afe2d81ea01b39493459278184082ba0c7f1873cfef529718cdab49bef",
+        "0e98c24c3077c58587a3281145959e6ca81ec7c40dd5f0d3f465b8552fce1cbf",
+        "896330a5d252396dd75e4ffda43bd697156859e6221493a7c4c540da9de3fe3d",
+        "db6f7a8ccb10b80d7e2fd454698108b5ef92d065a84586df021fb59dfeb131e5"
+      ],
+      "validation": [
+        "202a9e1b0063a199d396244d9c83de43ebdc4952a035fa0649fba5ac20da2467"
+      ]
+    }
+  },
+  "phase_lane_layouts": [
+    {
+      "kind": "semantic_only"
+    }
+  ],
+  "results": [
+    {
+      "block_transport": {
+        "kind": "native_polar_matched",
+        "law": "exact_per_block_final_state_and_total_trainable_budget",
+        "reference": "paired_real_tensor"
+      },
+      "block_transport_diagnostics": [
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 0
+        },
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 1
+        },
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 2
+        }
+      ],
+      "curve": [
+        {
+          "gradient_norm": 8.82193374633789,
+          "step": 1,
+          "train_bits_per_byte": 8.474110786991618,
+          "train_nats_per_byte": 5.873805999755859
+        },
+        {
+          "gradient_norm": 0.655487596988678,
+          "step": 25,
+          "train_bits_per_byte": 6.112991930173274,
+          "train_nats_per_byte": 4.237203121185303
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.578829647240775,
+          8.558090603338531
+        ],
+        "batch_nats_per_byte": [
+          5.946391582489014,
+          5.932016372680664
+        ],
+        "bits_per_byte": 8.568460125289654,
+        "byte_accuracy": 0.016927083333333332,
+        "nats_per_byte": 5.939203977584839
+      },
+      "model": "phase_coupled",
+      "parameters": 486829,
+      "seeds": {
+        "codec_initialization": 4891180168160783644,
+        "initial_validation_sampler": 9002279276365274029,
+        "paired_training_sampler": 136003404639265513,
+        "training_evaluation_sampler": 4277970902100693500,
+        "transformer_initialization": 2493435798976949713,
+        "validation_evaluation_sampler": 8187621262677873075
+      },
+      "steps": 25,
+      "study": {
+        "optimizer_updates": 25,
+        "primary_update": 25,
+        "stage": "smoke",
+        "test_policy": "omitted",
+        "validation_updates": [
+          25
+        ]
+      },
+      "synchronized_training_update_seconds": 1.6413331149378791,
+      "synchronized_training_updates_per_second": 15.23152111687346,
+      "timing_protocol": "device_synchronized_each_update_excludes_evaluation",
+      "token_codec": {
+        "context_arm_id": "0000",
+        "context_complex_lanes": 32,
+        "context_factor_order": [
+          "position",
+          "line",
+          "paragraph",
+          "flags"
+        ],
+        "context_factors": {
+          "flags": false,
+          "line": false,
+          "paragraph": false,
+          "position": false
+        },
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_context32",
+        "off_semantics": "zero_phase_same_radius",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 8.278002738952637
+      },
+      "token_embedding": "etf16_context32",
+      "train": {
+        "batch_bits_per_byte": [
+          6.081554877456759,
+          6.099098483705973
+        ],
+        "batch_nats_per_byte": [
+          4.215412616729736,
+          4.227572917938232
+        ],
+        "bits_per_byte": 6.0903266805813665,
+        "byte_accuracy": 0.22395833333333334,
+        "nats_per_byte": 4.221492767333984
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          6.104152021918925,
+          6.053520329504915
+        ],
+        "batch_nats_per_byte": [
+          4.231075763702393,
+          4.195980548858643
+        ],
+        "bits_per_byte": 6.0788361757119205,
+        "byte_accuracy": 0.2275390625,
+        "nats_per_byte": 4.213528156280518
+      },
+      "validation_curve": [
+        {
+          "evaluation": {
+            "batch_bits_per_byte": [
+              6.104152021918925,
+              6.053520329504915
+            ],
+            "batch_nats_per_byte": [
+              4.231075763702393,
+              4.195980548858643
+            ],
+            "bits_per_byte": 6.0788361757119205,
+            "byte_accuracy": 0.2275390625,
+            "nats_per_byte": 4.213528156280518
+          },
+          "step": 25
+        }
+      ]
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "517aa32a740bcec5da7da0dc0e0c3e3a29703ea39c14da23817f8fb53864e141",
+  "study": {
+    "optimizer_updates": 25,
+    "primary_update": 25,
+    "stage": "smoke",
+    "test_policy": "omitted",
+    "validation_updates": [
+      25
+    ]
+  },
+  "task": "prose",
+  "token_codecs": [
+    {
+      "context_arm_id": "0000",
+      "context_complex_lanes": 32,
+      "context_factor_order": [
+        "position",
+        "line",
+        "paragraph",
+        "flags"
+      ],
+      "context_factors": {
+        "flags": false,
+        "line": false,
+        "paragraph": false,
+        "position": false
+      },
+      "context_lane_plan": {
+        "flags": [
+          "document_start",
+          "line_start",
+          "paragraph_start",
+          "word_start",
+          "after_sentence_terminal",
+          "indentation",
+          "utf8_continuation",
+          "ascii_uppercase"
+        ],
+        "line_harmonics": 4,
+        "paragraph_harmonics": 4,
+        "position_harmonics": 8,
+        "reserved_constant_lanes": 8
+      },
+      "initial_logit_scale": 8.0,
+      "kind": "etf16_context32",
+      "off_semantics": "zero_phase_same_radius",
+      "semantic_complex_lanes": 16,
+      "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+      "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+    }
+  ],
+  "token_embedding": "etf16_context32",
+  "torch_version": "2.13.0+cu130",
+  "training": {
+    "batch_size": 24,
+    "candidate_count": 1,
+    "learning_rate": 0.002,
+    "steps": 25
+  }
+}
