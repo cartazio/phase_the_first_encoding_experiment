@@ -1,0 +1,96 @@
+{
+  "artifact_kind": "retrospective_provenance_sidecar",
+  "author": "Carter Schonwald",
+  "bound_result": {
+    "path": "results/phase_token_transformer/phase_prose_transformer_results_v9_20260804T165058NYC_44ab2bf334c5.json",
+    "sha3_256": "44ab2bf334c590cff018e7264ec259d6c607216b159072887cb46e42c02ac99c"
+  },
+  "classification": "plumbing_stability_throughput_smoke",
+  "executed_source": {
+    "path": "archive/sources/phase_token_transformer/contextual_phase_token_layouts_executed_v9_20260804T165058NYC_58cd165db970.py",
+    "sha3_256": "58cd165db9709f77965443c19b858a20fce9e84e1f3d565202e5aee7708e173c"
+  },
+  "input_bindings": {
+    "corpus": {
+      "path": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+      "sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e"
+    },
+    "ledger": {
+      "path": "data/phase_prose_sources_v1_20260804T134524NYC_c0c054c2b001.jsonl",
+      "sha3_256": "c0c054c2b0018aab7ba6090fe8c8d2c4a802b0b2f983fcaabd6aa87c3454ed11"
+    },
+    "split_document_ids": {
+      "test": [
+        "afea24b7f95a7fef82f227e7fbb81518944c5a305ce73b4e75954d0501154207"
+      ],
+      "train": [
+        "399071c92734451f331eea212e9e61cc1e5f8052dcb646610eca62f4fd9fbef4",
+        "298ee0afe2d81ea01b39493459278184082ba0c7f1873cfef529718cdab49bef",
+        "0e98c24c3077c58587a3281145959e6ca81ec7c40dd5f0d3f465b8552fce1cbf",
+        "896330a5d252396dd75e4ffda43bd697156859e6221493a7c4c540da9de3fe3d",
+        "db6f7a8ccb10b80d7e2fd454698108b5ef92d065a84586df021fb59dfeb131e5"
+      ],
+      "val": [
+        "202a9e1b0063a199d396244d9c83de43ebdc4952a035fa0649fba5ac20da2467"
+      ]
+    }
+  },
+  "interpretation_limits": [
+    "One optimizer root and 100 updates cannot establish an architecture-quality ordering.",
+    "The 0.0383 validation and 0.0531 test bpb separations are classified as noise-scale and unresolved.",
+    "The two architectures have equal parameter counts but not structurally identical initializations.",
+    "The executed source has an unresolved finite-precision cancellation defect: opposite float32 phasors can leave a tiny residual whose phase observation has large value and gradient.",
+    "The original result opened the test split and therefore cannot serve as a test-unopened screening artifact."
+  ],
+  "original_result_omissions": [
+    "batch_size",
+    "evaluation_batch_count",
+    "learning_rate",
+    "ledger_path_and_hash",
+    "split_document_ids"
+  ],
+  "parameter_budget_law": "exact_per_block_plus_final_state_and_total_trainable_parameter_budget",
+  "reconstructed_invocation": {
+    "argv": [
+      ".venv/bin/python",
+      "archive/sources/phase_token_transformer/contextual_phase_token_layouts_executed_v9_20260804T165058NYC_58cd165db970.py",
+      "--task",
+      "prose",
+      "--models",
+      "phase_coupled",
+      "--steps",
+      "100",
+      "--batch-size",
+      "24",
+      "--eval-batches",
+      "12",
+      "--seq-len",
+      "64",
+      "--learning-rate",
+      "0.002",
+      "--token-embedding",
+      "etf16_typed_context",
+      "--block-magnitude-transports",
+      "tensor",
+      "native_polar_matched",
+      "--root",
+      "b63086c2b2a6e3a6660d0d60922934cbdb66579c0da1a711e00f82cd90a60f09",
+      "--device",
+      "cuda"
+    ],
+    "confidence": "operator_record_plus_result_cross_check",
+    "resolved_defaults": {
+      "phase_lane_layouts": [
+        "semantic_only"
+      ],
+      "projective_initial_affinity_scale": 48.0,
+      "projective_magnitude_power": 0.0,
+      "projective_magnitude_power_mode": "learned"
+    }
+  },
+  "supersedes_metadata_only": {
+    "path": "archive/results/phase_token_transformer/phase_prose_transformer_results_v9_20260804T164953NYC_081f1b8be594.json",
+    "reason": "Its native-polar law label says nearest total budget even though the construction is exact per block plus final state and total. Metrics are retained only as superseded history.",
+    "sha3_256": "081f1b8be5947815ecdb7e1be74f64f673072f4eec75f2c3ed42086087002d0b"
+  }
+}
