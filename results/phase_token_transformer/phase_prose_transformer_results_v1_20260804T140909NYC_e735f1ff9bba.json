@@ -1,0 +1,157 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "corpus": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+  "corpus_sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e",
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "experiment_root": "c29a78befc300648d4f70bfc58d3c02f937347c1f40d602e4aa762cf4a0c8aa1",
+  "results": [
+    {
+      "curve": [
+        {
+          "step": 1,
+          "train_bits_per_byte": 8.035822632296199,
+          "train_nats_per_byte": 5.570007801055908
+        },
+        {
+          "step": 25,
+          "train_bits_per_byte": 4.199509173055346,
+          "train_nats_per_byte": 2.9108779430389404
+        },
+        {
+          "step": 50,
+          "train_bits_per_byte": 3.8208584103037175,
+          "train_nats_per_byte": 2.6484172344207764
+        },
+        {
+          "step": 75,
+          "train_bits_per_byte": 3.626308195994691,
+          "train_nats_per_byte": 2.5135653018951416
+        },
+        {
+          "step": 100,
+          "train_bits_per_byte": 3.471871559138208,
+          "train_nats_per_byte": 2.40651798248291
+        },
+        {
+          "step": 125,
+          "train_bits_per_byte": 3.3861261688975373,
+          "train_nats_per_byte": 2.347083806991577
+        },
+        {
+          "step": 150,
+          "train_bits_per_byte": 3.3565399934696085,
+          "train_nats_per_byte": 2.3265762329101562
+        },
+        {
+          "step": 175,
+          "train_bits_per_byte": 3.228589372776601,
+          "train_nats_per_byte": 2.2378876209259033
+        },
+        {
+          "step": 200,
+          "train_bits_per_byte": 3.2094666218271657,
+          "train_nats_per_byte": 2.224632740020752
+        },
+        {
+          "step": 225,
+          "train_bits_per_byte": 3.123503157585201,
+          "train_nats_per_byte": 2.1650474071502686
+        },
+        {
+          "step": 250,
+          "train_bits_per_byte": 3.1016097661303657,
+          "train_nats_per_byte": 2.149872064590454
+        },
+        {
+          "step": 275,
+          "train_bits_per_byte": 3.0310335896610963,
+          "train_nats_per_byte": 2.100952386856079
+        },
+        {
+          "step": 300,
+          "train_bits_per_byte": 3.003451700046323,
+          "train_nats_per_byte": 2.081834077835083
+        },
+        {
+          "step": 325,
+          "train_bits_per_byte": 3.0077330361569015,
+          "train_nats_per_byte": 2.08480167388916
+        },
+        {
+          "step": 350,
+          "train_bits_per_byte": 2.952330545007956,
+          "train_nats_per_byte": 2.0463995933532715
+        },
+        {
+          "step": 375,
+          "train_bits_per_byte": 2.977749924770781,
+          "train_nats_per_byte": 2.064018964767456
+        },
+        {
+          "step": 400,
+          "train_bits_per_byte": 2.975082473855899,
+          "train_nats_per_byte": 2.0621700286865234
+        }
+      ],
+      "initial_validation": {
+        "bits_per_byte": 8.036362245061547,
+        "byte_accuracy": 0.002734375,
+        "nats_per_byte": 5.570381832122803
+      },
+      "model": "phase_coupled",
+      "parameters": 511404,
+      "seconds": 5.159865994006395,
+      "steps": 400,
+      "steps_per_second": 77.52139308746246,
+      "test": {
+        "bits_per_byte": 3.180912927045426,
+        "byte_accuracy": 0.3805338541666667,
+        "nats_per_byte": 2.20484082698822
+      },
+      "token_embedding": "real",
+      "train": {
+        "bits_per_byte": 2.9083573759004127,
+        "byte_accuracy": 0.41328125,
+        "nats_per_byte": 2.015919715166092
+      },
+      "validation": {
+        "bits_per_byte": 3.0111109302042323,
+        "byte_accuracy": 0.3861328125,
+        "nats_per_byte": 2.087143051624298
+      }
+    }
+  ],
+  "sequence_length": 64,
+  "split_documents": {
+    "test": 1,
+    "train": 5,
+    "val": 1
+  },
+  "task": "prose",
+  "token_embedding": "real",
+  "torch_version": "2.13.0+cu130"
+}
