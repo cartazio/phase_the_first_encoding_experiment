@@ -1,0 +1,503 @@
+{
+  "author": "Carter Schonwald",
+  "block_transports": [
+    {
+      "kind": "tensor"
+    },
+    {
+      "kind": "native_polar_matched",
+      "law": "nearest_total_parameter_budget_balanced_across_layers",
+      "reference": "paired_real_tensor"
+    }
+  ],
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "corpus": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+  "corpus_sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e",
+  "cuda_version": "13.0",
+  "deterministic_runtime": {
+    "algorithms_enabled": true,
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "debug_mode": 2,
+    "warn_only": false
+  },
+  "device": "cuda",
+  "experiment_root": "b63086c2b2a6e3a6660d0d60922934cbdb66579c0da1a711e00f82cd90a60f09",
+  "phase_lane_layouts": [
+    {
+      "kind": "semantic_only"
+    }
+  ],
+  "results": [
+    {
+      "block_transport": {
+        "kind": "tensor"
+      },
+      "block_transport_diagnostics": [],
+      "curve": [
+        {
+          "gradient_norm": 7.308908939361572,
+          "step": 1,
+          "train_bits_per_byte": 8.69658410449473,
+          "train_nats_per_byte": 6.028012752532959
+        },
+        {
+          "gradient_norm": 0.8941923379898071,
+          "step": 25,
+          "train_bits_per_byte": 5.606916125709675,
+          "train_nats_per_byte": 3.886418104171753
+        },
+        {
+          "gradient_norm": 0.7546889781951904,
+          "step": 50,
+          "train_bits_per_byte": 5.426708576552003,
+          "train_nats_per_byte": 3.761507749557495
+        },
+        {
+          "gradient_norm": 0.7507304549217224,
+          "step": 75,
+          "train_bits_per_byte": 5.273172440855438,
+          "train_nats_per_byte": 3.6550846099853516
+        },
+        {
+          "gradient_norm": 1.2959355115890503,
+          "step": 100,
+          "train_bits_per_byte": 5.245156123064585,
+          "train_nats_per_byte": 3.63566517829895
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.6590643693825,
+          8.665460060202786,
+          8.600332982043454
+        ],
+        "batch_nats_per_byte": [
+          6.0020060539245605,
+          6.006439208984375,
+          5.961296558380127
+        ],
+        "bits_per_byte": 8.641619137209581,
+        "byte_accuracy": 0.023871527777777776,
+        "nats_per_byte": 5.9899139404296875
+      },
+      "model": "phase_coupled",
+      "parameters": 486829,
+      "seconds": 1.7840299020172097,
+      "seeds": {
+        "codec_initialization": 172815486456910162,
+        "initial_validation_sampler": 274230328134674354,
+        "paired_training_sampler": 4576568379622410840,
+        "test_evaluation_sampler": 4226904877025148595,
+        "training_evaluation_sampler": 750119436281497767,
+        "transformer_initialization": 4303455946888776905,
+        "validation_evaluation_sampler": 2803055561885020577
+      },
+      "steps": 100,
+      "steps_per_second": 56.05287214464825,
+      "test": {
+        "batch_bits_per_byte": [
+          5.405672002663766,
+          5.518756443016192,
+          5.34703417388679,
+          5.345785923806828,
+          5.505658588291783,
+          5.379081765013868,
+          5.2625772776663835,
+          5.2707237518724535,
+          5.429519460997705,
+          5.594390973212638,
+          5.4675420733810585,
+          5.262452762227159
+        ],
+        "batch_nats_per_byte": [
+          3.7469263076782227,
+          3.825310468673706,
+          3.7062816619873047,
+          3.705416440963745,
+          3.8162317276000977,
+          3.7284953594207764,
+          3.647740602493286,
+          3.6533873081207275,
+          3.763456106185913,
+          3.8777363300323486,
+          3.789811372756958,
+          3.6476542949676514
+        ],
+        "bits_per_byte": 5.399099599669719,
+        "byte_accuracy": 0.2824978298611111,
+        "nats_per_byte": 3.7423706650733948
+      },
+      "token_codec": {
+        "context_complex_lanes": 32,
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_typed_context",
+        "mode": "typed_context",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 9.762110710144043
+      },
+      "token_embedding": "etf16_typed_context",
+      "train": {
+        "batch_bits_per_byte": [
+          5.212470820268107,
+          5.03589795245377,
+          4.95074452649737,
+          5.08781504320033,
+          5.131926185389529,
+          5.14980825349564,
+          5.054851816440059,
+          5.173091952700051,
+          5.258161795088132,
+          5.175920035410838,
+          5.101597388875174,
+          5.053957850620875
+        ],
+        "batch_nats_per_byte": [
+          3.613009452819824,
+          3.4906184673309326,
+          3.4315946102142334,
+          3.526604652404785,
+          3.557180166244507,
+          3.569575071334839,
+          3.503756284713745,
+          3.585714101791382,
+          3.6446800231933594,
+          3.587674379348755,
+          3.5361578464508057,
+          3.50313663482666
+        ],
+        "bits_per_byte": 5.115520301703323,
+        "byte_accuracy": 0.3153211805555556,
+        "nats_per_byte": 3.545808474222819
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          5.304612245294366,
+          5.167549295828044,
+          5.302148077872804,
+          5.238691983149255,
+          5.113250933297638,
+          5.307536982254939,
+          5.151084020799741,
+          5.495105388869539,
+          5.244907780116739,
+          5.298811958411367,
+          5.266454110582133,
+          5.241331228909396
+        ],
+        "batch_nats_per_byte": [
+          3.676877021789551,
+          3.5818722248077393,
+          3.675168991088867,
+          3.6311845779418945,
+          3.5442354679107666,
+          3.6789042949676514,
+          3.5704593658447266,
+          3.8089168071746826,
+          3.635493040084839,
+          3.672856569290161,
+          3.65042781829834,
+          3.633013963699341
+        ],
+        "bits_per_byte": 5.26095700044883,
+        "byte_accuracy": 0.2883029513888889,
+        "nats_per_byte": 3.646617511908213
+      }
+    },
+    {
+      "block_transport": {
+        "kind": "native_polar_matched",
+        "law": "nearest_total_parameter_budget_balanced_across_layers",
+        "reference": "paired_real_tensor"
+      },
+      "block_transport_diagnostics": [
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 0
+        },
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 1
+        },
+        {
+          "attention_complex_width": 64,
+          "feed_forward_hidden_complex_width": 256,
+          "layer": 2
+        }
+      ],
+      "curve": [
+        {
+          "gradient_norm": 6.911866664886475,
+          "step": 1,
+          "train_bits_per_byte": 8.759891606207933,
+          "train_nats_per_byte": 6.07189416885376
+        },
+        {
+          "gradient_norm": 0.9132686853408813,
+          "step": 25,
+          "train_bits_per_byte": 5.947124982375147,
+          "train_nats_per_byte": 4.122232913970947
+        },
+        {
+          "gradient_norm": 0.9053658843040466,
+          "step": 50,
+          "train_bits_per_byte": 5.539171471604211,
+          "train_nats_per_byte": 3.839461088180542
+        },
+        {
+          "gradient_norm": 0.9182752966880798,
+          "step": 75,
+          "train_bits_per_byte": 5.35896392244654,
+          "train_nats_per_byte": 3.714550733566284
+        },
+        {
+          "gradient_norm": 1.3245688676834106,
+          "step": 100,
+          "train_bits_per_byte": 5.268625563531927,
+          "train_nats_per_byte": 3.651932954788208
+        }
+      ],
+      "initial_validation": {
+        "batch_bits_per_byte": [
+          8.772325263934711,
+          8.679361073906726,
+          8.692614056982213
+        ],
+        "batch_nats_per_byte": [
+          6.080512523651123,
+          6.0160746574401855,
+          6.025260925292969
+        ],
+        "bits_per_byte": 8.71476679827455,
+        "byte_accuracy": 0.023871527777777776,
+        "nats_per_byte": 6.040616035461426
+      },
+      "model": "phase_coupled",
+      "parameters": 486829,
+      "seconds": 3.9992487389827147,
+      "seeds": {
+        "codec_initialization": 172815486456910162,
+        "initial_validation_sampler": 274230328134674354,
+        "paired_training_sampler": 4576568379622410840,
+        "test_evaluation_sampler": 4226904877025148595,
+        "training_evaluation_sampler": 750119436281497767,
+        "transformer_initialization": 4303455946888776905,
+        "validation_evaluation_sampler": 2803055561885020577
+      },
+      "steps": 100,
+      "steps_per_second": 25.004696263387935,
+      "test": {
+        "batch_bits_per_byte": [
+          5.451722421224094,
+          5.541416877093876,
+          5.378877105659341,
+          5.4424229753266395,
+          5.5328679634847875,
+          5.432791602913021,
+          5.349885302272794,
+          5.324965704093376,
+          5.4928469126984085,
+          5.641392455832237,
+          5.507345050166143,
+          5.330370086914089
+        ],
+        "batch_nats_per_byte": [
+          3.778846025466919,
+          3.841017484664917,
+          3.728353500366211,
+          3.772400140762329,
+          3.8350918292999268,
+          3.7657241821289062,
+          3.7082579135894775,
+          3.6909849643707275,
+          3.8073513507843018,
+          3.9103152751922607,
+          3.8174006938934326,
+          3.6947309970855713
+        ],
+        "bits_per_byte": 5.4522420381399,
+        "byte_accuracy": 0.2830403645833333,
+        "nats_per_byte": 3.7792061964670816
+      },
+      "token_codec": {
+        "context_complex_lanes": 32,
+        "context_lane_plan": {
+          "flags": [
+            "document_start",
+            "line_start",
+            "paragraph_start",
+            "word_start",
+            "after_sentence_terminal",
+            "indentation",
+            "utf8_continuation",
+            "ascii_uppercase"
+          ],
+          "line_harmonics": 4,
+          "paragraph_harmonics": 4,
+          "position_harmonics": 8,
+          "reserved_constant_lanes": 8
+        },
+        "initial_logit_scale": 8.0,
+        "kind": "etf16_typed_context",
+        "mode": "typed_context",
+        "semantic_complex_lanes": 16,
+        "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+        "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 9.778648376464844
+      },
+      "token_embedding": "etf16_typed_context",
+      "train": {
+        "batch_bits_per_byte": [
+          5.254026988196088,
+          5.1046621197135496,
+          5.052030269070004,
+          5.154729021102127,
+          5.196783250787006,
+          5.189877803389562,
+          5.144955934984197,
+          5.217978392679338,
+          5.3342414163850105,
+          5.252000688603623,
+          5.142684732096902,
+          5.103610273820872
+        ],
+        "batch_nats_per_byte": [
+          3.6418139934539795,
+          3.5382821559906006,
+          3.501800537109375,
+          3.572985887527466,
+          3.60213565826416,
+          3.597349166870117,
+          3.566211700439453,
+          3.6168270111083984,
+          3.6974143981933594,
+          3.640409469604492,
+          3.5646374225616455,
+          3.537553071975708
+        ],
+        "bits_per_byte": 5.17896507423569,
+        "byte_accuracy": 0.3140733506944444,
+        "nats_per_byte": 3.5897850394248962
+      },
+      "training_block_transport_trace": [],
+      "validation": {
+        "batch_bits_per_byte": [
+          5.340124598905725,
+          5.193360108104232,
+          5.3422616553253475,
+          5.286514510944073,
+          5.177061312281964,
+          5.333789102013242,
+          5.185547624206139,
+          5.52430529126363,
+          5.282508003109573,
+          5.333618151258284,
+          5.297189818048429,
+          5.295176589137429
+        ],
+        "batch_nats_per_byte": [
+          3.7014923095703125,
+          3.5997629165649414,
+          3.7029736042022705,
+          3.664332628250122,
+          3.588465452194214,
+          3.697100877761841,
+          3.5943477153778076,
+          3.8291566371917725,
+          3.661555528640747,
+          3.6969823837280273,
+          3.671732187271118,
+          3.6703367233276367
+        ],
+        "bits_per_byte": 5.299288063716506,
+        "byte_accuracy": 0.29052734375,
+        "nats_per_byte": 3.6731865803400674
+      }
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "a0ccdfbe5a9a4d55865dcb83d5e52887ab3fce7ed6993553e988484e4636be51",
+  "split_documents": {
+    "test": 1,
+    "train": 5,
+    "val": 1
+  },
+  "task": "prose",
+  "token_codecs": [
+    {
+      "context_complex_lanes": 32,
+      "context_lane_plan": {
+        "flags": [
+          "document_start",
+          "line_start",
+          "paragraph_start",
+          "word_start",
+          "after_sentence_terminal",
+          "indentation",
+          "utf8_continuation",
+          "ascii_uppercase"
+        ],
+        "line_harmonics": 4,
+        "paragraph_harmonics": 4,
+        "position_harmonics": 8,
+        "reserved_constant_lanes": 8
+      },
+      "initial_logit_scale": 8.0,
+      "kind": "etf16_typed_context",
+      "mode": "typed_context",
+      "semantic_complex_lanes": 16,
+      "source_path": "data/known_packings/game_of_sloanes_16x256_etf_v1_20260804T155542NYC_b4be358c1036.txt",
+      "source_sha3_256": "b4be358c1036215b61023691da4ab5961189b26563493ce95057e6f8bfb11faf"
+    }
+  ],
+  "token_embedding": "etf16_typed_context",
+  "torch_version": "2.13.0+cu130"
+}
