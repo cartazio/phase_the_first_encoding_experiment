@@ -1,0 +1,192 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "corpus": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+  "corpus_sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e",
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "experiment_root": "c29a78befc300648d4f70bfc58d3c02f937347c1f40d602e4aa762cf4a0c8aa1",
+  "results": [
+    {
+      "curve": [
+        {
+          "gradient_norm": 1.825366497039795,
+          "step": 1,
+          "train_bits_per_byte": 8.332492705034543,
+          "train_nats_per_byte": 5.775643825531006
+        },
+        {
+          "gradient_norm": 1.149203896522522,
+          "step": 25,
+          "train_bits_per_byte": 5.95814838236485,
+          "train_nats_per_byte": 4.129873752593994
+        },
+        {
+          "gradient_norm": 1.3572940826416016,
+          "step": 50,
+          "train_bits_per_byte": 5.448294806992398,
+          "train_nats_per_byte": 3.776470184326172
+        },
+        {
+          "gradient_norm": 1.4529064893722534,
+          "step": 75,
+          "train_bits_per_byte": 5.0206197016817224,
+          "train_nats_per_byte": 3.4800283908843994
+        },
+        {
+          "gradient_norm": 1.4775210618972778,
+          "step": 100,
+          "train_bits_per_byte": 4.598283969749733,
+          "train_nats_per_byte": 3.1872875690460205
+        },
+        {
+          "gradient_norm": 1.4144737720489502,
+          "step": 125,
+          "train_bits_per_byte": 4.278824819910859,
+          "train_nats_per_byte": 2.965855360031128
+        },
+        {
+          "gradient_norm": 1.3202165365219116,
+          "step": 150,
+          "train_bits_per_byte": 4.049823040980995,
+          "train_nats_per_byte": 2.8071234226226807
+        },
+        {
+          "gradient_norm": 1.1369738578796387,
+          "step": 175,
+          "train_bits_per_byte": 3.811112153479322,
+          "train_nats_per_byte": 2.6416616439819336
+        },
+        {
+          "gradient_norm": 1.08418869972229,
+          "step": 200,
+          "train_bits_per_byte": 3.735253013940849,
+          "train_nats_per_byte": 2.5890800952911377
+        },
+        {
+          "gradient_norm": 0.992313802242279,
+          "step": 225,
+          "train_bits_per_byte": 3.525002847399859,
+          "train_nats_per_byte": 2.443345785140991
+        },
+        {
+          "gradient_norm": 0.8587374091148376,
+          "step": 250,
+          "train_bits_per_byte": 3.4448235036717123,
+          "train_nats_per_byte": 2.3877696990966797
+        },
+        {
+          "gradient_norm": 0.7941855788230896,
+          "step": 275,
+          "train_bits_per_byte": 3.290768324334843,
+          "train_nats_per_byte": 2.280986785888672
+        },
+        {
+          "gradient_norm": 0.7464001774787903,
+          "step": 300,
+          "train_bits_per_byte": 3.2192823596425093,
+          "train_nats_per_byte": 2.2314364910125732
+        },
+        {
+          "gradient_norm": 0.6722893714904785,
+          "step": 325,
+          "train_bits_per_byte": 3.2282268333485824,
+          "train_nats_per_byte": 2.2376363277435303
+        },
+        {
+          "gradient_norm": 0.8351008296012878,
+          "step": 350,
+          "train_bits_per_byte": 3.205719119864865,
+          "train_nats_per_byte": 2.2220351696014404
+        },
+        {
+          "gradient_norm": 0.6640493273735046,
+          "step": 375,
+          "train_bits_per_byte": 3.1437021759637362,
+          "train_nats_per_byte": 2.1790482997894287
+        },
+        {
+          "gradient_norm": 0.6229439973831177,
+          "step": 400,
+          "train_bits_per_byte": 3.1144269451685673,
+          "train_nats_per_byte": 2.1587562561035156
+        }
+      ],
+      "initial_validation": {
+        "bits_per_byte": 8.307376083530297,
+        "byte_accuracy": 0.020052083333333335,
+        "nats_per_byte": 5.758234310150146
+      },
+      "model": "phase_coupled",
+      "parameters": 492717,
+      "seconds": 6.108556678984314,
+      "steps": 400,
+      "steps_per_second": 65.48191676376638,
+      "test": {
+        "bits_per_byte": 3.288698908691806,
+        "byte_accuracy": 0.38059895833333335,
+        "nats_per_byte": 2.2795523762702943
+      },
+      "token_codec": {
+        "atoms": 3,
+        "identity_modulus": 257,
+        "initial_logit_scale": 4.0,
+        "kind": "phase_moments",
+        "moments": 8
+      },
+      "token_codec_diagnostics": {
+        "final_logit_scale": 7.874852180480957
+      },
+      "token_embedding": "phase_moments",
+      "train": {
+        "bits_per_byte": 3.0569243222751408,
+        "byte_accuracy": 0.40286458333333336,
+        "nats_per_byte": 2.1188984751701354
+      },
+      "validation": {
+        "bits_per_byte": 3.1280252522087224,
+        "byte_accuracy": 0.3805338541666667,
+        "nats_per_byte": 2.1681818842887877
+      }
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "ec7b199d62c83c5b697bbbb05727e5b818a802fd4916b69d0cb9757b911f4b10",
+  "split_documents": {
+    "test": 1,
+    "train": 5,
+    "val": 1
+  },
+  "task": "prose",
+  "token_codec": {
+    "atoms": 3,
+    "identity_modulus": 257,
+    "initial_logit_scale": 4.0,
+    "kind": "phase_moments",
+    "moments": 8
+  },
+  "token_embedding": "phase_moments",
+  "torch_version": "2.13.0+cu130"
+}
