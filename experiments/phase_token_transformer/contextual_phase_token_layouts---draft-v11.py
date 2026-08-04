@@ -5,8 +5,11 @@
 Author: Carter Schonwald
 
 The prose task pairs an exact 16-dimensional complex ETF byte code with 32
-equal-energy context lanes.  A constant all-zero-angle context controls for the
-typed position, hierarchy, and flag phases.  The older arbitrary paired-real
+baseline-equal-energy context lanes.  A constant all-zero-angle context controls
+for the typed position, hierarchy, and flag phases.  V11 can instead learn one
+positive radial gain per context factor, with an explicit zero-centered L2
+pressure on the position/line/paragraph gains while leaving flags unpenalized.
+The older arbitrary paired-real
 transformer remains available beside a complex-polar block with complex-linear
 mixing, Hermitian attention, an explicit all-zero-angle reference gauge, and
 nonlinear radius/phase-evidence cross-coupling.  V9 established exact parameter
@@ -50,7 +53,7 @@ from torch.nn import functional as F
 
 TAU = 2.0 * math.pi
 AUTHOR = "Carter Schonwald"
-ARTIFACT_VERSION = 10
+ARTIFACT_VERSION = 11
 
 type ModelKind = Literal[
     "none",
@@ -114,6 +117,7 @@ class ProseCandidateProgress:
     model: ModelKind
     token_embedding: str
     context_arm_id: str | None
+    context_radial_gain_l2: float | None
     block_transport: str
 
     def payload(self) -> dict[str, object]:
@@ -123,6 +127,7 @@ class ProseCandidateProgress:
             "model": self.model,
             "token_embedding": self.token_embedding,
             "context_arm_id": self.context_arm_id,
+            "context_radial_gain_l2": self.context_radial_gain_l2,
             "block_transport": self.block_transport,
         }
 
@@ -231,6 +236,11 @@ CONTEXT_FACTOR_ORDER: tuple[ContextFactorName, ...] = (
     "paragraph",
     "flags",
 )
+HIERARCHY_CONTEXT_FACTORS: tuple[ContextFactorName, ...] = (
+    "position",
+    "line",
+    "paragraph",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +298,39 @@ CONTEXT_FACTOR_ARMS: tuple[ContextFactorArm, ...] = tuple(
 )
 ZERO_CONTEXT_ARM = ContextFactorArm.from_id("0000")
 FULL_CONTEXT_ARM = ContextFactorArm.from_id("1111")
+
+
+@dataclass(frozen=True, slots=True)
+class FixedContextRadialGains:
+    """Keep every context lane at the historical equal-energy radius."""
+
+    @property
+    def kind(self) -> Literal["fixed"]:
+        return "fixed"
+
+
+@dataclass(frozen=True, slots=True)
+class LearnedContextRadialGains:
+    """Learn positive factor radii with explicit squared-amplitude pressure."""
+
+    l2_coefficient: float
+    regularized_factors: tuple[ContextFactorName, ...] = HIERARCHY_CONTEXT_FACTORS
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.l2_coefficient) or self.l2_coefficient < 0.0:
+            raise ValueError("context radial-gain L2 must be finite and nonnegative")
+        if not self.regularized_factors:
+            raise ValueError("at least one context radial gain must be regularized")
+        if len(set(self.regularized_factors)) != len(self.regularized_factors):
+            raise ValueError("regularized context factors must be unique")
+
+    @property
+    def kind(self) -> Literal["learned_l2"]:
+        return "learned_l2"
+
+
+type ContextRadialGainSpec = FixedContextRadialGains | LearnedContextRadialGains
+FIXED_CONTEXT_RADIAL_GAINS = FixedContextRadialGains()
 
 
 def resolve_context_factor_arms(
@@ -763,6 +806,7 @@ class Etf16Context32TokenCodecSpec:
     arm: ContextFactorArm
     source_path: Path = KNOWN_ETF_PATH
     initial_logit_scale: float = 8.0
+    radial_gains: ContextRadialGainSpec = FIXED_CONTEXT_RADIAL_GAINS
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.initial_logit_scale) or self.initial_logit_scale <= 0:
@@ -897,6 +941,7 @@ def block_transport_payload(spec: BlockTransportSpec) -> dict[str, object]:
 def codec_spec_from_cli(
     kind: TokenEmbeddingKind,
     context_arm: ContextFactorArm | None,
+    context_radial_gains: ContextRadialGainSpec,
     phase_lane_layout: PhaseLaneLayoutSpec,
     phase_initial_logit_scale: float,
     projective_initial_affinity_scale: float,
@@ -904,15 +949,21 @@ def codec_spec_from_cli(
     projective_magnitude_power: float,
 ) -> TokenCodecSpec:
     if kind == "real":
+        if not isinstance(context_radial_gains, FixedContextRadialGains):
+            raise ValueError("context radial gains require an ETF/context codec")
         if not isinstance(phase_lane_layout, SemanticOnlyPhaseLayout):
             raise ValueError("positional phase layouts require a phase token codec")
         return RealTokenCodecSpec()
     if kind == "phase_moments":
+        if not isinstance(context_radial_gains, FixedContextRadialGains):
+            raise ValueError("context radial gains require an ETF/context codec")
         return PhaseMomentTokenCodecSpec(
             layout=phase_lane_layout,
             initial_logit_scale=phase_initial_logit_scale,
         )
     if kind == "quadrant_bits":
+        if not isinstance(context_radial_gains, FixedContextRadialGains):
+            raise ValueError("context radial gains require an ETF/context codec")
         return QuadrantBitTokenCodecSpec(
             layout=phase_lane_layout,
             initial_logit_scale=phase_initial_logit_scale,
@@ -937,9 +988,12 @@ def codec_spec_from_cli(
                 )
             ),
             initial_logit_scale=phase_initial_logit_scale,
+            radial_gains=context_radial_gains,
         )
     if context_arm is not None:
         raise ValueError(f"{kind} does not accept a context-factor arm")
+    if not isinstance(context_radial_gains, FixedContextRadialGains):
+        raise TypeError("context radial gains require an ETF/context codec")
     magnitude_power: MagnitudePowerSpec
     if projective_magnitude_power_mode == "fixed":
         magnitude_power = FixedMagnitudePower(projective_magnitude_power)
@@ -957,6 +1011,21 @@ def phase_measure_payload(spec: PhaseMomentMeasureSpec) -> dict[str, object]:
         "atoms": spec.atoms,
         "moments": spec.moments,
         "identity_modulus": spec.identity_modulus,
+    }
+
+
+def context_radial_gain_payload(
+    spec: ContextRadialGainSpec,
+) -> dict[str, object]:
+    if isinstance(spec, FixedContextRadialGains):
+        return {"kind": spec.kind, "factor_gains": (1.0,) * 4}
+    return {
+        "kind": spec.kind,
+        "initial_factor_gains": (1.0,) * 4,
+        "l2_coefficient": spec.l2_coefficient,
+        "regularized_factors": spec.regularized_factors,
+        "penalty": "coefficient_times_mean_squared_active_radial_gain",
+        "optimizer_weight_decay": 0.0,
     }
 
 
@@ -996,6 +1065,7 @@ def token_codec_payload(spec: TokenCodecSpec) -> dict[str, object]:
             "source_path": str(spec.source_path),
             "source_sha3_256": KNOWN_ETF_SHA3_256,
             "initial_logit_scale": spec.initial_logit_scale,
+            "context_radial_gains": context_radial_gain_payload(spec.radial_gains),
         }
     return {
         "kind": spec.kind,
@@ -1025,6 +1095,7 @@ class CliArgs:
     learning_rate: float
     token_embedding: TokenEmbeddingKind
     context_arm_ids: tuple[str, ...] | None
+    context_radial_gain_l2: tuple[float, ...] | None
     phase_lane_layouts: tuple[PhaseLaneLayoutKind, ...]
     phase_initial_logit_scale: float
     projective_initial_affinity_scale: float
@@ -2615,6 +2686,7 @@ class Etf16Context32TokenCodec(TokenCodec):
 
     semantic_codebook: Tensor
     decode_prototypes: Tensor
+    context_log_radial_gains: nn.Parameter | None
 
     def __init__(
         self, vocab: int, d_model: int, spec: Etf16Context32TokenCodecSpec
@@ -2633,6 +2705,53 @@ class Etf16Context32TokenCodec(TokenCodec):
         self.logit_scale = nn.Parameter(
             torch.tensor(math.log(spec.initial_logit_scale))
         )
+        if isinstance(spec.radial_gains, LearnedContextRadialGains):
+            self.context_log_radial_gains = nn.Parameter(torch.zeros(4))
+        else:
+            self.register_parameter("context_log_radial_gains", None)
+
+    def active_factor_mask(self) -> Tensor:
+        return torch.tensor(
+            tuple(
+                self.spec.arm.is_active(factor) for factor in CONTEXT_FACTOR_ORDER
+            ),
+            device=self.semantic_codebook.device,
+            dtype=self.semantic_codebook.real.dtype,
+        )
+
+    def factor_radial_gains(self) -> Tensor:
+        parameter = self.context_log_radial_gains
+        if parameter is None:
+            return torch.ones(
+                4,
+                device=self.semantic_codebook.device,
+                dtype=self.semantic_codebook.real.dtype,
+            )
+        learned = parameter.exp()
+        active = self.active_factor_mask()
+        return 1.0 + active * (learned - 1.0)
+
+    def radial_gain_penalty(self) -> Tensor | None:
+        spec = self.spec.radial_gains
+        parameter = self.context_log_radial_gains
+        if not isinstance(spec, LearnedContextRadialGains):
+            return None
+        if parameter is None:
+            raise AssertionError("learned context gains lack their parameter")
+        active = self.active_factor_mask().bool()
+        selected = torch.tensor(
+            tuple(
+                factor in spec.regularized_factors
+                for factor in CONTEXT_FACTOR_ORDER
+            ),
+            device=parameter.device,
+            dtype=torch.bool,
+        )
+        penalized = active & selected
+        if not bool(penalized.any()):
+            return parameter.sum() * 0.0
+        active_gains = parameter.exp()[penalized]
+        return spec.l2_coefficient * active_gains.square().mean()
 
     def context_code(self, encoding_input: TokenEncodingInput) -> Tensor:
         shape = (*encoding_input.byte_ids.shape, 32)
@@ -2663,7 +2782,21 @@ class Etf16Context32TokenCodec(TokenCodec):
             self.spec.arm.lane_gate(), device=angles.device, dtype=angles.dtype
         )
         angles = angles * gate
-        return torch.polar(torch.ones_like(angles), angles) / math.sqrt(32.0)
+        factor_gains = self.factor_radial_gains()
+        lane_gains = torch.cat(
+            (
+                factor_gains[0].expand(8),
+                factor_gains[1].expand(4),
+                factor_gains[2].expand(4),
+                factor_gains[3].expand(8),
+                torch.ones(8, device=angles.device, dtype=angles.dtype),
+            )
+        )
+        return (
+            torch.polar(torch.ones_like(angles), angles)
+            * lane_gains.to(angles.device)
+            / math.sqrt(32.0)
+        )
 
     def forward(self, encoding_input: TokenEncodingInput) -> ComplexPolarTensor:
         semantic = self.semantic_codebook[encoding_input.byte_ids]
@@ -2678,7 +2811,15 @@ class Etf16Context32TokenCodec(TokenCodec):
         return scale * normalized_hidden @ prototypes.T
 
     def diagnostics(self) -> dict[str, float]:
-        return {"final_logit_scale": float(self.logit_scale.exp().detach())}
+        diagnostics = {"final_logit_scale": float(self.logit_scale.exp().detach())}
+        gains = self.factor_radial_gains().detach()
+        diagnostics.update(
+            {
+                f"final_{factor}_radial_gain": float(gains[index])
+                for index, factor in enumerate(CONTEXT_FACTOR_ORDER)
+            }
+        )
+        return diagnostics
 
 
 class ProjectivePhaseMomentTokenCodec(TokenCodec):
@@ -3105,9 +3246,28 @@ def train_prose_model(
         token_codec_spec,
         block_transport_spec,
     ).to(device)
-    optimizer = torch.optim.AdamW(
-        model.parameters(), lr=learning_rate, weight_decay=1e-4
+    context_gain_parameter = (
+        model.token_codec.context_log_radial_gains
+        if isinstance(model.token_codec, Etf16Context32TokenCodec)
+        else None
     )
+    if context_gain_parameter is None:
+        optimizer = torch.optim.AdamW(
+            model.parameters(), lr=learning_rate, weight_decay=1e-4
+        )
+    else:
+        ordinarily_decayed = tuple(
+            parameter
+            for parameter in model.parameters()
+            if parameter is not context_gain_parameter
+        )
+        optimizer = torch.optim.AdamW(
+            (
+                {"params": ordinarily_decayed, "weight_decay": 1e-4},
+                {"params": (context_gain_parameter,), "weight_decay": 0.0},
+            ),
+            lr=learning_rate,
+        )
     train_sampler = ProseSampler(
         documents.train,
         seq_len,
@@ -3158,9 +3318,19 @@ def train_prose_model(
         else:
             logits, block_traces = model.forward_with_block_traces(batch)
             layer_trace_payload = tuple(trace.payload() for trace in block_traces)
-        loss = F.cross_entropy(logits.flatten(0, 1), batch.targets.flatten())
+        byte_nll = F.cross_entropy(logits.flatten(0, 1), batch.targets.flatten())
+        context_gain_penalty = (
+            model.token_codec.radial_gain_penalty()
+            if isinstance(model.token_codec, Etf16Context32TokenCodec)
+            else None
+        )
+        objective = (
+            byte_nll
+            if context_gain_penalty is None
+            else byte_nll + context_gain_penalty
+        )
         optimizer.zero_grad(set_to_none=True)
-        backward_scalar(loss)
+        backward_scalar(objective)
         grad_norm = float(nn.utils.clip_grad_norm_(model.parameters(), 1.0))
         if not math.isfinite(grad_norm):
             raise FloatingPointError(
@@ -3177,13 +3347,27 @@ def train_prose_model(
         step_optimizer(optimizer)
         training_seconds += synchronized_perf_counter(device) - step_started
         if step == 1 or step % 25 == 0 or step == study.optimizer_updates:
-            train_nats_per_byte = float(loss.detach())
+            train_nats_per_byte = float(byte_nll.detach())
             curve_record: dict[str, int | float] = {
                 "step": step,
                 "train_nats_per_byte": train_nats_per_byte,
                 "train_bits_per_byte": train_nats_per_byte / math.log(2.0),
+                "training_objective": float(objective.detach()),
+                "context_gain_penalty": (
+                    0.0
+                    if context_gain_penalty is None
+                    else float(context_gain_penalty.detach())
+                ),
                 "gradient_norm": grad_norm,
             }
+            if isinstance(model.token_codec, Etf16Context32TokenCodec):
+                radial_gains = model.token_codec.factor_radial_gains().detach()
+                curve_record.update(
+                    {
+                        f"{factor}_radial_gain": float(radial_gains[index])
+                        for index, factor in enumerate(CONTEXT_FACTOR_ORDER)
+                    }
+                )
             curve.append(curve_record)
             progress.emit(
                 "training_update",
@@ -3250,6 +3434,17 @@ def train_prose_model(
         "block_transport_diagnostics": model.block_transport_diagnostics(),
         "training_block_transport_trace": training_transport_trace,
         "parameters": trainable_parameter_count(model),
+        "optimizer": {
+            "kind": "AdamW",
+            "learning_rate": learning_rate,
+            "ordinary_weight_decay": 1e-4,
+            "context_radial_gain_weight_decay": (
+                None if context_gain_parameter is None else 0.0
+            ),
+            "betas": optimizer.defaults["betas"],
+            "epsilon": optimizer.defaults["eps"],
+            "global_gradient_clip_norm": 1.0,
+        },
         "steps": study.optimizer_updates,
         "synchronized_training_update_seconds": training_seconds,
         "synchronized_training_updates_per_second": (
@@ -4252,6 +4447,113 @@ def self_test(device: torch.device) -> None:
             if torch.equal(left_phase, right_phase):
                 raise AssertionError("two context treatment arms encoded identically")
 
+    learned_gain_spec = LearnedContextRadialGains(1e-2)
+    learned_gain_codec = Etf16Context32TokenCodec(
+        256,
+        96,
+        Etf16Context32TokenCodecSpec(
+            arm=FULL_CONTEXT_ARM,
+            radial_gains=learned_gain_spec,
+        ),
+    ).to(device)
+    if trainable_parameter_count(learned_gain_codec) != 5:
+        raise AssertionError("learned context gains should add exactly four scalars")
+    learned_identity_state = learned_gain_codec(etf_input)
+    learned_identity_error = float(
+        (learned_identity_state.value - etf_typed_state.value)
+        .abs()
+        .max()
+        .detach()
+    )
+    if learned_identity_error != 0.0:
+        raise AssertionError(
+            f"unit context gains failed to replay fixed encoding: {learned_identity_error}"
+        )
+    initial_gain_penalty = learned_gain_codec.radial_gain_penalty()
+    if initial_gain_penalty is None:
+        raise AssertionError("learned context gains omitted their explicit penalty")
+    initial_gain_penalty_error = abs(float(initial_gain_penalty.detach()) - 1e-2)
+    if initial_gain_penalty_error > 2e-8:
+        raise AssertionError(
+            f"context gain penalty normalization error {initial_gain_penalty_error}"
+        )
+    backward_scalar(initial_gain_penalty)
+    learned_log_gains = learned_gain_codec.context_log_radial_gains
+    if learned_log_gains is None or learned_log_gains.grad is None:
+        raise AssertionError("context gain penalty lost its gradient")
+    penalty_gradient = learned_log_gains.grad.detach()
+    if not bool(penalty_gradient[:3].ne(0.0).all()):
+        raise AssertionError("hierarchy gain L2 failed to pressure an active factor")
+    if float(penalty_gradient[3]) != 0.0:
+        raise AssertionError("hierarchy gain L2 incorrectly pressured the flag bank")
+    learned_gain_codec.zero_grad(set_to_none=True)
+    requested_gains = torch.tensor((0.5, 2.0, 0.25, 3.0), device=device)
+    with torch.no_grad():
+        learned_log_gains.copy_(requested_gains.log())
+    changed_gain_state = learned_gain_codec(etf_input)
+    changed_to_fixed_radius_ratio = (
+        changed_gain_state.radius[..., 16:] / etf_typed_state.radius[..., 16:]
+    )
+    expected_radius_ratio = torch.cat(
+        (
+            requested_gains[0].expand(8),
+            requested_gains[1].expand(4),
+            requested_gains[2].expand(4),
+            requested_gains[3].expand(8),
+            torch.ones(8, device=device),
+        )
+    )
+    learned_gain_radius_error = float(
+        (changed_to_fixed_radius_ratio - expected_radius_ratio)
+        .abs()
+        .max()
+        .detach()
+    )
+    if learned_gain_radius_error > 2e-6:
+        raise AssertionError(
+            f"context radial gain law error {learned_gain_radius_error}"
+        )
+    learned_gain_phase_error = float(
+        (
+            changed_gain_state.diagnostic_phase()[..., 16:]
+            - etf_typed_state.diagnostic_phase()[..., 16:]
+        )
+        .abs()
+        .max()
+        .detach()
+    )
+    if learned_gain_phase_error > 2e-6:
+        raise AssertionError(
+            f"positive context radial gain changed phase by {learned_gain_phase_error}"
+        )
+    flag_penalty_before = learned_gain_codec.radial_gain_penalty()
+    if flag_penalty_before is None:
+        raise AssertionError("learned context gain penalty vanished")
+    with torch.no_grad():
+        learned_log_gains[3].add_(2.0)
+    flag_penalty_after = learned_gain_codec.radial_gain_penalty()
+    if flag_penalty_after is None or not torch.equal(
+        flag_penalty_before, flag_penalty_after
+    ):
+        raise AssertionError("flag gain leaked into hierarchy-only L2")
+    partially_active_codec = Etf16Context32TokenCodec(
+        256,
+        96,
+        Etf16Context32TokenCodecSpec(
+            arm=ContextFactorArm.from_id("1000"),
+            radial_gains=LearnedContextRadialGains(1e-2),
+        ),
+    ).to(device)
+    partially_active_before = partially_active_codec(etf_input).value.detach().clone()
+    partially_active_log_gains = partially_active_codec.context_log_radial_gains
+    if partially_active_log_gains is None:
+        raise AssertionError("partially active learned codec omitted its gains")
+    with torch.no_grad():
+        partially_active_log_gains[1:].fill_(2.0)
+    partially_active_after = partially_active_codec(etf_input).value.detach()
+    if not torch.equal(partially_active_before, partially_active_after):
+        raise AssertionError("inactive stored gains changed an encoded token")
+
     etf_config = ExperimentConfig(d_model=96, heads=4, layers=2, memory=8)
     reference_arm_model = CausalByteTransformer(
         etf_config,
@@ -4656,6 +4958,10 @@ def self_test(device: torch.device) -> None:
                 "etf_context_radius_pairing_max_error": etf_context_radius_error,
                 "etf_flag_phase_max_error": etf_flag_phase_error,
                 "etf_zero_angle_reference_gauge_max_error": (etf_reference_gauge_error),
+                "learned_context_gain_identity_max_error": learned_identity_error,
+                "learned_context_gain_penalty_error": initial_gain_penalty_error,
+                "learned_context_gain_radius_max_error": learned_gain_radius_error,
+                "learned_context_gain_phase_max_error": learned_gain_phase_error,
                 "context_factor_arm_count": len(CONTEXT_FACTOR_ARMS),
                 "context_factor_arm_radius_max_error": (
                     context_arm_radius_max_error
@@ -4735,6 +5041,16 @@ def parse_args() -> CliArgs:
         help="four-bit position,line,paragraph,flags arms or 'all'",
     )
     parser.add_argument(
+        "--context-radial-gain-l2",
+        nargs="+",
+        type=float,
+        default=None,
+        help=(
+            "learn four positive ETF/context factor radii with each listed "
+            "explicit squared-gain coefficient; omitted keeps fixed unit radii"
+        ),
+    )
+    parser.add_argument(
         "--phase-lane-layouts",
         nargs="+",
         choices=PHASE_LANE_LAYOUT_KINDS,
@@ -4796,6 +5112,9 @@ def parse_args() -> CliArgs:
         tuple(cast(list[str], raw.phase_lane_layouts)),
     )
     raw_context_arms = cast(list[str] | None, raw.context_arms)
+    raw_context_radial_gain_l2 = cast(
+        list[float] | None, raw.context_radial_gain_l2
+    )
     return CliArgs(
         task=cast(TaskKind, raw.task),
         study_stage=cast(StudyStage | None, raw.study_stage),
@@ -4808,6 +5127,11 @@ def parse_args() -> CliArgs:
         token_embedding=cast(TokenEmbeddingKind, raw.token_embedding),
         context_arm_ids=(
             None if raw_context_arms is None else tuple(raw_context_arms)
+        ),
+        context_radial_gain_l2=(
+            None
+            if raw_context_radial_gain_l2 is None
+            else tuple(raw_context_radial_gain_l2)
         ),
         phase_lane_layouts=phase_lane_layouts,
         phase_initial_logit_scale=cast(float, raw.phase_initial_logit_scale),
@@ -4902,6 +5226,30 @@ def main() -> None:
         resolved_context_arms = resolve_context_factor_arms(
             args.token_embedding, args.context_arm_ids
         )
+        if (
+            args.context_radial_gain_l2 is not None
+            and args.token_embedding
+            not in {
+                "etf16_context_control",
+                "etf16_typed_context",
+                "etf16_context32",
+            }
+        ):
+            raise ValueError(
+                "--context-radial-gain-l2 requires an ETF/context token embedding"
+            )
+        context_radial_gain_specs: tuple[ContextRadialGainSpec, ...] = (
+            (FIXED_CONTEXT_RADIAL_GAINS,)
+            if args.context_radial_gain_l2 is None
+            else tuple(
+                LearnedContextRadialGains(coefficient)
+                for coefficient in args.context_radial_gain_l2
+            )
+        )
+        if len(set(args.context_radial_gain_l2 or ())) != len(
+            args.context_radial_gain_l2 or ()
+        ):
+            raise ValueError("context radial-gain L2 coefficients must be unique")
         context_arm_options: tuple[ContextFactorArm | None, ...] = (
             resolved_context_arms if resolved_context_arms else (None,)
         )
@@ -4909,6 +5257,7 @@ def main() -> None:
             codec_spec_from_cli(
                 args.token_embedding,
                 context_arm,
+                context_radial_gain_spec,
                 phase_lane_layout_spec,
                 args.phase_initial_logit_scale,
                 args.projective_initial_affinity_scale,
@@ -4917,6 +5266,7 @@ def main() -> None:
             )
             for phase_lane_layout_spec in phase_lane_layout_specs
             for context_arm in context_arm_options
+            for context_radial_gain_spec in context_radial_gain_specs
         )
         block_transport_specs = tuple(
             block_transport_from_cli(kind) for kind in args.block_magnitude_transports
@@ -4959,6 +5309,15 @@ def main() -> None:
                             token_codec_spec.arm.arm_id
                             if isinstance(
                                 token_codec_spec, Etf16Context32TokenCodecSpec
+                            )
+                            else None
+                        ),
+                        context_radial_gain_l2=(
+                            token_codec_spec.radial_gains.l2_coefficient
+                            if isinstance(token_codec_spec, Etf16Context32TokenCodecSpec)
+                            and isinstance(
+                                token_codec_spec.radial_gains,
+                                LearnedContextRadialGains,
                             )
                             else None
                         ),
