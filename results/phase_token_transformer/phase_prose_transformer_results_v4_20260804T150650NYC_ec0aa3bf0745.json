@@ -1,0 +1,246 @@
+{
+  "author": "Carter Schonwald",
+  "block_transport": {
+    "kind": "zero_signal"
+  },
+  "config": {
+    "d_model": 96,
+    "dropout": 0.0,
+    "ff_mult": 3,
+    "harmonics": 3,
+    "heads": 4,
+    "layers": 3,
+    "memory": 64,
+    "moduli": [
+      11,
+      97,
+      193,
+      257
+    ],
+    "offsets": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "vocab": 256
+  },
+  "corpus": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+  "corpus_sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e",
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "experiment_root": "275690af76a905b2eaf3e4f9228561b07fbdaf472b5aa3b276b582619265a39b",
+  "results": [
+    {
+      "block_transport": {
+        "kind": "zero_signal"
+      },
+      "block_transport_diagnostics": [
+        {
+          "bias": [
+            -0.21223309636116028,
+            0.045299503952264786
+          ],
+          "layer": 0,
+          "weight": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "bias": [
+            0.03391091153025627,
+            -0.070437490940094
+          ],
+          "layer": 1,
+          "weight": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "bias": [
+            0.06487863510847092,
+            -0.01665857434272766
+          ],
+          "layer": 2,
+          "weight": [
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "curve": [
+        {
+          "gradient_norm": 60.04265213012695,
+          "step": 1,
+          "train_bits_per_byte": 43.429078257933334,
+          "train_nats_per_byte": 30.10274314880371
+        },
+        {
+          "gradient_norm": 1.532508373260498,
+          "step": 25,
+          "train_bits_per_byte": 4.228379212725082,
+          "train_nats_per_byte": 2.930889129638672
+        },
+        {
+          "gradient_norm": 1.0934892892837524,
+          "step": 50,
+          "train_bits_per_byte": 4.020956096998975,
+          "train_nats_per_byte": 2.787114381790161
+        },
+        {
+          "gradient_norm": 1.1935425996780396,
+          "step": 75,
+          "train_bits_per_byte": 3.817129826433012,
+          "train_nats_per_byte": 2.6458327770233154
+        },
+        {
+          "gradient_norm": 0.9752308130264282,
+          "step": 100,
+          "train_bits_per_byte": 3.703526342440282,
+          "train_nats_per_byte": 2.5670888423919678
+        },
+        {
+          "gradient_norm": 0.800304651260376,
+          "step": 125,
+          "train_bits_per_byte": 3.50758375658987,
+          "train_nats_per_byte": 2.43127179145813
+        },
+        {
+          "gradient_norm": 1.157971978187561,
+          "step": 150,
+          "train_bits_per_byte": 3.486354218167365,
+          "train_nats_per_byte": 2.4165565967559814
+        },
+        {
+          "gradient_norm": 1.5272371768951416,
+          "step": 175,
+          "train_bits_per_byte": 3.587406752265429,
+          "train_nats_per_byte": 2.486600875854492
+        },
+        {
+          "gradient_norm": 1.0701606273651123,
+          "step": 200,
+          "train_bits_per_byte": 3.5075796290062495,
+          "train_nats_per_byte": 2.4312689304351807
+        },
+        {
+          "gradient_norm": 1.2883350849151611,
+          "step": 225,
+          "train_bits_per_byte": 3.266953542704568,
+          "train_nats_per_byte": 2.264479637145996
+        },
+        {
+          "gradient_norm": 0.7108467221260071,
+          "step": 250,
+          "train_bits_per_byte": 3.239512678863502,
+          "train_nats_per_byte": 2.2454590797424316
+        },
+        {
+          "gradient_norm": 0.8478783965110779,
+          "step": 275,
+          "train_bits_per_byte": 3.226899471249223,
+          "train_nats_per_byte": 2.2367162704467773
+        },
+        {
+          "gradient_norm": 1.5479967594146729,
+          "step": 300,
+          "train_bits_per_byte": 3.2024941011958856,
+          "train_nats_per_byte": 2.219799757003784
+        },
+        {
+          "gradient_norm": 0.9683542847633362,
+          "step": 325,
+          "train_bits_per_byte": 3.1032208996036483,
+          "train_nats_per_byte": 2.150988817214966
+        },
+        {
+          "gradient_norm": 1.0498411655426025,
+          "step": 350,
+          "train_bits_per_byte": 3.0313909696095895,
+          "train_nats_per_byte": 2.1012001037597656
+        },
+        {
+          "gradient_norm": 1.0627185106277466,
+          "step": 375,
+          "train_bits_per_byte": 3.013409839496581,
+          "train_nats_per_byte": 2.0887365341186523
+        },
+        {
+          "gradient_norm": 1.1629629135131836,
+          "step": 400,
+          "train_bits_per_byte": 2.9730867871752866,
+          "train_nats_per_byte": 2.060786724090576
+        }
+      ],
+      "initial_validation": {
+        "bits_per_byte": 43.8398212585082,
+        "byte_accuracy": 0.02109375,
+        "nats_per_byte": 30.387448501586913
+      },
+      "model": "phase_coupled",
+      "parameters": 492729,
+      "seconds": 8.354117706010584,
+      "steps": 400,
+      "steps_per_second": 47.8805798620972,
+      "test": {
+        "bits_per_byte": 3.312377170493826,
+        "byte_accuracy": 0.35843098958333336,
+        "nats_per_byte": 2.2959648966789246
+      },
+      "token_codec": {
+        "initial_affinity_scale": 48.0,
+        "kind": "projective_phase_moments",
+        "magnitude_power": {
+          "mode": "fixed",
+          "value": 0.0
+        },
+        "measure": {
+          "atoms": 3,
+          "identity_modulus": 257,
+          "moments": 8
+        }
+      },
+      "token_codec_diagnostics": {
+        "final_affinity_scale": 53.774192810058594,
+        "final_magnitude_power": 0.0
+      },
+      "token_embedding": "projective_phase_moments",
+      "train": {
+        "bits_per_byte": 3.053709123815526,
+        "byte_accuracy": 0.38030598958333334,
+        "nats_per_byte": 2.1166698694229127
+      },
+      "validation": {
+        "bits_per_byte": 3.1687611488834126,
+        "byte_accuracy": 0.36136067708333336,
+        "nats_per_byte": 2.1964178562164305
+      }
+    }
+  ],
+  "sequence_length": 64,
+  "source_sha3_256": "afca058c9a5bfb08925e5518eb6e432169fecd3e0818fdd2bd64d2b7bd8b820b",
+  "split_documents": {
+    "test": 1,
+    "train": 5,
+    "val": 1
+  },
+  "task": "prose",
+  "token_codec": {
+    "initial_affinity_scale": 48.0,
+    "kind": "projective_phase_moments",
+    "magnitude_power": {
+      "mode": "fixed",
+      "value": 0.0
+    },
+    "measure": {
+      "atoms": 3,
+      "identity_modulus": 257,
+      "moments": 8
+    }
+  },
+  "token_embedding": "projective_phase_moments",
+  "torch_version": "2.13.0+cu130"
+}
