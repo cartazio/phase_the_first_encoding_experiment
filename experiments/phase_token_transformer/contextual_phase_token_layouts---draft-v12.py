@@ -6,9 +6,9 @@ Author: Carter Schonwald
 
 The prose task pairs an exact 16-dimensional complex ETF byte code with 32
 equal-energy context lanes. V12 separates exact window-local sequence arrival
-from parent-local source provenance. Sequence characters alone parameterize
-relative attention; paragraph CRT, line, and byte characters form a nested
-provenance product. A tied phase-codebook head forecasts provenance eight bytes
+from parent-local source provenance. Relative attention consumes separately
+typed sequence and provenance phase distances; paragraph CRT, line, and byte
+characters form a nested provenance product. A tied phase-codebook head forecasts provenance eight bytes
 ahead as a categorical posterior and its complex moment. Dormant, detached, and
 auxiliary arms distinguish random emission, decodability, and representation
 shaping without feeding predictions back into the model.
@@ -102,7 +102,34 @@ PARAGRAPH_CRT_MODULI: tuple[int, int] = (97, 101)
 PARAGRAPH_CAPACITY = 97 * 101
 LINE_LOCAL_MODULUS = 127
 BYTE_LOCAL_MODULUS = 127
+PROSE_PROVENANCE_RELATION_MODULI: tuple[int, ...] = (
+    *PARAGRAPH_CRT_MODULI,
+    LINE_LOCAL_MODULUS,
+    BYTE_LOCAL_MODULUS,
+)
+PROSE_ATTENTION_RELATION_MODULI: tuple[int, ...] = (
+    *PROSE_SEQUENCE_RELATION_MODULI,
+    *PROSE_PROVENANCE_RELATION_MODULI,
+)
+PROSE_ATTENTION_RELATION_FACTORS: tuple[str, ...] = (
+    "sequence_mod_67",
+    "sequence_mod_71",
+    "sequence_mod_73",
+    "sequence_mod_79",
+    "paragraph_mod_97",
+    "paragraph_mod_101",
+    "line_within_paragraph_mod_127",
+    "byte_within_line_mod_127",
+)
 DEFAULT_FORECAST_HORIZON = 8
+COORDINATE_CONTRACT_VERSION = 2
+COORDINATE_CONTRACT_PATH = (
+    "notes/coordinate_state_contract_v2_20260804T2011NYC_acb7a573dbcc.md"
+)
+COORDINATE_CONTRACT_SHA3_256 = (
+    "acb7a573dbcc71956d7eec1b5d4c4c458057ff44588993c95a65254f1ded9107"
+)
+PROVENANCE_PARSER_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,6 +451,22 @@ def complex_to_paired_real(z: Tensor) -> Tensor:
     return torch.view_as_real(z).flatten(-2)
 
 
+def floored_sqrt_from_squared_norm(
+    squared_norm: Tensor, floor: float = 1e-8
+) -> Tensor:
+    """Take a norm root with a finite zero subgradient.
+
+    ``sqrt(x).clamp_min(floor)`` has a superficially safe forward value at
+    ``x == 0`` but its backward path multiplies the clamp's zero derivative by
+    the square root's infinite derivative, producing NaN.  Flooring the
+    squared quantity first is forward-equivalent and makes the apex gradient
+    well-defined.
+    """
+    if floor <= 0.0 or not math.isfinite(floor):
+        raise ValueError("norm floor must be finite and positive")
+    return squared_norm.clamp_min(floor * floor).sqrt()
+
+
 def unit_complex(value: Tensor) -> Tensor:
     """Return an exact unit phasor, choosing the identity at complex zero."""
     if not torch.is_complex(value):
@@ -689,6 +732,7 @@ class ExperimentConfig:
     layers: int = 3
     ff_mult: int = 3
     dropout: float = 0.0
+    nested_parent_masks: bool = False
 
     @property
     def factors(self) -> int:
@@ -696,7 +740,8 @@ class ExperimentConfig:
 
     @property
     def relation_width(self) -> int:
-        return 2 * self.factors * self.harmonics
+        parent_mask_width = 2 if self.nested_parent_masks else 0
+        return 2 * self.factors * self.harmonics + parent_mask_width
 
 
 @dataclass(frozen=True)
@@ -1141,6 +1186,19 @@ def token_codec_payload(spec: TokenCodecSpec) -> dict[str, object]:
             "source_sha3_256": KNOWN_ETF_SHA3_256,
             "initial_logit_scale": spec.initial_logit_scale,
             "distinguished_reference": "all_zero_angles",
+            "attention_relation_plan": {
+                "sequence_moduli": PROSE_SEQUENCE_RELATION_MODULI,
+                "provenance_moduli": PROSE_PROVENANCE_RELATION_MODULI,
+                "harmonics_per_modulus": "experiment_config",
+                "semantics": "typed_product_of_sequence_and_parent_scoped_source_displacements",
+                "parent_scopes": {
+                    "paragraph": "single_document_rows",
+                    "line": "same_paragraph_only",
+                    "byte": "same_line_only",
+                },
+                "invalid_child_rotary": "identity_with_explicit_validity_bit",
+                "invalid_child_relation_feature": "zero_with_explicit_validity_bit",
+            },
         }
     return {
         "kind": spec.kind,
@@ -1201,6 +1259,7 @@ def config_payload(config: ExperimentConfig) -> dict[str, object]:
         "layers": config.layers,
         "ff_mult": config.ff_mult,
         "dropout": config.dropout,
+        "nested_parent_masks": config.nested_parent_masks,
     }
 
 
@@ -1390,29 +1449,112 @@ class RelationFeatures(nn.Module):
                 )
         return torch.cat(pieces, dim=-1)
 
-    def forward(self, coords: Tensor) -> Tensor:
+    def _values_and_parent_masks(
+        self, coords: Tensor | AttentionCoordinates
+    ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
+        if isinstance(coords, AttentionCoordinates):
+            if not self.config.nested_parent_masks:
+                raise TypeError("typed hierarchy requires nested parent masks")
+            return coords.coordinate_tensor(), coords.pairwise_parent_masks()
+        if self.config.nested_parent_masks:
+            raise TypeError("nested relation features require AttentionCoordinates")
+        return coords, None
+
+    def _mask_parent_local_characters(
+        self,
+        relative: Tensor,
+        parent_masks: tuple[Tensor, Tensor] | None,
+        invalid_value: complex,
+    ) -> Tensor:
+        if parent_masks is None:
+            return relative
+        if self.config.moduli != PROSE_ATTENTION_RELATION_MODULI:
+            raise ValueError("nested parent masks require the declared factor order")
+        same_paragraph, same_line = parent_masks
+        line_factor = len(PROSE_SEQUENCE_RELATION_MODULI) + len(
+            PARAGRAPH_CRT_MODULI
+        )
+        line_start = line_factor * self.config.harmonics
+        line_stop = line_start + self.config.harmonics
+        byte_start = line_stop
+        byte_stop = byte_start + self.config.harmonics
+        masked = relative.clone()
+        invalid = torch.as_tensor(
+            invalid_value, device=relative.device, dtype=relative.dtype
+        )
+        masked[..., line_start:line_stop] = torch.where(
+            same_paragraph[..., None],
+            relative[..., line_start:line_stop],
+            invalid,
+        )
+        masked[..., byte_start:byte_stop] = torch.where(
+            same_line[..., None],
+            relative[..., byte_start:byte_stop],
+            invalid,
+        )
+        return masked
+
+    def pairwise_rotary_phase(
+        self, coords: Tensor | AttentionCoordinates
+    ) -> Tensor:
+        if self.kind not in {"phase", "random_rotate"}:
+            raise TypeError(f"{self.kind} has no unitary rotary phase")
+        values, parent_masks = self._values_and_parent_masks(coords)
+        code = self._phase_code(values)
+        relative = code[:, None, :, :] * code[:, :, None, :].conj()
+        return self._mask_parent_local_characters(relative, parent_masks, 1.0 + 0.0j)
+
+    def absolute_phase_code(self, coords: Tensor) -> Tensor:
+        if self.kind not in {"phase", "random_rotate"}:
+            raise TypeError(f"{self.kind} has no unitary absolute phase code")
+        return self._phase_code(coords)
+
+    def forward(self, coords: Tensor | AttentionCoordinates) -> Tensor:
         # Output [B, query_position, key_position, relation_width].
+        values, parent_masks = self._values_and_parent_masks(coords)
         if self.kind == "none":
-            shape = (*coords.shape[:2], coords.shape[1], self.width)
-            return torch.zeros(shape, device=coords.device, dtype=torch.float32)
+            shape = (*values.shape[:2], values.shape[1], self.width)
+            return torch.zeros(shape, device=values.device, dtype=torch.float32)
         if self.kind == "learned_relative":
             pieces: list[Tensor] = []
             for factor, modulus in enumerate(self.config.moduli):
                 delta = (
-                    coords[:, None, :, factor] - coords[:, :, None, factor]
+                    values[:, None, :, factor] - values[:, :, None, factor]
                 ).remainder(modulus)
                 table = self.tables[factor]
                 if not isinstance(table, nn.Embedding):
                     raise TypeError(f"expected Embedding, got {type(table)!r}")
-                pieces.append(table(delta))
-            return torch.cat(pieces, dim=-1)
+                piece = table(delta)
+                if parent_masks is not None:
+                    same_paragraph, same_line = parent_masks
+                    if factor == 6:
+                        piece = torch.where(
+                            same_paragraph[..., None], piece, torch.zeros_like(piece)
+                        )
+                    elif factor == 7:
+                        piece = torch.where(
+                            same_line[..., None], piece, torch.zeros_like(piece)
+                        )
+                pieces.append(piece)
+            features = torch.cat(pieces, dim=-1)
+        else:
+            code = self._phase_code(values)
+            relative = code[:, None, :, :] * code[:, :, None, :].conj()
+            relative = self._mask_parent_local_characters(
+                relative, parent_masks, 0.0 + 0.0j
+            )
+            features = complex_to_paired_real(relative)
 
-        code = self._phase_code(coords)
-        relative = code[:, None, :, :] * code[:, :, None, :].conj()
-        return complex_to_paired_real(relative)
+        if parent_masks is None:
+            return features
+        same_paragraph, same_line = parent_masks
+        validity = torch.stack((same_paragraph, same_line), dim=-1).to(features.dtype)
+        return torch.cat((features, validity), dim=-1)
 
 
 class CoordinateModulatedAttention(nn.Module):
+    rotary_character_indices: Tensor | None
+
     def __init__(
         self,
         config: ExperimentConfig,
@@ -1438,22 +1580,61 @@ class CoordinateModulatedAttention(nn.Module):
         self.relation_scale = nn.Parameter(torch.full((config.heads,), 0.25))
         if rotate_values:
             complex_dim = self.head_dim // 2
+            character_count = config.factors * config.harmonics
+            if config.heads * complex_dim < character_count:
+                raise ValueError(
+                    "full-coordinate rotary requires enough multi-head complex lanes"
+                )
+            rotary_indices = torch.arange(complex_dim)[None, :] * 2
+            rotary_indices = (
+                rotary_indices + torch.arange(config.heads)[:, None].remainder(2)
+            ).remainder(character_count)
+            if len({int(index) for index in rotary_indices.flatten()}) != (
+                character_count
+            ):
+                raise ValueError("full-coordinate rotary omitted a phase character")
+            self.register_buffer("rotary_character_indices", rotary_indices)
             self.rotation_basis = nn.Parameter(
                 torch.randn(config.heads, relation.width, complex_dim, 2)
                 / math.sqrt(relation.width)
             )
             self.rotation_mix = nn.Parameter(torch.full((config.heads,), -1.5))
         else:
+            self.register_buffer("rotary_character_indices", None)
             self.register_parameter("rotation_basis", None)
             self.register_parameter("rotation_mix", None)
 
-    def forward(self, x: Tensor, coords: Tensor) -> Tensor:
+    def forward(
+        self, x: Tensor, coords: Tensor | AttentionCoordinates
+    ) -> Tensor:
         batch, tokens, _ = x.shape
         heads, head_dim = self.config.heads, self.head_dim
         qkv = self.qkv(x).reshape(batch, tokens, 3, heads, head_dim)
         q, k, v = qkv.unbind(dim=2)
         q, k, v = (z.transpose(1, 2) for z in (q, k, v))
-        score = torch.einsum("bhid,bhjd->bhij", q, k) / math.sqrt(head_dim)
+        if self.rotate_values:
+            indices = self.rotary_character_indices
+            if indices is None:
+                raise AssertionError("coordinate rotary lacks its character schedule")
+            pairwise_phase = self.relation.pairwise_rotary_phase(coords).conj()
+            expanded_phase = pairwise_phase[:, :, :, None, :].expand(
+                -1, -1, -1, heads, -1
+            )
+            gather_indices = indices[None, None, None, :, :].expand(
+                batch, tokens, tokens, -1, -1
+            )
+            rotary = expanded_phase.gather(-1, gather_indices).permute(
+                0, 3, 1, 2, 4
+            )
+            q_complex = paired_real_to_complex(q)
+            k_complex = paired_real_to_complex(k)
+            pair_content = (
+                q_complex[:, :, :, None, :]
+                * k_complex[:, :, None, :, :].conj()
+            )
+            score = (pair_content * rotary).sum(dim=-1).real / math.sqrt(head_dim)
+        else:
+            score = torch.einsum("bhid,bhjd->bhij", q, k) / math.sqrt(head_dim)
 
         relative = self.relation(coords)
         selector = self.query_relation(x).reshape(
@@ -1613,20 +1794,28 @@ class Block(nn.Module):
             else None
         )
 
-    def forward(self, x: Tensor, coords: Tensor) -> Tensor:
+    def forward(
+        self, x: Tensor, coords: Tensor | AttentionCoordinates
+    ) -> Tensor:
         if self.phase_coupling is not None:
             x = self.phase_coupling(x)
         x = x + self.attention(self.norm1(x), coords)
         return x + self.ff(self.norm2(x))
 
     def forward_polar(
-        self, state: PolarHiddenState, coords: Tensor, observe_magnitude: bool
+        self,
+        state: PolarHiddenState,
+        coords: Tensor | AttentionCoordinates,
+        observe_magnitude: bool,
     ) -> PolarHiddenState:
         output, _ = self.forward_polar_with_trace(state, coords, observe_magnitude)
         return output
 
     def forward_polar_with_trace(
-        self, state: PolarHiddenState, coords: Tensor, observe_magnitude: bool
+        self,
+        state: PolarHiddenState,
+        coords: Tensor | AttentionCoordinates,
+        observe_magnitude: bool,
     ) -> tuple[PolarHiddenState, PolarBlockTrace]:
         if self.residual_scale is None:
             raise RuntimeError("polar block requires magnitude-conditioned residuals")
@@ -1742,6 +1931,49 @@ class SequenceArrival:
             raise ValueError("sequence arrival ordinals must be nonnegative")
 
 
+@dataclass(frozen=True, slots=True)
+class AttentionCoordinates:
+    """Typed product; separation without withholding honest coordinate state."""
+
+    sequence: SequenceArrival
+    provenance: SourceProvenance
+
+    def __post_init__(self) -> None:
+        # The annotations reject swapped coordinates statically; retain a
+        # runtime boundary for callers arriving through ``Any``/deserialization.
+        if not isinstance(cast(object, self.sequence), SequenceArrival):
+            raise TypeError("attention sequence must be SequenceArrival")
+        if not isinstance(cast(object, self.provenance), SourceProvenance):
+            raise TypeError("attention provenance must be SourceProvenance")
+        if self.sequence.ordinal.shape != self.provenance.values.shape[:-1]:
+            raise ValueError("sequence/provenance attention shape mismatch")
+        if self.sequence.ordinal.ndim != 2:
+            raise ValueError("attention coordinates require batched token sequences")
+
+    def coordinate_tensor(self) -> Tensor:
+        provenance_coordinates = torch.stack(
+            (
+                self.provenance.paragraph.remainder(PARAGRAPH_CRT_MODULI[0]),
+                self.provenance.paragraph.remainder(PARAGRAPH_CRT_MODULI[1]),
+                self.provenance.line_within_paragraph.remainder(
+                    LINE_LOCAL_MODULUS
+                ),
+                self.provenance.byte_within_line.remainder(BYTE_LOCAL_MODULUS),
+            ),
+            dim=-1,
+        )
+        return torch.cat(
+            (self.sequence.relation_coordinates, provenance_coordinates), dim=-1
+        )
+
+    def pairwise_parent_masks(self) -> tuple[Tensor, Tensor]:
+        paragraph = self.provenance.paragraph
+        line = self.provenance.line_within_paragraph
+        same_paragraph = paragraph[:, :, None].eq(paragraph[:, None, :])
+        same_line = same_paragraph & line[:, :, None].eq(line[:, None, :])
+        return same_paragraph, same_line
+
+
 @dataclass(frozen=True)
 class ProseDocument:
     document_id: str
@@ -1758,6 +1990,22 @@ class FileBinding:
 
     def payload(self) -> dict[str, str]:
         return {"path": self.path, "sha3_256": self.sha3_256}
+
+
+def verified_coordinate_contract_payload() -> dict[str, object]:
+    project_root = Path(__file__).resolve().parents[2]
+    contract_path = project_root / COORDINATE_CONTRACT_PATH
+    actual_sha3_256 = hashlib.sha3_256(contract_path.read_bytes()).hexdigest()
+    if actual_sha3_256 != COORDINATE_CONTRACT_SHA3_256:
+        raise ValueError(
+            "coordinate contract hash mismatch: "
+            f"{actual_sha3_256} != {COORDINATE_CONTRACT_SHA3_256}"
+        )
+    return {
+        "version": COORDINATE_CONTRACT_VERSION,
+        "path": COORDINATE_CONTRACT_PATH,
+        "sha3_256": actual_sha3_256,
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -1905,38 +2153,63 @@ class ProseEvaluation:
 
 
 @dataclass(frozen=True)
+class ProvenanceAxisEvaluation:
+    nats: float
+    exact_accuracy: float
+    innovation_rate: float
+    predicted_innovation_rate: float
+    innovation_exact_accuracy: float | None
+    continuation_exact_accuracy: float | None
+    innovation_detection_precision: float | None
+    innovation_detection_recall: float | None
+
+    def payload(self) -> dict[str, float | None]:
+        return {
+            "nats": self.nats,
+            "bits": self.nats / math.log(2.0),
+            "exact_accuracy": self.exact_accuracy,
+            "innovation_rate": self.innovation_rate,
+            "no_boundary_baseline_accuracy": 1.0 - self.innovation_rate,
+            "predicted_innovation_rate": self.predicted_innovation_rate,
+            "innovation_exact_accuracy": self.innovation_exact_accuracy,
+            "continuation_exact_accuracy": self.continuation_exact_accuracy,
+            "innovation_detection_precision": self.innovation_detection_precision,
+            "innovation_detection_recall": self.innovation_detection_recall,
+        }
+
+
+@dataclass(frozen=True)
 class ProvenanceForecastEvaluation:
     total_nats: float
-    paragraph_nats: float
-    line_nats: float
-    byte_nats: float
-    paragraph_exact_accuracy: float
-    line_accuracy: float
-    byte_accuracy: float
-    paragraph_innovation_rate: float
-    line_innovation_rate: float
-    byte_innovation_rate: float
+    paragraph: ProvenanceAxisEvaluation
+    line: ProvenanceAxisEvaluation
+    byte: ProvenanceAxisEvaluation
     mean_posterior_entropy: float
     mean_emitted_lane_radius: float
 
-    def payload(self) -> dict[str, float]:
+    def payload(self) -> dict[str, object]:
         return {
             "total_nats": self.total_nats,
             "total_bits": self.total_nats / math.log(2.0),
-            "paragraph_nats": self.paragraph_nats,
-            "line_nats": self.line_nats,
-            "byte_nats": self.byte_nats,
-            "paragraph_exact_accuracy": self.paragraph_exact_accuracy,
-            "line_accuracy": self.line_accuracy,
-            "byte_accuracy": self.byte_accuracy,
-            "paragraph_innovation_rate": self.paragraph_innovation_rate,
-            "line_innovation_rate": self.line_innovation_rate,
-            "byte_innovation_rate": self.byte_innovation_rate,
+            "paragraph_nats": self.paragraph.nats,
+            "line_nats": self.line.nats,
+            "byte_nats": self.byte.nats,
+            "paragraph_exact_accuracy": self.paragraph.exact_accuracy,
+            "line_accuracy": self.line.exact_accuracy,
+            "byte_accuracy": self.byte.exact_accuracy,
+            "paragraph_innovation_rate": self.paragraph.innovation_rate,
+            "line_innovation_rate": self.line.innovation_rate,
+            "byte_innovation_rate": self.byte.innovation_rate,
             "paragraph_no_boundary_baseline_accuracy": (
-                1.0 - self.paragraph_innovation_rate
+                1.0 - self.paragraph.innovation_rate
             ),
-            "line_no_boundary_baseline_accuracy": 1.0 - self.line_innovation_rate,
-            "byte_no_boundary_baseline_accuracy": 1.0 - self.byte_innovation_rate,
+            "line_no_boundary_baseline_accuracy": 1.0 - self.line.innovation_rate,
+            "byte_no_boundary_baseline_accuracy": 1.0 - self.byte.innovation_rate,
+            "coordinate_axes": {
+                "paragraph": self.paragraph.payload(),
+                "line": self.line.payload(),
+                "byte": self.byte.payload(),
+            },
             "mean_posterior_entropy": self.mean_posterior_entropy,
             "mean_emitted_lane_radius": self.mean_emitted_lane_radius,
         }
@@ -2195,7 +2468,9 @@ class TokenReadoutState:
                 f"readout shape mismatch: {raw_hidden.shape} != "
                 f"{normalized_hidden.shape}"
             )
-        rms = raw_hidden.square().mean(dim=-1, keepdim=True).sqrt().clamp_min(1e-8)
+        rms = floored_sqrt_from_squared_norm(
+            raw_hidden.square().mean(dim=-1, keepdim=True)
+        )
         return cls(normalized_hidden, rms.log())
 
 
@@ -2211,7 +2486,9 @@ class ProjectiveTokenState:
         cls, paired_real: Tensor, log_magnitude: Tensor | None = None
     ) -> ProjectiveTokenState:
         z = paired_real_to_complex(paired_real)
-        magnitude = z.abs().square().sum(dim=-1, keepdim=True).sqrt().clamp_min(1e-8)
+        magnitude = floored_sqrt_from_squared_norm(
+            z.abs().square().sum(dim=-1, keepdim=True)
+        )
         attached = magnitude.log() if log_magnitude is None else log_magnitude
         expected_shape = (*z.shape[:-1], 1)
         if attached.shape != expected_shape:
@@ -2234,8 +2511,9 @@ class PolarHiddenState:
     @classmethod
     def from_paired_real(cls, paired_real: Tensor) -> PolarHiddenState:
         z = paired_real_to_complex(paired_real)
-        l2_magnitude = z.abs().square().sum(dim=-1, keepdim=True).sqrt()
-        safe_l2_magnitude = l2_magnitude.clamp_min(1e-8)
+        safe_l2_magnitude = floored_sqrt_from_squared_norm(
+            z.abs().square().sum(dim=-1, keepdim=True)
+        )
         real_width = paired_real.shape[-1]
         log_rms_magnitude = (safe_l2_magnitude / math.sqrt(real_width)).log()
         return cls(z / safe_l2_magnitude, log_rms_magnitude)
@@ -2502,9 +2780,9 @@ class ComplexLinear(nn.Module):
     def forward_state(self, state: ComplexPolarTensor) -> ComplexPolarTensor:
         """Apply the map and propagate a triangle-inequality magnitude envelope."""
         value = self(state.value)
-        weight_magnitude = torch.sqrt(
-            self.weight_real.square() + self.weight_imag.square()
-        )
+        weight_magnitude = torch.complex(
+            self.weight_real, self.weight_imag
+        ).abs()
         envelope = F.linear(state.variation_radius, weight_magnitude)
         return ComplexPolarTensor(value, envelope)
 
@@ -2593,6 +2871,7 @@ class PolarNativeAttention(nn.Module):
 
     rotation_basis: nn.Parameter | None
     rotation_mix: nn.Parameter | None
+    rotary_character_indices: Tensor | None
 
     def __init__(
         self,
@@ -2621,16 +2900,35 @@ class PolarNativeAttention(nn.Module):
         )
         self.relation_scale = nn.Parameter(torch.full((config.heads,), 0.25))
         if rotate_values:
+            character_count = config.factors * config.harmonics
+            if config.heads * self.head_width < character_count:
+                raise ValueError(
+                    "full-coordinate rotary requires enough native complex lanes"
+                )
+            rotary_indices = torch.arange(self.head_width)[None, :] * 2
+            rotary_indices = (
+                rotary_indices + torch.arange(config.heads)[:, None].remainder(2)
+            ).remainder(character_count)
+            if len({int(index) for index in rotary_indices.flatten()}) != (
+                character_count
+            ):
+                raise ValueError("native full-coordinate rotary omitted a character")
+            self.register_buffer("rotary_character_indices", rotary_indices)
             self.rotation_basis = nn.Parameter(
                 torch.randn(config.heads, relation.width, self.head_width, 2)
                 / math.sqrt(relation.width)
             )
             self.rotation_mix = nn.Parameter(torch.full((config.heads,), -1.5))
         else:
+            self.register_buffer("rotary_character_indices", None)
             self.register_parameter("rotation_basis", None)
             self.register_parameter("rotation_mix", None)
 
-    def forward(self, state: ComplexPolarTensor, coords: Tensor) -> ComplexPolarTensor:
+    def forward(
+        self,
+        state: ComplexPolarTensor,
+        coords: Tensor | AttentionCoordinates,
+    ) -> ComplexPolarTensor:
         value = state.to_complex()
         batch, tokens, _ = value.shape
         heads = self.config.heads
@@ -2647,9 +2945,31 @@ class PolarNativeAttention(nn.Module):
             item.transpose(1, 2) for item in (query, key, transported_value)
         )
         transported_envelope = transported_envelope.transpose(1, 2)
-        score = torch.einsum("bhid,bhjd->bhij", query.conj(), key).real / math.sqrt(
-            2 * self.head_width
-        )
+        if self.rotate_values:
+            indices = self.rotary_character_indices
+            if indices is None:
+                raise AssertionError("native coordinate rotary lacks its schedule")
+            pairwise_phase = self.relation.pairwise_rotary_phase(coords)
+            expanded_phase = pairwise_phase[:, :, :, None, :].expand(
+                -1, -1, -1, heads, -1
+            )
+            gather_indices = indices[None, None, None, :, :].expand(
+                batch, tokens, tokens, -1, -1
+            )
+            rotary = expanded_phase.gather(-1, gather_indices).permute(
+                0, 3, 1, 2, 4
+            )
+            pair_content = (
+                query[:, :, :, None, :].conj()
+                * key[:, :, None, :, :]
+            )
+            score = (pair_content * rotary).sum(dim=-1).real / math.sqrt(
+                2 * self.head_width
+            )
+        else:
+            score = torch.einsum(
+                "bhid,bhjd->bhij", query.conj(), key
+            ).real / math.sqrt(2 * self.head_width)
 
         relative = self.relation(coords)
         selector = self.reference_gauge_selector(state).reshape(
@@ -2765,7 +3085,11 @@ class PolarNativeBlock(nn.Module):
             complex_width, feed_forward_hidden_width
         )
 
-    def forward(self, state: ComplexPolarTensor, coords: Tensor) -> ComplexPolarTensor:
+    def forward(
+        self,
+        state: ComplexPolarTensor,
+        coords: Tensor | AttentionCoordinates,
+    ) -> ComplexPolarTensor:
         if self.phase_coupling is not None:
             state = self.phase_coupling(state)
         state = state.add(self.attention(self.norm1(state), coords))
@@ -3362,7 +3686,10 @@ class NestedProvenanceForecaster(nn.Module):
         self.apply(initialize_projection)
 
     def _bank(self, query: Tensor, codebook: Tensor, temperature: Tensor) -> tuple[Tensor, Tensor]:
-        safe_query = query / query.abs().square().sum(dim=-1, keepdim=True).sqrt().clamp_min(1e-8)
+        query_norm = floored_sqrt_from_squared_norm(
+            query.abs().square().sum(dim=-1, keepdim=True)
+        )
+        safe_query = query / query_norm
         logits = temperature.exp().clamp(max=100.0) * torch.einsum(
             "...k,mk->...m", safe_query, codebook.conj()
         ).real / math.sqrt(query.shape[-1])
@@ -3547,7 +3874,7 @@ class CausalByteTransformer(nn.Module):
 
     def _encoding_and_relation(
         self, batch: ProseBatch
-    ) -> tuple[TokenEncodingInput, Tensor]:
+    ) -> tuple[TokenEncodingInput, Tensor | AttentionCoordinates]:
         if isinstance(self.token_codec, Etf16NestedContextTokenCodec):
             if batch.source_provenance is None or batch.sequence_arrival is None:
                 raise ValueError("nested model received a legacy prose batch")
@@ -3559,7 +3886,7 @@ class CausalByteTransformer(nn.Module):
                     batch.source_provenance,
                     batch.sequence_arrival,
                 ),
-                batch.sequence_arrival.relation_coordinates,
+                AttentionCoordinates(batch.sequence_arrival, batch.source_provenance),
             )
         return TokenEncodingInput(batch.tokens, batch.coords, batch.flags), batch.coords
 
@@ -3832,6 +4159,10 @@ def evaluate_provenance_forecast(
     loss_sums = torch.zeros(4, dtype=torch.float64)
     correct = torch.zeros(3, dtype=torch.float64)
     innovations = torch.zeros(3, dtype=torch.float64)
+    innovation_correct = torch.zeros(3, dtype=torch.float64)
+    continuation_correct = torch.zeros(3, dtype=torch.float64)
+    predicted_innovations = torch.zeros(3, dtype=torch.float64)
+    innovation_true_positives = torch.zeros(3, dtype=torch.float64)
     entropy_sum = 0.0
     lane_radius_sum = 0.0
     lane_radius_count = 0
@@ -3860,30 +4191,35 @@ def evaluate_provenance_forecast(
         ).remainder(PARAGRAPH_CRT_MODULI[1])
         line_prediction = forecast.line_logits.argmax(dim=-1)
         byte_prediction = forecast.byte_logits.argmax(dim=-1)
-        correct += torch.tensor(
-            (
-                int(paragraph_prediction.eq(target.paragraph).sum()),
-                int(line_prediction.eq(target.line_within_paragraph).sum()),
-                int(byte_prediction.eq(target.byte_within_line).sum()),
-            ),
-            dtype=torch.float64,
+        predictions = (
+            paragraph_prediction,
+            line_prediction,
+            byte_prediction,
         )
-        innovations += torch.tensor(
-            (
-                int(target.paragraph.ne(source.paragraph).sum()),
-                int(
-                    target.line_within_paragraph.ne(
-                        source.line_within_paragraph
-                    ).sum()
-                ),
-                int(
-                    target.byte_within_line.ne(
-                        source.byte_within_line + forecast_horizon
-                    ).sum()
-                ),
-            ),
-            dtype=torch.float64,
+        targets = (
+            target.paragraph,
+            target.line_within_paragraph,
+            target.byte_within_line,
         )
+        no_boundary_predictions = (
+            source.paragraph,
+            source.line_within_paragraph,
+            source.byte_within_line + forecast_horizon,
+        )
+        for axis, (prediction, axis_target, no_boundary) in enumerate(
+            zip(predictions, targets, no_boundary_predictions, strict=True)
+        ):
+            exact = prediction.eq(axis_target)
+            innovation = axis_target.ne(no_boundary)
+            predicted_innovation = prediction.ne(no_boundary)
+            correct[axis] += int(exact.sum())
+            innovations[axis] += int(innovation.sum())
+            innovation_correct[axis] += int((exact & innovation).sum())
+            continuation_correct[axis] += int((exact & ~innovation).sum())
+            predicted_innovations[axis] += int(predicted_innovation.sum())
+            innovation_true_positives[axis] += int(
+                (predicted_innovation & innovation).sum()
+            )
         banks = (
             (forecast.paragraph_97_logits, forecast.paragraph_97_moment),
             (forecast.paragraph_101_logits, forecast.paragraph_101_moment),
@@ -3900,17 +4236,44 @@ def evaluate_provenance_forecast(
         token_count += count
     denominator = float(token_count)
     bank_denominator = 4.0 * denominator
+
+    def optional_ratio(numerator: Tensor, denominator_value: Tensor | float) -> float | None:
+        denominator_float = float(denominator_value)
+        return (
+            None
+            if denominator_float == 0.0
+            else float(numerator) / denominator_float
+        )
+
+    def axis_evaluation(axis: int, nats: float) -> ProvenanceAxisEvaluation:
+        innovation_count = innovations[axis]
+        continuation_count = denominator - float(innovation_count)
+        return ProvenanceAxisEvaluation(
+            nats=nats,
+            exact_accuracy=float(correct[axis] / denominator),
+            innovation_rate=float(innovation_count / denominator),
+            predicted_innovation_rate=float(
+                predicted_innovations[axis] / denominator
+            ),
+            innovation_exact_accuracy=optional_ratio(
+                innovation_correct[axis], innovation_count
+            ),
+            continuation_exact_accuracy=optional_ratio(
+                continuation_correct[axis], continuation_count
+            ),
+            innovation_detection_precision=optional_ratio(
+                innovation_true_positives[axis], predicted_innovations[axis]
+            ),
+            innovation_detection_recall=optional_ratio(
+                innovation_true_positives[axis], innovation_count
+            ),
+        )
+
     return ProvenanceForecastEvaluation(
         total_nats=float(loss_sums[0] / denominator),
-        paragraph_nats=float(loss_sums[1] / denominator),
-        line_nats=float(loss_sums[2] / denominator),
-        byte_nats=float(loss_sums[3] / denominator),
-        paragraph_exact_accuracy=float(correct[0] / denominator),
-        line_accuracy=float(correct[1] / denominator),
-        byte_accuracy=float(correct[2] / denominator),
-        paragraph_innovation_rate=float(innovations[0] / denominator),
-        line_innovation_rate=float(innovations[1] / denominator),
-        byte_innovation_rate=float(innovations[2] / denominator),
+        paragraph=axis_evaluation(0, float(loss_sums[1] / denominator)),
+        line=axis_evaluation(1, float(loss_sums[2] / denominator)),
+        byte=axis_evaluation(2, float(loss_sums[3] / denominator)),
         mean_posterior_entropy=entropy_sum / bank_denominator,
         mean_emitted_lane_radius=lane_radius_sum / lane_radius_count,
     )
@@ -3931,6 +4294,46 @@ def materialize_prose_panel(
         documents, seq_len, seed, device, forecast_horizon=forecast_horizon
     )
     return tuple(sampler.batch(batch_size) for _ in range(batches))
+
+
+@dataclass(frozen=True, slots=True)
+class ProseGradientNorms:
+    backbone: float
+    coordinate_head: float
+
+    @property
+    def combined(self) -> float:
+        return math.hypot(self.backbone, self.coordinate_head)
+
+
+def split_forecaster_parameters(
+    model: CausalByteTransformer,
+) -> tuple[tuple[nn.Parameter, ...], tuple[nn.Parameter, ...]]:
+    forecaster = model.provenance_forecaster
+    coordinate_head = () if forecaster is None else tuple(forecaster.parameters())
+    coordinate_ids = {id(parameter) for parameter in coordinate_head}
+    backbone = tuple(
+        parameter
+        for parameter in model.parameters()
+        if id(parameter) not in coordinate_ids
+    )
+    return backbone, coordinate_head
+
+
+def clip_prose_gradients(
+    model: CausalByteTransformer, max_norm: float = 1.0
+) -> ProseGradientNorms:
+    """Keep an observational probe out of the backbone's clip coefficient."""
+    if not math.isfinite(max_norm) or max_norm <= 0.0:
+        raise ValueError("gradient clip norm must be finite and positive")
+    backbone, coordinate_head = split_forecaster_parameters(model)
+    backbone_norm = float(nn.utils.clip_grad_norm_(backbone, max_norm))
+    coordinate_norm = (
+        0.0
+        if not coordinate_head
+        else float(nn.utils.clip_grad_norm_(coordinate_head, max_norm))
+    )
+    return ProseGradientNorms(backbone_norm, coordinate_norm)
 
 
 def train_prose_model(
@@ -3967,9 +4370,20 @@ def train_prose_model(
         if isinstance(model.token_codec, Etf16Context32TokenCodec)
         else None
     )
-    if context_gain_parameter is None:
+    backbone_parameters, coordinate_head_parameters = split_forecaster_parameters(model)
+    if coordinate_head_parameters:
+        if context_gain_parameter is not None:
+            raise ValueError("nested coordinate forecast cannot use legacy gain learning")
         optimizer = torch.optim.AdamW(
-            model.parameters(), lr=learning_rate, weight_decay=1e-4
+            (
+                {"params": backbone_parameters, "weight_decay": 1e-4},
+                {"params": coordinate_head_parameters, "weight_decay": 1e-4},
+            ),
+            lr=learning_rate,
+        )
+    elif context_gain_parameter is None:
+        optimizer = torch.optim.AdamW(
+            backbone_parameters, lr=learning_rate, weight_decay=1e-4
         )
     else:
         ordinarily_decayed = tuple(
@@ -4075,8 +4489,8 @@ def train_prose_model(
             objective = objective + coordinate_loss_weight * coordinate_loss.total
         optimizer.zero_grad(set_to_none=True)
         backward_scalar(objective)
-        grad_norm = float(nn.utils.clip_grad_norm_(model.parameters(), 1.0))
-        if not math.isfinite(grad_norm):
+        gradient_norms = clip_prose_gradients(model)
+        if not math.isfinite(gradient_norms.combined):
             raise FloatingPointError(
                 f"{kind}: non-finite prose gradient at step {step}"
             )
@@ -4084,7 +4498,11 @@ def train_prose_model(
             training_transport_trace.append(
                 {
                     "step": step,
-                    "gradient_norm": grad_norm,
+                    "gradient_norm": gradient_norms.combined,
+                    "backbone_gradient_norm": gradient_norms.backbone,
+                    "coordinate_head_gradient_norm": (
+                        gradient_norms.coordinate_head
+                    ),
                     "layers": layer_trace_payload,
                 }
             )
@@ -4111,7 +4529,9 @@ def train_prose_model(
                     or candidate.coordinate_forecast_mode == "dormant_head"
                     else coordinate_loss_weight * float(coordinate_loss.total.detach())
                 ),
-                "gradient_norm": grad_norm,
+                "gradient_norm": gradient_norms.combined,
+                "backbone_gradient_norm": gradient_norms.backbone,
+                "coordinate_head_gradient_norm": gradient_norms.coordinate_head,
             }
             if isinstance(model.token_codec, Etf16Context32TokenCodec):
                 radial_gains = model.token_codec.factor_radial_gains().detach()
@@ -4229,9 +4649,20 @@ def train_prose_model(
             "context_radial_gain_weight_decay": (
                 None if context_gain_parameter is None else 0.0
             ),
+            "coordinate_head_weight_decay": (
+                1e-4 if coordinate_head_parameters else None
+            ),
             "betas": optimizer.defaults["betas"],
             "epsilon": optimizer.defaults["eps"],
-            "global_gradient_clip_norm": 1.0,
+            "backbone_gradient_clip_norm": 1.0,
+            "coordinate_head_gradient_clip_norm": (
+                1.0 if coordinate_head_parameters else None
+            ),
+            "clip_group_separation": (
+                "prevents_observational_probe_from_rescaling_backbone"
+                if coordinate_head_parameters
+                else None
+            ),
         },
         "steps": study.optimizer_updates,
         "synchronized_training_update_seconds": training_seconds,
@@ -4280,6 +4711,18 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         raise AssertionError(
             f"nested parser boundary ownership failed: {parser_provenance.values}"
         )
+    reset_provenance = source_provenance_from_flags(
+        prose_context_flags(torch.tensor(list(b"Z"), dtype=torch.long))
+    )
+    if not torch.equal(
+        reset_provenance.values, torch.zeros(1, 3, dtype=torch.int32)
+    ):
+        raise AssertionError("new document did not reset parent-local provenance")
+    paragraph_97_residues = tuple(
+        97 % modulus for modulus in PARAGRAPH_CRT_MODULI
+    )
+    if paragraph_97_residues != (0, 97):
+        raise AssertionError("paragraph CRT residue convention changed")
 
     document_tokens = torch.arange(64, dtype=torch.long)
     document_flags = prose_context_flags(document_tokens)
@@ -4294,10 +4737,22 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     batch = ProseSampler(
         (document,), 8, 7321, device, forecast_horizon=DEFAULT_FORECAST_HORIZON
     ).batch(2)
+    paired_batch = ProseSampler(
+        (document,), 8, 7321, device, forecast_horizon=DEFAULT_FORECAST_HORIZON
+    ).batch(2)
     if batch.source_provenance is None or batch.forecast_target_provenance is None:
         raise AssertionError("nested sampler omitted provenance")
     if batch.sequence_arrival is None:
         raise AssertionError("nested sampler omitted sequence arrival")
+    try:
+        _ = AttentionCoordinates(
+            cast(SequenceArrival, batch.source_provenance),
+            cast(SourceProvenance, batch.sequence_arrival),
+        )
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("attention coordinates accepted swapped newtypes")
     for row in range(batch.tokens.shape[0]):
         start = int(batch.tokens[row, 0])
         if not torch.equal(
@@ -4323,6 +4778,28 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         batch.sequence_arrival.relation_coordinates, expected_relations
     ):
         raise AssertionError("sequence relation residues are incorrect")
+    if paired_batch.source_provenance is None or paired_batch.sequence_arrival is None:
+        raise AssertionError("paired sampler omitted typed coordinates")
+    if paired_batch.forecast_target_provenance is None:
+        raise AssertionError("paired sampler omitted its forecast target")
+    sampler_pairs = (
+        (batch.tokens, paired_batch.tokens),
+        (batch.targets, paired_batch.targets),
+        (batch.coords, paired_batch.coords),
+        (batch.flags, paired_batch.flags),
+        (batch.source_provenance.values, paired_batch.source_provenance.values),
+        (
+            batch.forecast_target_provenance.values,
+            paired_batch.forecast_target_provenance.values,
+        ),
+        (batch.sequence_arrival.ordinal, paired_batch.sequence_arrival.ordinal),
+        (
+            batch.sequence_arrival.relation_coordinates,
+            paired_batch.sequence_arrival.relation_coordinates,
+        ),
+    )
+    if not all(torch.equal(left, right) for left, right in sampler_pairs):
+        raise AssertionError("equal sampler roots produced different nested draws")
 
     nested_spec = Etf16NestedContextTokenCodecSpec()
     codec = Etf16NestedContextTokenCodec(256, 96, nested_spec).to(device)
@@ -4375,18 +4852,19 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         raise AssertionError("sequence arrival escaped its independent lane bank")
 
     nested_config = ExperimentConfig(
-        moduli=PROSE_SEQUENCE_RELATION_MODULI,
+        moduli=PROSE_ATTENTION_RELATION_MODULI,
         vocab=256,
         memory=8,
         d_model=96,
         heads=4,
         layers=2,
+        nested_parent_masks=True,
     )
     models: dict[CoordinateForecastMode, CausalByteTransformer] = {}
     for mode in COORDINATE_FORECAST_MODES:
         models[mode] = CausalByteTransformer(
             nested_config,
-            "none",
+            "phase_coupled_rotate",
             1101,
             1102,
             nested_spec,
@@ -4394,6 +4872,164 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
             mode,
             1103,
         ).to(device)
+    base_attention_coordinates = AttentionCoordinates(
+        batch.sequence_arrival, batch.source_provenance
+    ).coordinate_tensor()
+    changed_attention_coordinates = AttentionCoordinates(
+        batch.sequence_arrival, SourceProvenance(changed_values)
+    ).coordinate_tensor()
+    sequence_factor_count = len(PROSE_SEQUENCE_RELATION_MODULI)
+    if not torch.equal(
+        base_attention_coordinates[..., :sequence_factor_count],
+        changed_attention_coordinates[..., :sequence_factor_count],
+    ):
+        raise AssertionError("provenance changed sequence-distance coordinates")
+    if torch.equal(
+        base_attention_coordinates[..., sequence_factor_count:],
+        changed_attention_coordinates[..., sequence_factor_count:],
+    ):
+        raise AssertionError("attention omitted provenance distances")
+    shifted_attention_coordinates = AttentionCoordinates(
+        shifted_sequence, batch.source_provenance
+    ).coordinate_tensor()
+    if torch.equal(
+        base_attention_coordinates[..., :sequence_factor_count],
+        shifted_attention_coordinates[..., :sequence_factor_count],
+    ):
+        raise AssertionError("attention omitted sequence distances")
+    if not torch.equal(
+        base_attention_coordinates[..., sequence_factor_count:],
+        shifted_attention_coordinates[..., sequence_factor_count:],
+    ):
+        raise AssertionError("sequence changed provenance-distance coordinates")
+    expected_character_count = (
+        len(PROSE_ATTENTION_RELATION_MODULI) * nested_config.harmonics
+    )
+    for mode, model in models.items():
+        for layer, block in enumerate(model.blocks):
+            if not isinstance(block, Block):
+                raise TypeError("nested rotary law requires tensor blocks")
+            rotary_indices = block.attention.rotary_character_indices
+            if rotary_indices is None:
+                raise AssertionError(
+                    f"{mode} layer {layer} omitted coordinate rotary phases"
+                )
+            if {int(index) for index in rotary_indices.flatten()} != set(
+                range(expected_character_count)
+            ):
+                raise AssertionError(
+                    f"{mode} layer {layer} omitted a coordinate character"
+                )
+    first_block = models["dormant_head"].blocks[0]
+    if not isinstance(first_block, Block):
+        raise TypeError("nested rotary law requires a tensor block")
+    base_attention_state = AttentionCoordinates(
+        batch.sequence_arrival, batch.source_provenance
+    )
+    pairwise_rotary_phase = first_block.attention.relation.pairwise_rotary_phase(
+        base_attention_state
+    )
+    rotary_radius_error = float(
+        (pairwise_rotary_phase.abs() - 1.0).abs().max()
+    )
+    if rotary_radius_error > 2.0 * torch.finfo(torch.float32).eps:
+        raise AssertionError(
+            f"full-coordinate rotary changed radii by {rotary_radius_error}"
+        )
+    parser_ordinal = torch.arange(parser_tokens.numel(), device=device)[None, :]
+    parser_sequence = SequenceArrival(
+        parser_ordinal,
+        parser_ordinal[..., None].remainder(
+            torch.tensor(PROSE_SEQUENCE_RELATION_MODULI, device=device)
+        ),
+    )
+    parser_attention = AttentionCoordinates(
+        parser_sequence,
+        SourceProvenance(parser_provenance.values[None, ...].long().to(device)),
+    )
+    same_paragraph, same_line = parser_attention.pairwise_parent_masks()
+    parser_rotary = first_block.attention.relation.pairwise_rotary_phase(
+        parser_attention
+    )
+    line_start = 6 * nested_config.harmonics
+    line_stop = line_start + nested_config.harmonics
+    byte_start = line_stop
+    byte_stop = byte_start + nested_config.harmonics
+    identity_line = torch.ones_like(parser_rotary[0, 4, 5, line_start:line_stop])
+    identity_byte = torch.ones_like(parser_rotary[0, 4, 5, byte_start:byte_stop])
+    if not torch.equal(
+        parser_rotary[0, 4, 5, line_start:line_stop], identity_line
+    ) or not torch.equal(
+        parser_rotary[0, 4, 5, byte_start:byte_stop], identity_byte
+    ):
+        raise AssertionError("cross-paragraph rotary used child-local displacement")
+    if not torch.equal(
+        parser_rotary[0, 1, 2, byte_start:byte_stop],
+        torch.ones_like(parser_rotary[0, 1, 2, byte_start:byte_stop]),
+    ):
+        raise AssertionError("cross-line rotary used byte-local displacement")
+    if torch.equal(
+        parser_rotary[0, 1, 2, line_start:line_stop],
+        torch.ones_like(parser_rotary[0, 1, 2, line_start:line_stop]),
+    ):
+        raise AssertionError("same-paragraph rotary omitted line displacement")
+    if torch.equal(
+        parser_rotary[0, 0, 1, byte_start:byte_stop],
+        torch.ones_like(parser_rotary[0, 0, 1, byte_start:byte_stop]),
+    ):
+        raise AssertionError("same-line rotary omitted byte displacement")
+    rotary_symmetry_error = float(
+        (parser_rotary - parser_rotary.transpose(1, 2).conj()).abs().max()
+    )
+    if rotary_symmetry_error > 4.0 * torch.finfo(torch.float32).eps:
+        raise AssertionError(
+            f"pairwise rotary violated conjugate symmetry by {rotary_symmetry_error}"
+        )
+    parser_features = first_block.attention.relation(parser_attention)
+    expected_validity = torch.stack((same_paragraph, same_line), dim=-1).to(
+        parser_features.dtype
+    )
+    if not torch.equal(parser_features[..., -2:], expected_validity):
+        raise AssertionError("hierarchy validity bits disagree with parent scopes")
+    paired_line_start = 2 * line_start
+    paired_line_stop = 2 * line_stop
+    paired_byte_start = 2 * byte_start
+    paired_byte_stop = 2 * byte_stop
+    if bool(
+        parser_features[0, 4, 5, paired_line_start:paired_line_stop].ne(0).any()
+    ) or bool(
+        parser_features[0, 4, 5, paired_byte_start:paired_byte_stop].ne(0).any()
+    ):
+        raise AssertionError("cross-paragraph relation exposed child-local features")
+    if bool(
+        parser_features[0, 1, 2, paired_byte_start:paired_byte_stop].ne(0).any()
+    ):
+        raise AssertionError("cross-line relation exposed byte-local features")
+    sign_generator = make_generator(device, 81923)
+    sign_real = torch.randn(
+        1, parser_tokens.numel(), generator=sign_generator, device=device
+    )
+    sign_imag = torch.randn(
+        1, parser_tokens.numel(), generator=sign_generator, device=device
+    )
+    sign_query = torch.complex(sign_real, sign_imag)
+    sign_key = torch.complex(sign_imag, sign_real)
+    sign_phase = parser_rotary[..., 0]
+    tensor_convention_score = (
+        sign_query[:, :, None]
+        * sign_key[:, None, :].conj()
+        * sign_phase.conj()
+    ).real
+    native_convention_score = (
+        sign_query[:, :, None].conj() * sign_key[:, None, :] * sign_phase
+    ).real
+    sign_convention_error = float(
+        (tensor_convention_score - native_convention_score).abs().max()
+    )
+    if sign_convention_error > 8.0 * torch.finfo(sign_real.dtype).eps:
+        raise AssertionError(
+            f"tensor/native rotary signs disagree by {sign_convention_error}"
+        )
     reference_parameters = dict(models["dormant_head"].named_parameters())
     for mode in ("detached_probe", "auxiliary_forecast"):
         compared_parameters = dict(models[mode].named_parameters())
@@ -4443,6 +5079,61 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         for left, right in zip(original_banks, mutated_banks, strict=True)
     ):
         raise AssertionError("forecast logits depend on forecast targets")
+    legacy_coords_batch = ProseBatch(
+        batch.tokens,
+        batch.targets,
+        batch.coords + 1,
+        batch.flags,
+        batch.source_provenance,
+        batch.forecast_target_provenance,
+        batch.sequence_arrival,
+    )
+    legacy_coords_logits, legacy_coords_forecast = (
+        detached_model.forward_with_coordinate_forecast(legacy_coords_batch)
+    )
+    if not torch.equal(original_logits, legacy_coords_logits):
+        raise AssertionError("legacy coordinates affected nested byte logits")
+    legacy_coords_banks = (
+        legacy_coords_forecast.paragraph_97_logits,
+        legacy_coords_forecast.paragraph_101_logits,
+        legacy_coords_forecast.line_logits,
+        legacy_coords_forecast.byte_logits,
+    )
+    if not all(
+        torch.equal(left, right)
+        for left, right in zip(original_banks, legacy_coords_banks, strict=True)
+    ):
+        raise AssertionError("legacy coordinates affected nested forecasts")
+    causal_position = 4
+    causal_tokens = batch.tokens.clone()
+    causal_tokens[:, causal_position] = causal_tokens[:, causal_position].bitwise_xor(1)
+    causal_batch = ProseBatch(
+        causal_tokens,
+        batch.targets,
+        batch.coords,
+        batch.flags,
+        batch.source_provenance,
+        batch.forecast_target_provenance,
+        batch.sequence_arrival,
+    )
+    causal_logits, causal_forecast = detached_model.forward_with_coordinate_forecast(
+        causal_batch
+    )
+    if not torch.equal(
+        original_logits[:, :causal_position], causal_logits[:, :causal_position]
+    ):
+        raise AssertionError("future token mutation leaked into earlier byte logits")
+    causal_banks = (
+        causal_forecast.paragraph_97_logits,
+        causal_forecast.paragraph_101_logits,
+        causal_forecast.line_logits,
+        causal_forecast.byte_logits,
+    )
+    if not all(
+        torch.equal(left[:, :causal_position], right[:, :causal_position])
+        for left, right in zip(original_banks, causal_banks, strict=True)
+    ):
+        raise AssertionError("future token mutation leaked into earlier forecasts")
 
     state_keys = tuple(detached_model.state_dict())
     if any(
@@ -4453,14 +5144,68 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     tied_codec = detached_model.token_codec
     if not isinstance(tied_codec, Etf16NestedContextTokenCodec):
         raise TypeError("nested model resolved the wrong codec")
-    one_hot = F.one_hot(
-        torch.tensor(17, device=device), PARAGRAPH_CRT_MODULI[0]
-    ).to(tied_codec.paragraph_97_codebook.dtype)
-    if not torch.equal(
-        one_hot @ tied_codec.paragraph_97_codebook,
-        tied_codec.paragraph_97_codebook[17],
+    simplex_generator = make_generator(device, 77123)
+    simplex_radius_error = 0.0
+    for codebook in tied_codec.provenance_codebooks():
+        one_hot = torch.eye(
+            codebook.shape[0], device=device, dtype=codebook.dtype
+        )
+        if not torch.equal(one_hot @ codebook, codebook):
+            raise AssertionError("one-hot emission did not reproduce a source bank")
+        probabilities = torch.rand(
+            7,
+            codebook.shape[0],
+            device=device,
+            generator=simplex_generator,
+        )
+        probabilities = probabilities / probabilities.sum(dim=-1, keepdim=True)
+        simplex_moment = probabilities.to(codebook.dtype) @ codebook
+        simplex_radius_error = max(
+            simplex_radius_error,
+            float((simplex_moment.abs() - 1.0).clamp_min(0.0).max()),
+        )
+    if simplex_radius_error > 8.0 * torch.finfo(torch.float32).eps:
+        raise AssertionError(
+            f"simplex phase moment escaped the unit disk by {simplex_radius_error}"
+        )
+    detached_forecaster = detached_model.provenance_forecaster
+    if detached_forecaster is None:
+        raise AssertionError("detached arm lacks its parameter-matched forecaster")
+    if any("sequence" in key for key in detached_forecaster.state_dict()):
+        raise AssertionError("provenance forecaster grew a sequence prediction head")
+    zero_query_forecaster = NestedProvenanceForecaster(nested_config.d_model).to(
+        device
+    )
+    with torch.no_grad():
+        _ = zero_query_forecaster.query.weight.zero_()
+        _ = zero_query_forecaster.query.bias.zero_()
+    zero_query_hidden = torch.ones(2, nested_config.d_model, device=device)
+    zero_query_forecast = zero_query_forecaster(
+        zero_query_hidden, tied_codec.provenance_codebooks()
+    )
+    zero_query_target = SourceProvenance(
+        torch.zeros(2, 3, dtype=torch.long, device=device)
+    )
+    zero_query_loss = provenance_forecast_loss(
+        zero_query_forecast, zero_query_target
+    ).total
+    backward_scalar(zero_query_loss)
+    zero_query_gradients = tuple(
+        parameter.grad for parameter in zero_query_forecaster.parameters()
+    )
+    if any(gradient is None for gradient in zero_query_gradients) or not all(
+        bool(torch.isfinite(gradient).all())
+        for gradient in zero_query_gradients
+        if gradient is not None
     ):
-        raise AssertionError("one-hot emission did not reproduce the source code")
+        raise AssertionError("zero forecast query produced a non-finite gradient")
+    zero_query_gradient_max = max(
+        float(gradient.abs().max())
+        for gradient in zero_query_gradients
+        if gradient is not None
+    )
+    if zero_query_gradient_max == 0.0:
+        raise AssertionError("zero forecast query gradient law is vacuous")
     moment_radius = max(
         float(moment.detach().abs().max())
         for moment in (
@@ -4494,13 +5239,168 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         raise AssertionError("detached forecast loss reached the backbone")
     if block_gradient_norms["auxiliary_forecast"] <= 0.0:
         raise AssertionError("auxiliary forecast loss did not reach the backbone")
+
+    parity_modes: tuple[CoordinateForecastMode, ...] = (
+        "dormant_head",
+        "detached_probe",
+    )
+    parity_models: dict[CoordinateForecastMode, CausalByteTransformer] = {
+        mode: CausalByteTransformer(
+            nested_config,
+            "phase_coupled_rotate",
+            2101,
+            2102,
+            nested_spec,
+            TENSOR_BLOCK_TRANSPORT,
+            mode,
+            2103,
+        ).to(device)
+        for mode in parity_modes
+    }
+    parity_optimizers: dict[CoordinateForecastMode, torch.optim.AdamW] = {}
+    parity_pre_clip: dict[CoordinateForecastMode, dict[str, Tensor]] = {}
+    parity_post_clip: dict[CoordinateForecastMode, dict[str, Tensor]] = {}
+    parity_norms: dict[CoordinateForecastMode, ProseGradientNorms] = {}
+    forced_clip_norm = 1e-3
+    for mode, parity_model in parity_models.items():
+        parity_backbone, parity_head = split_forecaster_parameters(parity_model)
+        backbone_ids = {id(parameter) for parameter in parity_backbone}
+        head_ids = {id(parameter) for parameter in parity_head}
+        all_ids = {id(parameter) for parameter in parity_model.parameters()}
+        if backbone_ids & head_ids or backbone_ids | head_ids != all_ids:
+            raise AssertionError("optimizer parameter groups are not a partition")
+        parity_optimizers[mode] = torch.optim.AdamW(
+            (
+                {"params": parity_backbone, "weight_decay": 1e-4},
+                {"params": parity_head, "weight_decay": 1e-4},
+            ),
+            lr=2e-3,
+        )
+        parity_model.train()
+        parity_logits, parity_forecast = (
+            parity_model.forward_with_coordinate_forecast(batch)
+        )
+        parity_objective = F.cross_entropy(
+            parity_logits.flatten(0, 1), batch.targets.flatten()
+        )
+        if mode == "detached_probe":
+            parity_objective = parity_objective + 0.25 * provenance_forecast_loss(
+                parity_forecast, batch.forecast_target_provenance
+            ).total
+        parity_optimizers[mode].zero_grad(set_to_none=True)
+        backward_scalar(parity_objective)
+        parity_pre_clip[mode] = {
+            name: parameter.grad.detach().clone()
+            for name, parameter in parity_model.named_parameters()
+            if not name.startswith("provenance_forecaster.")
+            and parameter.grad is not None
+        }
+        head_gradients = tuple(
+            parameter.grad for parameter in parity_head if parameter.grad is not None
+        )
+        if mode == "dormant_head" and head_gradients:
+            raise AssertionError("dormant forecast head received a gradient")
+        if mode == "detached_probe" and (
+            not head_gradients
+            or sum(float(gradient.abs().sum()) for gradient in head_gradients) <= 0.0
+        ):
+            raise AssertionError("detached forecast head lacks a nonzero gradient")
+        parity_norms[mode] = clip_prose_gradients(
+            parity_model, max_norm=forced_clip_norm
+        )
+        parity_post_clip[mode] = {
+            name: parameter.grad.detach().clone()
+            for name, parameter in parity_model.named_parameters()
+            if not name.startswith("provenance_forecaster.")
+            and parameter.grad is not None
+        }
+        step_optimizer(parity_optimizers[mode])
+    if parity_pre_clip["dormant_head"].keys() != parity_pre_clip[
+        "detached_probe"
+    ].keys():
+        raise AssertionError("dormant/detached backbone gradient domains differ")
+    for name, dormant_gradient in parity_pre_clip["dormant_head"].items():
+        if not torch.equal(
+            dormant_gradient, parity_pre_clip["detached_probe"][name]
+        ):
+            raise AssertionError(f"pre-clip detached gradient changed {name}")
+        if not torch.equal(
+            parity_post_clip["dormant_head"][name],
+            parity_post_clip["detached_probe"][name],
+        ):
+            raise AssertionError(f"separate clipping changed detached gradient {name}")
+    dormant_global_scale = forced_clip_norm / (
+        parity_norms["dormant_head"].backbone + 1e-6
+    )
+    detached_global_scale = forced_clip_norm / (
+        math.hypot(
+            parity_norms["detached_probe"].backbone,
+            parity_norms["detached_probe"].coordinate_head,
+        )
+        + 1e-6
+    )
+    if dormant_global_scale == detached_global_scale:
+        raise AssertionError("clip mutation probe failed to distinguish global norms")
+    sensitivity_gradient = next(
+        gradient
+        for gradient in parity_pre_clip["dormant_head"].values()
+        if bool(gradient.ne(0).any())
+    )
+    if torch.equal(
+        sensitivity_gradient * dormant_global_scale,
+        sensitivity_gradient * detached_global_scale,
+    ):
+        raise AssertionError("clip isolation test is insensitive to the old bug")
+    dormant_parameters = dict(parity_models["dormant_head"].named_parameters())
+    detached_parameters = dict(parity_models["detached_probe"].named_parameters())
+    for name, dormant_parameter in dormant_parameters.items():
+        if name.startswith("provenance_forecaster."):
+            continue
+        if not torch.equal(dormant_parameter, detached_parameters[name]):
+            raise AssertionError(
+                f"detached probe perturbed backbone parameter {name}"
+            )
+        dormant_state = parity_optimizers["dormant_head"].state.get(
+            dormant_parameter, {}
+        )
+        detached_state = parity_optimizers["detached_probe"].state.get(
+            detached_parameters[name], {}
+        )
+        if dormant_state.keys() != detached_state.keys():
+            raise AssertionError(f"detached optimizer-state domain differs for {name}")
+        for state_name, dormant_value in dormant_state.items():
+            detached_value = detached_state[state_name]
+            if isinstance(dormant_value, Tensor):
+                if not isinstance(detached_value, Tensor) or not torch.equal(
+                    dormant_value, detached_value
+                ):
+                    raise AssertionError(
+                        f"detached optimizer state changed {name}/{state_name}"
+                    )
+            elif dormant_value != detached_value:
+                raise AssertionError(
+                    f"detached optimizer state changed {name}/{state_name}"
+                )
     return {
         "nested_parser_exact": True,
+        "nested_runtime_newtype_rejection": True,
         "nested_h8_crop_exact": True,
-        "nested_sequence_relation_separation": True,
+        "nested_paired_sampler_draws_exact": True,
+        "nested_dual_relation_separation": True,
+        "nested_full_coordinate_rotary": True,
+        "nested_full_coordinate_rotary_radius_max_error": rotary_radius_error,
+        "nested_parent_scoped_rotary": True,
+        "nested_rotary_symmetry_max_error": rotary_symmetry_error,
+        "nested_rotary_sign_convention_max_error": sign_convention_error,
+        "nested_invalid_child_relation_features_zero": True,
         "nested_lane_partition_exact": True,
         "nested_target_independence_exact": True,
+        "nested_legacy_coordinate_inertness_exact": True,
+        "nested_causal_prefix_exact": True,
         "nested_tied_codebook_exact": True,
+        "nested_zero_query_gradient_finite": True,
+        "nested_zero_query_gradient_max": zero_query_gradient_max,
+        "nested_simplex_radius_max_error": simplex_radius_error,
         "nested_mixed_state_max_lane_radius": moment_radius,
         "nested_detached_backbone_gradient_l1": block_gradient_norms[
             "detached_probe"
@@ -4508,12 +5408,89 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         "nested_auxiliary_backbone_gradient_l1": block_gradient_norms[
             "auxiliary_forecast"
         ],
+        "nested_detached_one_update_backbone_parity": True,
+        "nested_detached_clip_mutation_sensitive": True,
+        "nested_detached_optimizer_state_parity": True,
     }
 
 
 def self_test(device: torch.device) -> None:
     nested_coordinate_laws = self_test_nested_coordinate_laws(device)
     config = ExperimentConfig(d_model=48, heads=4, layers=2, memory=8)
+
+    readout_apex = torch.zeros(2, 8, device=device, requires_grad=True)
+    readout_state = TokenReadoutState.from_hidden(
+        readout_apex, torch.zeros_like(readout_apex)
+    )
+    backward_scalar(readout_state.log_rms_magnitude.sum())
+    readout_apex_gradient = readout_apex.grad
+    if readout_apex_gradient is None or not bool(
+        torch.isfinite(readout_apex_gradient).all()
+    ):
+        raise AssertionError("zero token-readout norm produced a non-finite gradient")
+    if bool(readout_apex_gradient.ne(0).any()):
+        raise AssertionError("radial readout chose a direction at the exact apex")
+
+    projective_apex = torch.zeros(2, 8, device=device, requires_grad=True)
+    projective_apex_state = ProjectiveTokenState.from_paired_real(projective_apex)
+    backward_scalar(
+        projective_apex_state.ray.real.sum()
+        + projective_apex_state.ray.imag.sum()
+        + projective_apex_state.log_magnitude.sum()
+    )
+    projective_apex_gradient = projective_apex.grad
+    if projective_apex_gradient is None or not bool(
+        torch.isfinite(projective_apex_gradient).all()
+    ):
+        raise AssertionError("zero projective norm produced a non-finite gradient")
+    if not bool(projective_apex_gradient.ne(0).any()):
+        raise AssertionError("projective Cartesian path cannot recover from zero")
+
+    polar_hidden_apex = torch.zeros(2, 8, device=device, requires_grad=True)
+    polar_hidden_apex_state = PolarHiddenState.from_paired_real(polar_hidden_apex)
+    backward_scalar(
+        polar_hidden_apex_state.ray.real.sum()
+        + polar_hidden_apex_state.ray.imag.sum()
+        + polar_hidden_apex_state.log_rms_magnitude.sum()
+    )
+    polar_hidden_apex_gradient = polar_hidden_apex.grad
+    if polar_hidden_apex_gradient is None or not bool(
+        torch.isfinite(polar_hidden_apex_gradient).all()
+    ):
+        raise AssertionError("zero polar-hidden norm produced a non-finite gradient")
+    if not bool(polar_hidden_apex_gradient.ne(0).any()):
+        raise AssertionError("polar-hidden Cartesian path cannot recover from zero")
+
+    zero_weight_linear = ComplexLinear(4, 3).to(device)
+    with torch.no_grad():
+        _ = zero_weight_linear.weight_real.zero_()
+        _ = zero_weight_linear.weight_imag.zero_()
+    zero_weight_input = ComplexPolarTensor.from_complex(
+        torch.ones(2, 4, device=device, dtype=torch.complex64)
+    )
+    zero_weight_output = zero_weight_linear.forward_state(zero_weight_input)
+    backward_scalar(
+        zero_weight_output.value.real.sum()
+        + zero_weight_output.value.imag.sum()
+        + zero_weight_output.variation_radius.sum()
+    )
+    zero_weight_gradients = (
+        zero_weight_linear.weight_real.grad,
+        zero_weight_linear.weight_imag.grad,
+    )
+    if any(gradient is None for gradient in zero_weight_gradients) or not all(
+        bool(torch.isfinite(gradient).all())
+        for gradient in zero_weight_gradients
+        if gradient is not None
+    ):
+        raise AssertionError("zero complex-linear weights produced non-finite gradients")
+    if not any(
+        bool(gradient.ne(0).any())
+        for gradient in zero_weight_gradients
+        if gradient is not None
+    ):
+        raise AssertionError("complex-linear value path cannot recover from zero weights")
+
     screen_study = resolve_prose_study("screen", None)
     smoke_study = resolve_prose_study("smoke", 100)
     confirm_study = resolve_prose_study("confirm", 1_000)
@@ -5942,6 +6919,13 @@ def self_test(device: torch.device) -> None:
                 "device": str(device),
                 "deterministic_runtime": deterministic_runtime_payload(),
                 **nested_coordinate_laws,
+                "token_readout_apex_gradient_finite": True,
+                "projective_apex_gradient_finite": True,
+                "projective_apex_recovery_gradient_nonzero": True,
+                "polar_hidden_apex_gradient_finite": True,
+                "polar_hidden_apex_recovery_gradient_nonzero": True,
+                "complex_linear_zero_weight_gradient_finite": True,
+                "complex_linear_zero_weight_recovery_gradient_nonzero": True,
                 "phase_translation_invariance_max_error": invariance_error,
                 "random_code_translation_change_mean": random_shift_error,
                 "phase_coupling_equivariance_max_error": equivariance_error,
@@ -6320,14 +7304,26 @@ def main() -> None:
             coordinate_forecast_modes = (cast(CoordinateForecastMode, "none"),)
         config = ExperimentConfig(
             moduli=(
-                PROSE_SEQUENCE_RELATION_MODULI
+                PROSE_ATTENTION_RELATION_MODULI
                 if nested_context
                 else (11, 97, 193, 257)
             ),
             vocab=256,
             memory=args.seq_len,
+            nested_parent_masks=nested_context,
         )
-        models = args.models or PROSE_MODEL_KINDS
+        models = args.models or (
+            (cast(ModelKind, "phase_coupled_rotate"),)
+            if nested_context
+            else PROSE_MODEL_KINDS
+        )
+        if nested_context and study.stage in {"screen", "confirm"} and any(
+            kind != "phase_coupled_rotate" for kind in models
+        ):
+            raise ValueError(
+                "nested coordinate screen/confirmation is locked to "
+                "phase_coupled_rotate; use a smoke study for rotary ablations"
+            )
         phase_lane_layout_specs = tuple(
             phase_lane_layout_from_cli(kind) for kind in args.phase_lane_layouts
         )
@@ -6391,6 +7387,25 @@ def main() -> None:
                 "model/token-codec/block-transport candidate; "
                 f"resolved {candidate_count}"
             )
+        coordinate_contract: dict[str, object] | None = None
+        coordinate_law_preflight: dict[str, float | bool] | None = None
+        if nested_context:
+            coordinate_contract = verified_coordinate_contract_payload()
+            coordinate_law_preflight = self_test_nested_coordinate_laws(device)
+            progress.emit(
+                "coordinate_law_preflight",
+                {
+                    "contract": coordinate_contract,
+                    "device": str(device),
+                    "scope": {
+                        "kind": "synthetic_nested_coordinate_laws",
+                        "d_model": 96,
+                        "heads": 4,
+                        "layers": 2,
+                    },
+                    "results": coordinate_law_preflight,
+                },
+            )
         documents = load_prose_documents(
             args.corpus, args.ledger, config, include_test=study.opens_test
         )
@@ -6433,26 +7448,28 @@ def main() -> None:
                     for coordinate_forecast_mode in coordinate_forecast_modes:
                         candidate_index += 1
                         candidate = ProseCandidateProgress(
-                        index=candidate_index,
-                        count=candidate_count,
-                        model=kind,
-                        token_embedding=token_codec_spec.kind,
-                        context_arm_id=(
-                            token_codec_spec.arm.arm_id
-                            if isinstance(
-                                token_codec_spec, Etf16Context32TokenCodecSpec
-                            )
-                            else None
-                        ),
-                        context_radial_gain_l2=(
-                            token_codec_spec.radial_gains.l2_coefficient
-                            if isinstance(token_codec_spec, Etf16Context32TokenCodecSpec)
-                            and isinstance(
-                                token_codec_spec.radial_gains,
-                                LearnedContextRadialGains,
-                            )
-                            else None
-                        ),
+                            index=candidate_index,
+                            count=candidate_count,
+                            model=kind,
+                            token_embedding=token_codec_spec.kind,
+                            context_arm_id=(
+                                token_codec_spec.arm.arm_id
+                                if isinstance(
+                                    token_codec_spec, Etf16Context32TokenCodecSpec
+                                )
+                                else None
+                            ),
+                            context_radial_gain_l2=(
+                                token_codec_spec.radial_gains.l2_coefficient
+                                if isinstance(
+                                    token_codec_spec, Etf16Context32TokenCodecSpec
+                                )
+                                and isinstance(
+                                    token_codec_spec.radial_gains,
+                                    LearnedContextRadialGains,
+                                )
+                                else None
+                            ),
                             coordinate_forecast_mode=coordinate_forecast_mode,
                             coordinate_forecast_horizon=(
                                 args.forecast_horizon if nested_context else None
@@ -6460,53 +7477,130 @@ def main() -> None:
                             block_transport=block_transport_spec.kind,
                         )
                         print(
-                        f"training prose {kind} / {token_codec_spec.kind} / "
-                        f"{block_transport_spec.kind}",
-                        flush=True,
-                    )
+                            f"training prose {kind} / {token_codec_spec.kind} / "
+                            f"{block_transport_spec.kind}",
+                            flush=True,
+                        )
                         progress.emit("candidate_started", candidate.payload())
                         try:
                             result = train_prose_model(
-                            kind,
-                            config,
-                            documents,
-                            study,
-                            root,
-                            device,
-                            batch_size,
-                            args.eval_batches,
-                            args.seq_len,
-                            args.learning_rate,
-                            token_codec_spec,
-                            block_transport_spec,
-                            progress,
+                                kind,
+                                config,
+                                documents,
+                                study,
+                                root,
+                                device,
+                                batch_size,
+                                args.eval_batches,
+                                args.seq_len,
+                                args.learning_rate,
+                                token_codec_spec,
+                                block_transport_spec,
+                                progress,
                                 candidate,
                                 args.coordinate_loss_weight,
                             )
                         except Exception as error:
                             progress.emit(
-                            "candidate_failed",
-                            {
-                                **candidate.payload(),
-                                "error_type": type(error).__name__,
-                                "error": str(error),
-                            },
+                                "candidate_failed",
+                                {
+                                    **candidate.payload(),
+                                    "error_type": type(error).__name__,
+                                    "error": str(error),
+                                },
                             )
                             raise
                         results.append(result)
                         progress.emit(
-                        "candidate_completed",
-                        {**candidate.payload(), "result": result},
+                            "candidate_completed",
+                            {**candidate.payload(), "result": result},
                         )
                         console_result = {
-                        key: value
-                        for key, value in result.items()
-                        if key != "training_block_transport_trace"
+                            key: value
+                            for key, value in result.items()
+                            if key != "training_block_transport_trace"
                         }
                         console_result["training_block_transport_trace_records"] = len(
-                        cast(list[object], result["training_block_transport_trace"])
+                            cast(
+                                list[object], result["training_block_transport_trace"]
+                            )
                         )
                         print(json.dumps(console_result, indent=2), flush=True)
+        coordinate_input_policy: dict[str, object] | None = None
+        coordinate_schema_status: dict[str, object] | None = None
+        attention_coordinate_plan: dict[str, object] | None = None
+        rotary_plan: dict[str, object] | None = None
+        provenance_parser: dict[str, object] | None = None
+        serialized_law_preflight: dict[str, object] | None = None
+        if nested_context:
+            if coordinate_contract is None or coordinate_law_preflight is None:
+                raise AssertionError("nested run omitted its contract preflight")
+            coordinate_input_policy = {
+                "current_sequence_arrival": "visible_exact_window_local",
+                "current_source_provenance": "visible_located_source_hierarchy",
+                "forecast_target_provenance": "hidden_loss_only",
+                "forecast_feedback": "none",
+                "sequence_arrival_prediction": "none",
+                "legacy_coordinate_tensor": "carried_for_legacy_codecs_but_inert",
+            }
+            coordinate_schema_status = {
+                "implemented": (
+                    "SequenceArrival",
+                    "SourceProvenance.located_paragraph_line_byte",
+                    "AttentionCoordinates.typed_product",
+                    "ProvenanceForecast.mixed_state",
+                ),
+                "document_id": "categorical_ProseDocument_metadata",
+                "section": "missing_unrepresented",
+                "arrival_time": "missing_unrepresented",
+                "missing_provenance": "missing_unrepresented",
+                "uncertain_or_multiple_input_provenance": "missing_unrepresented",
+                "document_aware_packed_rows": "missing_unrepresented",
+                "row_scope": "one_document_per_row",
+            }
+            attention_coordinate_plan = {
+                "type": "typed_product",
+                "ordered_factors": PROSE_ATTENTION_RELATION_FACTORS,
+                "moduli": PROSE_ATTENTION_RELATION_MODULI,
+                "harmonics_per_factor": config.harmonics,
+                "parent_scopes": {
+                    "paragraph": "one_document_row",
+                    "line": "same_paragraph_only",
+                    "byte": "same_line_only",
+                },
+                "validity_bits": ("same_paragraph", "same_line"),
+                "invalid_child_relation_feature": "zero",
+            }
+            rotary_plan = {
+                "resolved_model_kinds": models,
+                "screen_lock": "phase_coupled_rotate",
+                "qk_operator": "parent_scoped_pairwise_relational_rotary",
+                "value_transport": "learned_unitary_branch_mixed_with_ordinary",
+                "character_count": config.factors * config.harmonics,
+                "coverage": "every_character_in_every_block_across_multihead_state",
+                "invalid_child_rotary": "identity",
+                "absolute_token_factorization": "not_used_for_parent_scoped_children",
+            }
+            provenance_parser = {
+                "version": PROVENANCE_PARSER_VERSION,
+                "boundary_ownership": "new_byte_owns_start_flag_and_local_zero",
+                "paragraph_rule": "document_start_or_line_start_after_blank_line",
+                "capacities": {
+                    "paragraph": PARAGRAPH_CAPACITY,
+                    "line_within_paragraph": LINE_LOCAL_MODULUS,
+                    "byte_within_line": BYTE_LOCAL_MODULUS,
+                },
+            }
+            serialized_law_preflight = {
+                "device": str(device),
+                "scope": {
+                    "kind": "synthetic_nested_coordinate_laws",
+                    "d_model": 96,
+                    "heads": 4,
+                    "layers": 2,
+                },
+                "results": coordinate_law_preflight,
+            }
         description = "phase_prose_transformer_results"
         payload = {
             "task": args.task,
@@ -6516,6 +7610,13 @@ def main() -> None:
             "torch_version": str(torch.__version__),
             "cuda_version": torch.version.cuda,
             "source_sha3_256": source_sha3_256,
+            "coordinate_contract": coordinate_contract,
+            "coordinate_law_preflight": serialized_law_preflight,
+            "coordinate_input_policy": coordinate_input_policy,
+            "coordinate_schema_status": coordinate_schema_status,
+            "attention_coordinate_plan": attention_coordinate_plan,
+            "rotary_plan": rotary_plan,
+            "provenance_parser": provenance_parser,
             "config": config_payload(config),
             "study": study.payload(),
             "evidence_tier": (
