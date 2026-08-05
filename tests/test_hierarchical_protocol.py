@@ -83,3 +83,5 @@ def test_live_source_manifest_covers_every_hierarchical_module() -> None:
     assert "phase_the_first/hierarchical/suite.py" in paths
     assert "phase_the_first/hierarchical/runtime.py" in paths
     assert "phase_the_first/hierarchical/source_manifest.py" in paths
+    assert "phase_the_first/hierarchical/complex_polar.py" in paths
+    assert "phase_the_first/hierarchical/corpus.py" in paths
