@@ -243,10 +243,72 @@ ReferenceGauge           -> fixed or zero ordinary decay
 PackedTokenPhaseCodebook -> frozen in v0
 ```
 
+### Current parameter geometry audit
+
+The current source contains only two learned objects which directly represent
+phase geometry:
+
+| Parameter | Geometric meaning | Ordinary weight decay? |
+|---|---|---|
+| `PolarAngleTokenEmbedding.phase` | Literal quotient-valued radians | No |
+| `PolarTokenEmbedding.phase_components` | Redundant Cartesian representative normalized to an S1 ray | No |
+
+For the normalized ray representative, isotropic decay scales both Cartesian
+components together and is canceled by normalization until the representative
+approaches the numerical floor. It is ineffective as geometric regularization
+and eventually makes the chart less stable.
+
+The following phase-related objects are not angular model weights:
+
+| Object | Meaning | Policy |
+|---|---|---|
+| `PhaseCoordinates.*` | Fixed angle-valued buffers | Not optimized |
+| `PhaseRayCoordinates.*` | Fixed sine/cosine ray buffers | Not optimized |
+| `PhaseAngleCoordinates.*` | Fixed period and provenance-angle buffers | Not optimized |
+| `PolarLinear.weight` / `PolarAngleLinear.weight` | Unconstrained complex Cartesian coefficients with magnitude and phase | Isotropic Euclidean decay is valid |
+| `turn_from_*` | Euclidean coefficients which produce an angular increment | Decay as Euclidean weights |
+| `turn_bias` | Euclidean bias before the bounded turn map | Zero decay by bias policy, not because it is an angle |
+| `radius_root` | Square-root parameterization of nonnegative radius | Separate group; decay explicitly biases the old polar model toward its apex |
+| RMSNorm gains and all biases | Euclidean gains/offsets | Zero decay by conventional optimizer policy |
+
+Future direct phase parameters also receive zero ordinary decay:
+
+- decoder phase prototypes;
+- learned gauge or token-code angles;
+- harmonic phase offsets;
+- unit-modulus complex weights;
+- learned coordinate phase offsets.
+
+Future coupling strengths, attention projections, scalar-to-phase networks, and
+phase-to-scalar networks remain ordinary Euclidean weights even though their
+outputs participate in phase dynamics. A learned positive clock frequency should
+be parameterized and regularized in log-frequency units, not decayed as though
+its raw representation had a meaningful zero.
+
 L2 on an angle representative is chart-dependent and incorrectly prefers the
 chosen numeric zero. If a trainable phase codebook is later enabled, preserve its
 geometry with a sector constraint and maximin/repulsive phase objective rather
 than ordinary L2 on radians.
+
+Literal total-variation distance is not a suitable uniformity objective between
+a finite empirical codebook and continuous `Uniform(S1)`: the two measures are
+singular, so their TV distance is already maximal. Histogram or kernel-smoothed
+TV is definable but depends on the chosen bins or bandwidth. Also distinguish
+TV *distance between distributions* from total variation of an ordered phase
+field; they are different objectives.
+
+Instrument before selecting a geometric penalty. Useful rotation-invariant
+statistics include:
+
+- Fourier resultants `abs(mean(exp(i * k * theta)))` for several harmonics `k`;
+- pairwise chordal-distance quantiles and minimum distance;
+- circular cross-channel correlations;
+- local and global Kuramoto coherence;
+- utilization/drift of the token-code torus patch.
+
+A uniformity or repulsion prior is justified only after observing collapse or
+codebook crowding. Semantic phase clusters, including antipodal clusters, may be
+useful and should not be destroyed by an unconditional spread penalty.
 
 Optional controlled axes, initially off:
 
