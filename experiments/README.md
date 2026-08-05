@@ -43,3 +43,28 @@ each retired checkpoint differs.
 entrypoint for the cumulative comparison suite. Its implementation lives in
 `src/phase_the_first/hierarchical/`; the five semantic runners above select
 typed, ordered comparison presets without copying training or evaluation code.
+
+## Known factoring seams
+
+These are observed recurrences, not requests for a generic framework:
+
+- The cumulative suite still contains about 2,700 lines of three concrete
+  self-test harnesses. Extract those tests next; do not invent a law framework.
+- `CausalByteTransformer` still stores tensor, native-polar, and magnitude-trace
+  backbones together and narrows them repeatedly. A small backbone protocol is
+  justified when that area is next changed.
+- `ModelKind` repeatedly decodes relation law, value rotation, and nonlinear
+  phase coupling from strings. A frozen architecture-arm record is the next
+  honest type boundary.
+- `coords` in the corpus path means a legacy four-column tensor, not the typed
+  sequence/provenance product. Rename or newtype it before extending coordinate
+  science.
+- Projective and polar rays are unit away from the apex and use the zero section
+  at the apex; their documentation should say that explicitly.
+
+The current `phase_scalar_hybrid.v0` intentionally keeps four experiment axes
+fixed: a frozen gauge-hemisphere token codebook, the nearest head-compatible
+2:1 phase/scalar split (168/88 at width 256), separate phase and scalar
+attention graphs, and signed target-relative coherence. Trainable first-quadrant
+codes, an exact global 2:1 split, fused phase/scalar attention scores, and pure
+resultant-magnitude coherence are distinct future arms, not silent refactors.
