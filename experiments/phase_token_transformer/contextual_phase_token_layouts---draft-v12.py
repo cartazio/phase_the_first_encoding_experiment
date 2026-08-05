@@ -250,6 +250,36 @@ def resolve_prose_study(
         validation_updates=tuple(checkpoints),
     )
 
+
+def validate_nested_scientific_design(
+    study: ProseStudy,
+    coordinate_forecast_modes: tuple[CoordinateForecastMode, ...],
+    forecast_horizon: int,
+    models: tuple[ModelKind, ...],
+) -> None:
+    """Prevent a partial grid from being mislabeled as the locked v12 screen."""
+    if study.stage == "screen" and coordinate_forecast_modes != COORDINATE_FORECAST_MODES:
+        raise ValueError(
+            "nested scientific screen requires the ordered "
+            "dormant/detached/auxiliary triad"
+        )
+    if (
+        study.stage in {"screen", "confirm"}
+        and forecast_horizon != DEFAULT_FORECAST_HORIZON
+    ):
+        raise ValueError(
+            "nested screen/confirmation is locked to forecast horizon "
+            f"H={DEFAULT_FORECAST_HORIZON}"
+        )
+    if study.stage in {"screen", "confirm"} and any(
+        kind != "phase_coupled_rotate" for kind in models
+    ):
+        raise ValueError(
+            "nested coordinate screen/confirmation is locked to "
+            "phase_coupled_rotate; use a smoke study for rotary ablations"
+        )
+
+
 MODEL_KINDS: tuple[ModelKind, ...] = (
     "none",
     "random_rotate",
@@ -1913,6 +1943,40 @@ class SourceProvenance:
         return self.values[..., 2]
 
 
+def hierarchical_path_exact_masks(
+    predicted: SourceProvenance, target: SourceProvenance
+) -> tuple[Tensor, Tensor, Tensor]:
+    """Exactness for paragraph, paragraph/line, and full provenance paths."""
+    if predicted.values.shape != target.values.shape:
+        raise ValueError("predicted/target provenance shape mismatch")
+    paragraph_exact = predicted.paragraph.eq(target.paragraph)
+    line_exact = paragraph_exact & predicted.line_within_paragraph.eq(
+        target.line_within_paragraph
+    )
+    byte_exact = line_exact & predicted.byte_within_line.eq(target.byte_within_line)
+    return paragraph_exact, line_exact, byte_exact
+
+
+def hierarchical_innovation_masks(
+    source: SourceProvenance,
+    candidate: SourceProvenance,
+    horizon: int,
+) -> tuple[Tensor, Tensor, Tensor]:
+    """Deviation from the same-parent, no-boundary H-step continuation."""
+    if horizon <= 0:
+        raise ValueError("innovation horizon must be positive")
+    if source.values.shape != candidate.values.shape:
+        raise ValueError("source/candidate provenance shape mismatch")
+    paragraph_innovation = candidate.paragraph.ne(source.paragraph)
+    line_innovation = paragraph_innovation | candidate.line_within_paragraph.ne(
+        source.line_within_paragraph
+    )
+    byte_innovation = line_innovation | candidate.byte_within_line.ne(
+        source.byte_within_line + horizon
+    )
+    return paragraph_innovation, line_innovation, byte_innovation
+
+
 @dataclass(frozen=True, slots=True)
 class SequenceArrival:
     """Runtime sequence position, explicitly not source provenance."""
@@ -2036,21 +2100,21 @@ class ProseCorpus:
 class ProvenanceInnovationAudit:
     horizon: int
     comparisons: int
-    paragraph_changes: int
-    line_changes: int
-    byte_nontranslations: int
+    paragraph_innovations: int
+    line_path_innovations: int
+    byte_path_innovations: int
 
     def payload(self) -> dict[str, int | float]:
         denominator = float(self.comparisons)
         return {
             "horizon": self.horizon,
             "comparisons": self.comparisons,
-            "paragraph_changes": self.paragraph_changes,
-            "line_changes": self.line_changes,
-            "byte_nontranslations": self.byte_nontranslations,
-            "paragraph_innovation_rate": self.paragraph_changes / denominator,
-            "line_innovation_rate": self.line_changes / denominator,
-            "byte_innovation_rate": self.byte_nontranslations / denominator,
+            "paragraph_innovations": self.paragraph_innovations,
+            "line_path_innovations": self.line_path_innovations,
+            "byte_path_innovations": self.byte_path_innovations,
+            "paragraph_innovation_rate": self.paragraph_innovations / denominator,
+            "line_path_innovation_rate": self.line_path_innovations / denominator,
+            "byte_path_innovation_rate": self.byte_path_innovations / denominator,
         }
 
 
@@ -2060,30 +2124,29 @@ def audit_provenance_innovation(
     if horizon <= 0:
         raise ValueError("innovation horizon must be positive")
     comparisons = 0
-    paragraph_changes = 0
-    line_changes = 0
-    byte_nontranslations = 0
+    paragraph_innovations = 0
+    line_path_innovations = 0
+    byte_path_innovations = 0
     for document in documents:
         if document.tokens.numel() <= horizon:
             continue
         source = SourceProvenance(document.provenance.values[:-horizon])
         target = SourceProvenance(document.provenance.values[horizon:])
+        paragraph_mask, line_mask, byte_mask = hierarchical_innovation_masks(
+            source, target, horizon
+        )
         comparisons += source.paragraph.numel()
-        paragraph_changes += int(target.paragraph.ne(source.paragraph).sum())
-        line_changes += int(
-            target.line_within_paragraph.ne(source.line_within_paragraph).sum()
-        )
-        byte_nontranslations += int(
-            target.byte_within_line.ne(source.byte_within_line + horizon).sum()
-        )
+        paragraph_innovations += int(paragraph_mask.sum())
+        line_path_innovations += int(line_mask.sum())
+        byte_path_innovations += int(byte_mask.sum())
     if comparisons == 0:
         raise ValueError("no documents support the requested innovation horizon")
     return ProvenanceInnovationAudit(
         horizon,
         comparisons,
-        paragraph_changes,
-        line_changes,
-        byte_nontranslations,
+        paragraph_innovations,
+        line_path_innovations,
+        byte_path_innovations,
     )
 
 
@@ -2154,6 +2217,7 @@ class ProseEvaluation:
 
 @dataclass(frozen=True)
 class ProvenanceAxisEvaluation:
+    identity_scope: str
     nats: float
     exact_accuracy: float
     innovation_rate: float
@@ -2163,8 +2227,9 @@ class ProvenanceAxisEvaluation:
     innovation_detection_precision: float | None
     innovation_detection_recall: float | None
 
-    def payload(self) -> dict[str, float | None]:
+    def payload(self) -> dict[str, object]:
         return {
+            "identity_scope": self.identity_scope,
             "nats": self.nats,
             "bits": self.nats / math.log(2.0),
             "exact_accuracy": self.exact_accuracy,
@@ -4191,27 +4256,26 @@ def evaluate_provenance_forecast(
         ).remainder(PARAGRAPH_CRT_MODULI[1])
         line_prediction = forecast.line_logits.argmax(dim=-1)
         byte_prediction = forecast.byte_logits.argmax(dim=-1)
-        predictions = (
-            paragraph_prediction,
-            line_prediction,
-            byte_prediction,
+        predicted = SourceProvenance(
+            torch.stack(
+                (paragraph_prediction, line_prediction, byte_prediction), dim=-1
+            )
         )
-        targets = (
-            target.paragraph,
-            target.line_within_paragraph,
-            target.byte_within_line,
+        exact_masks = hierarchical_path_exact_masks(predicted, target)
+        innovation_masks = hierarchical_innovation_masks(
+            source, target, forecast_horizon
         )
-        no_boundary_predictions = (
-            source.paragraph,
-            source.line_within_paragraph,
-            source.byte_within_line + forecast_horizon,
+        predicted_innovation_masks = hierarchical_innovation_masks(
+            source, predicted, forecast_horizon
         )
-        for axis, (prediction, axis_target, no_boundary) in enumerate(
-            zip(predictions, targets, no_boundary_predictions, strict=True)
+        for axis, (exact, innovation, predicted_innovation) in enumerate(
+            zip(
+                exact_masks,
+                innovation_masks,
+                predicted_innovation_masks,
+                strict=True,
+            )
         ):
-            exact = prediction.eq(axis_target)
-            innovation = axis_target.ne(no_boundary)
-            predicted_innovation = prediction.ne(no_boundary)
             correct[axis] += int(exact.sum())
             innovations[axis] += int(innovation.sum())
             innovation_correct[axis] += int((exact & innovation).sum())
@@ -4248,7 +4312,13 @@ def evaluate_provenance_forecast(
     def axis_evaluation(axis: int, nats: float) -> ProvenanceAxisEvaluation:
         innovation_count = innovations[axis]
         continuation_count = denominator - float(innovation_count)
+        identity_scope = (
+            "paragraph",
+            "paragraph/line",
+            "paragraph/line/byte",
+        )[axis]
         return ProvenanceAxisEvaluation(
+            identity_scope=identity_scope,
             nats=nats,
             exact_accuracy=float(correct[axis] / denominator),
             innovation_rate=float(innovation_count / denominator),
@@ -4723,6 +4793,53 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     )
     if paragraph_97_residues != (0, 97):
         raise AssertionError("paragraph CRT residue convention changed")
+
+    identity_source = SourceProvenance(
+        torch.tensor(
+            ((0, 5, 3), (0, 5, 3), (0, 5, 3), (0, 5, 3)),
+            dtype=torch.long,
+        )
+    )
+    identity_candidate = SourceProvenance(
+        torch.tensor(
+            ((1, 5, 11), (0, 6, 11), (0, 5, 11), (0, 5, 9)),
+            dtype=torch.long,
+        )
+    )
+    identity_innovations = hierarchical_innovation_masks(
+        identity_source, identity_candidate, DEFAULT_FORECAST_HORIZON
+    )
+    expected_identity_innovations = (
+        torch.tensor((True, False, False, False)),
+        torch.tensor((True, True, False, False)),
+        torch.tensor((True, True, False, True)),
+    )
+    if not all(
+        torch.equal(actual, expected)
+        for actual, expected in zip(
+            identity_innovations, expected_identity_innovations, strict=True
+        )
+    ):
+        raise AssertionError("hierarchical innovation merged equal child ordinals")
+    identity_prediction = SourceProvenance(
+        torch.tensor(
+            ((0, 5, 11), (0, 6, 11), (0, 5, 11), (0, 5, 9)),
+            dtype=torch.long,
+        )
+    )
+    identity_exactness = hierarchical_path_exact_masks(
+        identity_prediction, identity_candidate
+    )
+    expected_identity_exactness = tuple(
+        torch.tensor((False, True, True, True)) for _ in range(3)
+    )
+    if not all(
+        torch.equal(actual, expected)
+        for actual, expected in zip(
+            identity_exactness, expected_identity_exactness, strict=True
+        )
+    ):
+        raise AssertionError("hierarchical exactness ignored a parent mismatch")
 
     document_tokens = torch.arange(64, dtype=torch.long)
     document_flags = prose_context_flags(document_tokens)
@@ -5383,6 +5500,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
                 )
     return {
         "nested_parser_exact": True,
+        "nested_hierarchical_identity_masks_exact": True,
         "nested_runtime_newtype_rejection": True,
         "nested_h8_crop_exact": True,
         "nested_paired_sampler_draws_exact": True,
@@ -5494,6 +5612,33 @@ def self_test(device: torch.device) -> None:
     screen_study = resolve_prose_study("screen", None)
     smoke_study = resolve_prose_study("smoke", 100)
     confirm_study = resolve_prose_study("confirm", 1_000)
+    validate_nested_scientific_design(
+        screen_study,
+        COORDINATE_FORECAST_MODES,
+        DEFAULT_FORECAST_HORIZON,
+        ("phase_coupled_rotate",),
+    )
+    invalid_nested_designs: tuple[
+        tuple[
+            tuple[CoordinateForecastMode, ...],
+            int,
+            tuple[ModelKind, ...],
+        ],
+        ...,
+    ] = (
+        (("dormant_head",), DEFAULT_FORECAST_HORIZON, ("phase_coupled_rotate",)),
+        (COORDINATE_FORECAST_MODES, 1, ("phase_coupled_rotate",)),
+        (COORDINATE_FORECAST_MODES, DEFAULT_FORECAST_HORIZON, ("phase_coupled",)),
+    )
+    for forecast_modes, forecast_horizon, model_kinds in invalid_nested_designs:
+        try:
+            validate_nested_scientific_design(
+                screen_study, forecast_modes, forecast_horizon, model_kinds
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("scientific screen accepted an incomplete design")
     if screen_study.optimizer_updates != 1_000:
         raise AssertionError("prose screen default is not 1,000 optimizer updates")
     if screen_study.validation_updates != (100, 250, 500, 1_000):
@@ -6926,6 +7071,7 @@ def self_test(device: torch.device) -> None:
                 "polar_hidden_apex_recovery_gradient_nonzero": True,
                 "complex_linear_zero_weight_gradient_finite": True,
                 "complex_linear_zero_weight_recovery_gradient_nonzero": True,
+                "nested_scientific_design_guard": True,
                 "phase_translation_invariance_max_error": invariance_error,
                 "random_code_translation_change_mean": random_shift_error,
                 "phase_coupling_equivariance_max_error": equivariance_error,
@@ -7317,12 +7463,12 @@ def main() -> None:
             if nested_context
             else PROSE_MODEL_KINDS
         )
-        if nested_context and study.stage in {"screen", "confirm"} and any(
-            kind != "phase_coupled_rotate" for kind in models
-        ):
-            raise ValueError(
-                "nested coordinate screen/confirmation is locked to "
-                "phase_coupled_rotate; use a smoke study for rotary ablations"
+        if nested_context:
+            validate_nested_scientific_design(
+                study,
+                coordinate_forecast_modes,
+                args.forecast_horizon,
+                models,
             )
         phase_lane_layout_specs = tuple(
             phase_lane_layout_from_cli(kind) for kind in args.phase_lane_layouts
@@ -7419,9 +7565,9 @@ def main() -> None:
                     split_documents, args.forecast_horizon
                 )
                 if (
-                    audit.paragraph_changes
-                    + audit.line_changes
-                    + audit.byte_nontranslations
+                    audit.paragraph_innovations
+                    + audit.line_path_innovations
+                    + audit.byte_path_innovations
                     == 0
                 ):
                     raise ValueError(
