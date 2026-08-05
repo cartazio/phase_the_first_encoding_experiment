@@ -16,7 +16,7 @@ import math
 import os
 import random
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal, NamedTuple
 
@@ -389,6 +389,35 @@ class ByteLanguageModel(nn.Module):
         return self.output(self.final_norm(x))
 
 
+def make_language_model(config: Config, document_count: int) -> ByteLanguageModel:
+    """Build a control with phase-identical initialization for shared tensors."""
+    if config.arm != "coord_real":
+        return ByteLanguageModel(config, document_count)
+
+    phase_reference_config = replace(
+        config,
+        arm="phase",
+        mlp_ratio=2,
+        mlp_width=None,
+    )
+    phase_reference = ByteLanguageModel(phase_reference_config, document_count)
+    phase_post_initialization_rng = torch.get_rng_state()
+
+    torch.manual_seed(config.seed + 10_000_019)
+    model = ByteLanguageModel(config, document_count)
+    reference_parameters = dict(phase_reference.named_parameters())
+    with torch.no_grad():
+        for name, parameter in model.named_parameters():
+            if ".mlp." in name:
+                continue
+            reference = reference_parameters.get(name)
+            if reference is None or reference.shape != parameter.shape:
+                raise ValueError(f"shared parameter mismatch for {name}")
+            parameter.copy_(reference)
+    torch.set_rng_state(phase_post_initialization_rng)
+    return model
+
+
 def learning_rate(config: Config, step: int) -> float:
     if step < config.warmup_steps:
         return config.learning_rate * (step + 1) / max(1, config.warmup_steps)
@@ -498,7 +527,7 @@ def run(
     )
     document_count = len(spans)
 
-    raw_model = ByteLanguageModel(config, document_count).to(device)
+    raw_model = make_language_model(config, document_count).to(device)
     optimizer = torch.optim.AdamW(
         raw_model.parameters(),
         lr=config.learning_rate,
@@ -670,14 +699,21 @@ def self_test() -> None:
         heads=4,
         mlp_width=112,
     )
-    phase_model = ByteLanguageModel(phase_config, document_count=5)
-    coordinate_real_model = ByteLanguageModel(coordinate_real_config, document_count=5)
+    torch.manual_seed(11)
+    phase_model = make_language_model(phase_config, document_count=5)
+    torch.manual_seed(11)
+    coordinate_real_model = make_language_model(coordinate_real_config, document_count=5)
     assert isinstance(coordinate_real_model.blocks[0].mlp, RealMLP)
     assert coordinate_real_model.input_coordinates is not None
     assert abs(
         sum(parameter.numel() for parameter in phase_model.parameters())
         - sum(parameter.numel() for parameter in coordinate_real_model.parameters())
     ) <= 512
+    phase_parameters = dict(phase_model.named_parameters())
+    coordinate_real_parameters = dict(coordinate_real_model.named_parameters())
+    for name, parameter in phase_parameters.items():
+        if ".mlp." not in name:
+            torch.testing.assert_close(parameter, coordinate_real_parameters[name], rtol=0, atol=0)
     synthetic_spans = [
         Span("train", 0, 10_000, "train-a"),
         Span("train", 10_000, 22_000, "train-b"),
