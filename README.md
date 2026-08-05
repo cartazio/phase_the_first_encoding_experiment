@@ -1,5 +1,9 @@
 # Phase: The First Encoding Experiment
 
+After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md).
+It is an operational recovery note; source, Git objects, logs, and checkpoints
+remain the evidence.
+
 ## Use `uv`
 
 Run every Python command through `uv`; do not use bare `pip`, `python`, or
