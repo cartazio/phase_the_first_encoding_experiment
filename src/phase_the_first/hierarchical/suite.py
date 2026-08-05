@@ -6666,13 +6666,13 @@ def parse_args(
     parser.add_argument(
         "--corpus",
         type=Path,
-        default=Path("data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt"),
+        default=Path("data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"),
     )
     parser.add_argument(
         "--ledger",
         type=Path,
         default=Path(
-            "data/phase_prose_sources_v1_20260804T134524NYC_c0c054c2b001.jsonl"
+            "data/phase_prose_sources_v2_20260804T235352NYC_dd1d28538533.jsonl"
         ),
     )
     if defaults is not None:

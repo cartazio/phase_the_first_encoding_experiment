@@ -205,8 +205,13 @@ def load_prose_documents(
         split_ids[split].append(document_id)
         body = corpus[record["body_start"] : record["body_end"]]
         actual = hashlib.sha256(body).hexdigest()
-        if actual != record["payload_sha256"]:
-            raise RuntimeError(f"payload mismatch for {document_id}: {actual}")
+        # V2 ledgers distinguish the downloaded payload from the normalized
+        # bytes written into the corpus. V1 used one hash for both roles.
+        expected = str(record.get("written_sha256", record["payload_sha256"]))
+        if actual != expected:
+            raise RuntimeError(
+                f"written body mismatch for {document_id}: {actual} != {expected}"
+            )
         if split == "test" and not include_test:
             continue
         tokens = torch.frombuffer(bytearray(body), dtype=torch.uint8).long()

@@ -14,6 +14,7 @@ from phase_the_first.hierarchical.source_manifest import (
     build_source_closure_manifest,
     hierarchical_source_closure_manifest,
 )
+from phase_the_first.hierarchical.suite import parse_args
 
 
 def run_fresh_python(source: str) -> subprocess.CompletedProcess[str]:
@@ -85,3 +86,13 @@ def test_live_source_manifest_covers_every_hierarchical_module() -> None:
     assert "phase_the_first/hierarchical/source_manifest.py" in paths
     assert "phase_the_first/hierarchical/complex_polar.py" in paths
     assert "phase_the_first/hierarchical/corpus.py" in paths
+
+
+def test_default_prose_bindings_select_the_27_writing_corpus() -> None:
+    args = parse_args(())
+    assert args.corpus.name == (
+        "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
+    )
+    assert args.ledger.name == (
+        "phase_prose_sources_v2_20260804T235352NYC_dd1d28538533.jsonl"
+    )
