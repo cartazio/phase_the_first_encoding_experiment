@@ -1,0 +1,6 @@
+2S phase moments recover every tested S-sparse mixture exactly: PASS
+shift/binding is pointwise phase multiplication: PASS
+finite difference is pointwise multiplication by phase-1: PASS
+moment sequence is C-finite of order equal to sparse support: PASS
+translation updates recurrence coefficients by geometric scaling: PASS
+finite difference along moment index preserves annihilator: PASS

@@ -1,0 +1,7 @@
+operation,actual_support,recurrence_order,generic_bound
+a,3,3,3
+b,4,4,4
+sum,7,7,7
+translate,3,3,3
+group_finite_difference,6,6,6
+convolution,12,12,12

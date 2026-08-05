@@ -1,0 +1,714 @@
+{
+  "analyzer_source": {
+    "path": "/mnt/c/Users/carte/Documents/Codex/2026-08-04/plan-i-want-to-fogure-out/experiments/phase_token_transformer/audit_h8_provenance_transitions_v1_20260804T2108NYC_80029714825b.py",
+    "sha3_256": "80029714825bc306e9b60840b9a3c87c818b3f15f74053d6326e2da90ef1d3f9"
+  },
+  "analyzer_version": 1,
+  "author": "Carter Schonwald",
+  "corpus": {
+    "path": "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt",
+    "sha3_256": "c0a840af0ebb889b79be01cba8319bedb88318312a0ee248dc4ae4fb5346943e"
+  },
+  "documents": [
+    {
+      "body_bytes": 181508,
+      "document_id": "399071c92734451f331eea212e9e61cc1e5f8052dcb646610eca62f4fd9fbef4",
+      "payload_sha256": "ab9114a33477f04ae3183b19750f2ffd2cfa259647ad126770919fb71a7b174e",
+      "split": "train",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 3160,
+          "1": 2778,
+          "2": 2778,
+          "3": 2775,
+          "4": 2767,
+          "5": 2761,
+          "6": 2755,
+          "7": 2746
+        },
+        "comparisons": 181500,
+        "global_line_crossings": {
+          "0": 158980,
+          "1": 20084,
+          "2": 2190,
+          "3": 192,
+          "4": 33,
+          "5": 18,
+          "6": 3
+        },
+        "kind_counts": {
+          "line_boundary": 19772,
+          "no_boundary_continuation": 158980,
+          "paragraph_boundary": 2748
+        },
+        "kind_rates": {
+          "line_boundary": 0.1089366391184573,
+          "no_boundary_continuation": 0.8759228650137741,
+          "paragraph_boundary": 0.015140495867768595
+        },
+        "line_boundary_target_bytes": {
+          "0": 2762,
+          "1": 2434,
+          "2": 2434,
+          "3": 2434,
+          "4": 2432,
+          "5": 2431,
+          "6": 2427,
+          "7": 2418
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 6,
+        "maximum_paragraph_boundary_target_line": 1,
+        "maximum_paragraph_crossings": 4,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 81,
+        "maximum_target_byte": 81,
+        "paragraph_boundary_target_bytes": {
+          "0": 398,
+          "1": 344,
+          "2": 344,
+          "3": 341,
+          "4": 335,
+          "5": 330,
+          "6": 328,
+          "7": 328
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 2732,
+          "1": 16
+        },
+        "paragraph_crossings": {
+          "0": 178752,
+          "1": 2492,
+          "2": 216,
+          "3": 28,
+          "4": 12
+        },
+        "same_paragraph_line_deltas": {
+          "1": 19756,
+          "2": 16
+        }
+      }
+    },
+    {
+      "body_bytes": 340497,
+      "document_id": "298ee0afe2d81ea01b39493459278184082ba0c7f1873cfef529718cdab49bef",
+      "payload_sha256": "5d460500a089200d36e17030b7feea339e945585fdcda7d83949c02046fcaba5",
+      "split": "train",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 6308,
+          "1": 5323,
+          "2": 5323,
+          "3": 5317,
+          "4": 5307,
+          "5": 5293,
+          "6": 5275,
+          "7": 5261
+        },
+        "comparisons": 340489,
+        "global_line_crossings": {
+          "0": 297082,
+          "1": 36738,
+          "2": 6372,
+          "3": 228,
+          "4": 47,
+          "5": 22
+        },
+        "kind_counts": {
+          "line_boundary": 35851,
+          "no_boundary_continuation": 297082,
+          "paragraph_boundary": 7556
+        },
+        "kind_rates": {
+          "line_boundary": 0.10529268199560045,
+          "no_boundary_continuation": 0.8725157053531832,
+          "paragraph_boundary": 0.022191612651216337
+        },
+        "line_boundary_target_bytes": {
+          "0": 5296,
+          "1": 4374,
+          "2": 4374,
+          "3": 4374,
+          "4": 4374,
+          "5": 4367,
+          "6": 4353,
+          "7": 4339
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 5,
+        "maximum_paragraph_boundary_target_line": 1,
+        "maximum_paragraph_crossings": 3,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 85,
+        "maximum_target_byte": 85,
+        "paragraph_boundary_target_bytes": {
+          "0": 1012,
+          "1": 949,
+          "2": 949,
+          "3": 943,
+          "4": 933,
+          "5": 926,
+          "6": 922,
+          "7": 922
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 7529,
+          "1": 27
+        },
+        "paragraph_crossings": {
+          "0": 332933,
+          "1": 7277,
+          "2": 234,
+          "3": 45
+        },
+        "same_paragraph_line_deltas": {
+          "1": 35816,
+          "2": 35
+        }
+      }
+    },
+    {
+      "body_bytes": 589941,
+      "document_id": "0e98c24c3077c58587a3281145959e6ca81ec7c40dd5f0d3f465b8552fce1cbf",
+      "payload_sha256": "62c960e8389307e99c7bbf1ee4c022bec7492e520d767a4a73f02eae907e5a3b",
+      "split": "train",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 12083,
+          "1": 9643,
+          "2": 9643,
+          "3": 9642,
+          "4": 9641,
+          "5": 9635,
+          "6": 9611,
+          "7": 9572
+        },
+        "comparisons": 589933,
+        "global_line_crossings": {
+          "0": 510463,
+          "1": 62666,
+          "2": 16420,
+          "3": 380,
+          "4": 2,
+          "5": 2
+        },
+        "kind_counts": {
+          "line_boundary": 60354,
+          "no_boundary_continuation": 510463,
+          "paragraph_boundary": 19116
+        },
+        "kind_rates": {
+          "line_boundary": 0.10230653311477744,
+          "no_boundary_continuation": 0.8652897871453199,
+          "paragraph_boundary": 0.032403679739902665
+        },
+        "line_boundary_target_bytes": {
+          "0": 9635,
+          "1": 7260,
+          "2": 7260,
+          "3": 7260,
+          "4": 7259,
+          "5": 7253,
+          "6": 7230,
+          "7": 7197
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 5,
+        "maximum_paragraph_boundary_target_line": 1,
+        "maximum_paragraph_crossings": 3,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 103,
+        "maximum_target_byte": 111,
+        "paragraph_boundary_target_bytes": {
+          "0": 2448,
+          "1": 2383,
+          "2": 2383,
+          "3": 2382,
+          "4": 2382,
+          "5": 2382,
+          "6": 2381,
+          "7": 2375
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 19108,
+          "1": 8
+        },
+        "paragraph_crossings": {
+          "0": 570817,
+          "1": 18715,
+          "2": 398,
+          "3": 3
+        },
+        "same_paragraph_line_deltas": {
+          "1": 60291,
+          "2": 63
+        }
+      }
+    },
+    {
+      "body_bytes": 203794,
+      "document_id": "896330a5d252396dd75e4ffda43bd697156859e6221493a7c4c540da9de3fe3d",
+      "payload_sha256": "79fa7329d51c9637c1d86564b3092f360ab73adf37053b27f53fcc1aa4cd6921",
+      "split": "train",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 3746,
+          "1": 3192,
+          "2": 3192,
+          "3": 3192,
+          "4": 3192,
+          "5": 3192,
+          "6": 3188,
+          "7": 3181
+        },
+        "comparisons": 203786,
+        "global_line_crossings": {
+          "0": 177711,
+          "1": 22708,
+          "2": 2841,
+          "3": 526
+        },
+        "kind_counts": {
+          "line_boundary": 22252,
+          "no_boundary_continuation": 177711,
+          "paragraph_boundary": 3823
+        },
+        "kind_rates": {
+          "line_boundary": 0.10919297694640456,
+          "no_boundary_continuation": 0.8720471474978654,
+          "paragraph_boundary": 0.01875987555573003
+        },
+        "line_boundary_target_bytes": {
+          "0": 3192,
+          "1": 2725,
+          "2": 2725,
+          "3": 2725,
+          "4": 2725,
+          "5": 2725,
+          "6": 2721,
+          "7": 2714
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 3,
+        "maximum_paragraph_boundary_target_line": 0,
+        "maximum_paragraph_crossings": 2,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 76,
+        "maximum_target_byte": 76,
+        "paragraph_boundary_target_bytes": {
+          "0": 554,
+          "1": 467,
+          "2": 467,
+          "3": 467,
+          "4": 467,
+          "5": 467,
+          "6": 467,
+          "7": 467
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 3823
+        },
+        "paragraph_crossings": {
+          "0": 199963,
+          "1": 3214,
+          "2": 609
+        },
+        "same_paragraph_line_deltas": {
+          "1": 22241,
+          "2": 11
+        }
+      }
+    },
+    {
+      "body_bytes": 372189,
+      "document_id": "db6f7a8ccb10b80d7e2fd454698108b5ef92d065a84586df021fb59dfeb131e5",
+      "payload_sha256": "3948b8babc9fd2e813ffb663893b5bb1659dc89c1e6ca809896c8078820ec742",
+      "split": "train",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 7075,
+          "1": 5885,
+          "2": 5885,
+          "3": 5884,
+          "4": 5881,
+          "5": 5879,
+          "6": 5869,
+          "7": 5851
+        },
+        "comparisons": 372181,
+        "global_line_crossings": {
+          "0": 323972,
+          "1": 40239,
+          "2": 7555,
+          "3": 411,
+          "4": 2,
+          "5": 2
+        },
+        "kind_counts": {
+          "line_boundary": 39148,
+          "no_boundary_continuation": 323972,
+          "paragraph_boundary": 9061
+        },
+        "kind_rates": {
+          "line_boundary": 0.10518538023166148,
+          "no_boundary_continuation": 0.8704689385003533,
+          "paragraph_boundary": 0.0243456812679852
+        },
+        "line_boundary_target_bytes": {
+          "0": 5883,
+          "1": 4760,
+          "2": 4760,
+          "3": 4760,
+          "4": 4757,
+          "5": 4755,
+          "6": 4745,
+          "7": 4728
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 5,
+        "maximum_paragraph_boundary_target_line": 1,
+        "maximum_paragraph_crossings": 3,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 72,
+        "maximum_target_byte": 72,
+        "paragraph_boundary_target_bytes": {
+          "0": 1192,
+          "1": 1125,
+          "2": 1125,
+          "3": 1124,
+          "4": 1124,
+          "5": 1124,
+          "6": 1124,
+          "7": 1123
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 9059,
+          "1": 2
+        },
+        "paragraph_crossings": {
+          "0": 363120,
+          "1": 8605,
+          "2": 453,
+          "3": 3
+        },
+        "same_paragraph_line_deltas": {
+          "1": 39116,
+          "2": 32
+        }
+      }
+    },
+    {
+      "body_bytes": 935241,
+      "document_id": "202a9e1b0063a199d396244d9c83de43ebdc4952a035fa0649fba5ac20da2467",
+      "payload_sha256": "88946213e9bc3b7cba4648313e3585a1f7a3f4ff3d8f0268b2cc99e5cca0b5dd",
+      "split": "val",
+      "transition_audit": {
+        "boundary_target_bytes": {
+          "0": 15788,
+          "1": 14377,
+          "2": 14377,
+          "3": 14376,
+          "4": 14376,
+          "5": 14371,
+          "6": 14364,
+          "7": 14349
+        },
+        "comparisons": 935233,
+        "global_line_crossings": {
+          "0": 818855,
+          "1": 106730,
+          "2": 9376,
+          "3": 268,
+          "4": 2,
+          "5": 2
+        },
+        "kind_counts": {
+          "line_boundary": 105389,
+          "no_boundary_continuation": 818855,
+          "paragraph_boundary": 10989
+        },
+        "kind_rates": {
+          "line_boundary": 0.11268742655573531,
+          "no_boundary_continuation": 0.8755625603459245,
+          "paragraph_boundary": 0.011750013098340199
+        },
+        "line_boundary_target_bytes": {
+          "0": 14374,
+          "1": 13008,
+          "2": 13008,
+          "3": 13008,
+          "4": 13008,
+          "5": 13003,
+          "6": 12997,
+          "7": 12983
+        },
+        "maximum_boundary_target_byte": 7,
+        "maximum_global_line_crossings": 5,
+        "maximum_paragraph_boundary_target_line": 1,
+        "maximum_paragraph_crossings": 3,
+        "maximum_same_paragraph_line_delta": 2,
+        "maximum_source_byte": 73,
+        "maximum_target_byte": 73,
+        "paragraph_boundary_target_bytes": {
+          "0": 1414,
+          "1": 1369,
+          "2": 1369,
+          "3": 1368,
+          "4": 1368,
+          "5": 1368,
+          "6": 1367,
+          "7": 1366
+        },
+        "paragraph_boundary_target_lines": {
+          "0": 10986,
+          "1": 3
+        },
+        "paragraph_crossings": {
+          "0": 924244,
+          "1": 10693,
+          "2": 293,
+          "3": 3
+        },
+        "same_paragraph_line_deltas": {
+          "1": 105364,
+          "2": 25
+        }
+      }
+    }
+  ],
+  "finite_rate_law": true,
+  "horizon": 8,
+  "ledger": {
+    "path": "data/phase_prose_sources_v1_20260804T134524NYC_c0c054c2b001.jsonl",
+    "sha3_256": "c0c054c2b0018aab7ba6090fe8c8d2c4a802b0b2f983fcaabd6aa87c3454ed11"
+  },
+  "rate_sum_error": 0.0,
+  "splits": {
+    "train": {
+      "boundary_target_bytes": {
+        "0": 32372,
+        "1": 26821,
+        "2": 26821,
+        "3": 26810,
+        "4": 26788,
+        "5": 26760,
+        "6": 26698,
+        "7": 26611
+      },
+      "comparisons": 1687889,
+      "global_line_crossings": {
+        "0": 1468208,
+        "1": 182435,
+        "2": 35378,
+        "3": 1737,
+        "4": 84,
+        "5": 44,
+        "6": 3
+      },
+      "kind_counts": {
+        "line_boundary": 177377,
+        "no_boundary_continuation": 1468208,
+        "paragraph_boundary": 42304
+      },
+      "kind_rates": {
+        "line_boundary": 0.10508807154972868,
+        "no_boundary_continuation": 0.8698486689586815,
+        "paragraph_boundary": 0.02506325949158979
+      },
+      "line_boundary_target_bytes": {
+        "0": 26768,
+        "1": 21553,
+        "2": 21553,
+        "3": 21553,
+        "4": 21547,
+        "5": 21531,
+        "6": 21476,
+        "7": 21396
+      },
+      "maximum_boundary_target_byte": 7,
+      "maximum_global_line_crossings": 6,
+      "maximum_paragraph_boundary_target_line": 1,
+      "maximum_paragraph_crossings": 4,
+      "maximum_same_paragraph_line_delta": 2,
+      "maximum_source_byte": 103,
+      "maximum_target_byte": 111,
+      "paragraph_boundary_target_bytes": {
+        "0": 5604,
+        "1": 5268,
+        "2": 5268,
+        "3": 5257,
+        "4": 5241,
+        "5": 5229,
+        "6": 5222,
+        "7": 5215
+      },
+      "paragraph_boundary_target_lines": {
+        "0": 42251,
+        "1": 53
+      },
+      "paragraph_crossings": {
+        "0": 1645585,
+        "1": 40303,
+        "2": 1910,
+        "3": 79,
+        "4": 12
+      },
+      "same_paragraph_line_deltas": {
+        "1": 177220,
+        "2": 157
+      }
+    },
+    "val": {
+      "boundary_target_bytes": {
+        "0": 15788,
+        "1": 14377,
+        "2": 14377,
+        "3": 14376,
+        "4": 14376,
+        "5": 14371,
+        "6": 14364,
+        "7": 14349
+      },
+      "comparisons": 935233,
+      "global_line_crossings": {
+        "0": 818855,
+        "1": 106730,
+        "2": 9376,
+        "3": 268,
+        "4": 2,
+        "5": 2
+      },
+      "kind_counts": {
+        "line_boundary": 105389,
+        "no_boundary_continuation": 818855,
+        "paragraph_boundary": 10989
+      },
+      "kind_rates": {
+        "line_boundary": 0.11268742655573531,
+        "no_boundary_continuation": 0.8755625603459245,
+        "paragraph_boundary": 0.011750013098340199
+      },
+      "line_boundary_target_bytes": {
+        "0": 14374,
+        "1": 13008,
+        "2": 13008,
+        "3": 13008,
+        "4": 13008,
+        "5": 13003,
+        "6": 12997,
+        "7": 12983
+      },
+      "maximum_boundary_target_byte": 7,
+      "maximum_global_line_crossings": 5,
+      "maximum_paragraph_boundary_target_line": 1,
+      "maximum_paragraph_crossings": 3,
+      "maximum_same_paragraph_line_delta": 2,
+      "maximum_source_byte": 73,
+      "maximum_target_byte": 73,
+      "paragraph_boundary_target_bytes": {
+        "0": 1414,
+        "1": 1369,
+        "2": 1369,
+        "3": 1368,
+        "4": 1368,
+        "5": 1368,
+        "6": 1367,
+        "7": 1366
+      },
+      "paragraph_boundary_target_lines": {
+        "0": 10986,
+        "1": 3
+      },
+      "paragraph_crossings": {
+        "0": 924244,
+        "1": 10693,
+        "2": 293,
+        "3": 3
+      },
+      "same_paragraph_line_deltas": {
+        "1": 105364,
+        "2": 25
+      }
+    }
+  },
+  "test_policy": {
+    "materialized_test_documents": 0,
+    "note": "The combined corpus file is read for its binding, but no test body span is sliced, parsed, or summarized.",
+    "sealed_test_ledger_records": 1
+  },
+  "train_validation_combined": {
+    "boundary_target_bytes": {
+      "0": 48160,
+      "1": 41198,
+      "2": 41198,
+      "3": 41186,
+      "4": 41164,
+      "5": 41131,
+      "6": 41062,
+      "7": 40960
+    },
+    "comparisons": 2623122,
+    "global_line_crossings": {
+      "0": 2287063,
+      "1": 289165,
+      "2": 44754,
+      "3": 2005,
+      "4": 86,
+      "5": 46,
+      "6": 3
+    },
+    "kind_counts": {
+      "line_boundary": 282766,
+      "no_boundary_continuation": 2287063,
+      "paragraph_boundary": 53293
+    },
+    "kind_rates": {
+      "line_boundary": 0.10779750236550187,
+      "no_boundary_continuation": 0.8718858672985854,
+      "paragraph_boundary": 0.020316630335912703
+    },
+    "line_boundary_target_bytes": {
+      "0": 41142,
+      "1": 34561,
+      "2": 34561,
+      "3": 34561,
+      "4": 34555,
+      "5": 34534,
+      "6": 34473,
+      "7": 34379
+    },
+    "maximum_boundary_target_byte": 7,
+    "maximum_global_line_crossings": 6,
+    "maximum_paragraph_boundary_target_line": 1,
+    "maximum_paragraph_crossings": 4,
+    "maximum_same_paragraph_line_delta": 2,
+    "maximum_source_byte": 103,
+    "maximum_target_byte": 111,
+    "paragraph_boundary_target_bytes": {
+      "0": 7018,
+      "1": 6637,
+      "2": 6637,
+      "3": 6625,
+      "4": 6609,
+      "5": 6597,
+      "6": 6589,
+      "7": 6581
+    },
+    "paragraph_boundary_target_lines": {
+      "0": 53237,
+      "1": 56
+    },
+    "paragraph_crossings": {
+      "0": 2569829,
+      "1": 50996,
+      "2": 2203,
+      "3": 82,
+      "4": 12
+    },
+    "same_paragraph_line_deltas": {
+      "1": 282584,
+      "2": 182
+    }
+  }
+}

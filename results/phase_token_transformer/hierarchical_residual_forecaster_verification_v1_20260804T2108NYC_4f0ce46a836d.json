@@ -1,0 +1,39 @@
+{
+  "absolute_marginal_normalization_max_errors": [
+    1.1920928955078125e-07,
+    1.1920928955078125e-07,
+    1.1920928955078125e-07,
+    5.960464477539063e-08
+  ],
+  "absolute_tied_moment_widths": [
+    2,
+    2,
+    4,
+    8
+  ],
+  "author": "Carter Schonwald",
+  "contracted_probe_radius": 0.9236942529678345,
+  "contraction_rotation_equivariance_max_error": 2.9802322387695312e-08,
+  "cross_branch_hybrid_rejected": true,
+  "deterministic_absolute_projection_exact": true,
+  "exhaustive_branch_counts": [
+    1,
+    64,
+    512
+  ],
+  "exhaustive_transition_paths": 577,
+  "horizon": 8,
+  "joint_map_not_branch_map": true,
+  "joint_probability_normalization_max_error": 0.0,
+  "loss_scaling_status": "raw proper joint NLL defined; auxiliary-weight calibration intentionally not chosen in the prototype",
+  "out_of_support_index_rejected": true,
+  "parameter_match_target": 3108,
+  "parameters": 3108,
+  "prototype_version": 1,
+  "same_line_nontranslation_rejected": true,
+  "self_test": "passed",
+  "transition_roundtrip_exact": true,
+  "zero_bias_recovery_gradient_l1": 2.393993616104126,
+  "zero_hidden_recovery_gradient_l1": 2.2578341960906982,
+  "zero_launch_logit_span": 0.2572478950023651
+}

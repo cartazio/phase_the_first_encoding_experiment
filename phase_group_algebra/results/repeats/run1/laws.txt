@@ -1,0 +1,8 @@
+CRT codepoint roundtrip: PASS
+pure bind/unbind: PASS
+finite difference support law: PASS
+exact sparse mixture distinction: PASS
+three coordinate-character witness collision distance: 0
+full exact spectrum different coordinates: 1122600 / 1133927
+full Unicode-torus NTT convolution equals sparse convolution: PASS
+finite difference becomes pointwise character multiplier: PASS

@@ -1,0 +1,13 @@
+metric,value
+unicode_group_size,1133927
+unicode_dense_state_bytes_fp32,4535708
+unicode_sparse_pure_bytes_nominal,8
+coordinate_character_collision_distance,0
+full_spectrum_different_coordinates,1122600
+ntt_forward_left_seconds,0.0804276870000000116
+ntt_forward_right_seconds,0.0887290560000000006
+ntt_pointwise_seconds,0.000830545000000000025
+ntt_inverse_seconds,0.0893788969999999988
+ntt_total_convolution_seconds,0.259366184999999971
+sparse_reference_support,16270
+openmp_threads,5
