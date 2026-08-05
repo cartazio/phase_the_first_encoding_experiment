@@ -442,6 +442,7 @@ def run(
     output: Path,
     resume: Path | None,
     target_steps: int | None = None,
+    evaluate_resume: bool = False,
 ) -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("this experiment requires CUDA; a CPU fallback would answer a different question")
@@ -561,6 +562,18 @@ def run(
     with output.open("a", encoding="utf-8") as log:
         log.write(json.dumps(metadata, sort_keys=True) + "\n")
         log.flush()
+        if evaluate_resume:
+            if resume is None:
+                raise ValueError("--evaluate-resume requires --resume")
+            checkpoint_record = {
+                "event": "checkpoint_evaluation",
+                "step": first_step,
+                "validation_bpb": evaluate(model, iid_validation, config, device),
+                "ood_validation_bpb": evaluate(model, ood_validation, config, device),
+            }
+            log.write(json.dumps(checkpoint_record, sort_keys=True) + "\n")
+            log.flush()
+            print(json.dumps(checkpoint_record, sort_keys=True), flush=True)
         for step in range(first_step, terminal_step):
             rate = learning_rate(config, step)
             for group in optimizer.param_groups:
@@ -679,6 +692,11 @@ def arguments() -> argparse.Namespace:
         type=int,
         help="continue a checkpoint beyond its original schedule horizon at the terminal LR",
     )
+    parser.add_argument(
+        "--evaluate-resume",
+        action="store_true",
+        help="evaluate restored weights before performing another optimizer update",
+    )
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args()
 
@@ -709,7 +727,15 @@ def main() -> None:
     corpus = args.corpus or root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
     spans = args.spans or root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
     output = args.output or root / "logs" / "evil_paired_phase_lm.jsonl"
-    run(config, corpus, spans, output, args.resume, args.target_steps)
+    run(
+        config,
+        corpus,
+        spans,
+        output,
+        args.resume,
+        args.target_steps,
+        args.evaluate_resume,
+    )
 
 
 if __name__ == "__main__":
