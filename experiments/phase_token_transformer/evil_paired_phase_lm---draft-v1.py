@@ -48,6 +48,9 @@ class Config:
     eval_batches: int = 64
     checkpoint_interval: int = 1_000
     timing_warmup_updates: int = 3
+    iid_validation_fraction: float = 0.05
+    iid_validation_segments_per_document: int = 4
+    score_test: bool = False
     compile_model: bool = True
     dtype: str = "bfloat16"
 
@@ -63,11 +66,102 @@ class Span(NamedTuple):
     document_id: str
 
 
+class Segment(NamedTuple):
+    start: int
+    end: int
+    document_index: int
+    document_offset: int
+
+
+class CorpusPartitions(NamedTuple):
+    train: list[Segment]
+    iid_validation: list[Segment]
+    ood_validation: list[Segment]
+    test: list[Segment]
+
+
 def parse_spans(path: Path) -> list[Span]:
     with path.open("r", encoding="utf-8", newline="") as handle:
         lines = (line for line in handle if not line.startswith("#"))
         rows = csv.reader(lines, delimiter="\t")
         return [Span(row[0], int(row[1]), int(row[2]), row[3]) for row in rows]
+
+
+def whole_document_segment(span: Span, document_index: int) -> Segment:
+    return Segment(span.start, span.end, document_index, 0)
+
+
+def partition_corpus(
+    spans: list[Span],
+    sequence_length: int,
+    validation_fraction: float,
+    validation_segments_per_document: int,
+) -> CorpusPartitions:
+    """Carve guarded IID holdouts from every training document.
+
+    Holdouts are spread evenly through each writing.  A sequence-length guard on
+    both sides is excluded from training, so no training context or target can
+    overlap an IID validation byte.
+    """
+    if not 0.0 < validation_fraction < 0.5:
+        raise ValueError("IID validation fraction must be between zero and one half")
+    if validation_segments_per_document < 1:
+        raise ValueError("IID validation needs at least one segment per document")
+
+    train: list[Segment] = []
+    iid_validation: list[Segment] = []
+    ood_validation: list[Segment] = []
+    test: list[Segment] = []
+    guard = sequence_length
+
+    for document_index, span in enumerate(spans):
+        if span.split == "val":
+            ood_validation.append(whole_document_segment(span, document_index))
+            continue
+        if span.split == "test":
+            test.append(whole_document_segment(span, document_index))
+            continue
+        if span.split != "train":
+            raise ValueError(f"unknown corpus split {span.split!r}")
+
+        document_length = span.end - span.start
+        holdout_length = max(
+            sequence_length + 1,
+            int(document_length * validation_fraction / validation_segments_per_document),
+        )
+        minimum_required = validation_segments_per_document * (holdout_length + 2 * guard)
+        if document_length <= minimum_required:
+            raise ValueError(f"training document {span.document_id} is too short for guarded holdouts")
+
+        holdouts: list[tuple[int, int]] = []
+        for index in range(validation_segments_per_document):
+            center = (2 * index + 1) * document_length // (2 * validation_segments_per_document)
+            local_start = max(guard, min(center - holdout_length // 2, document_length - guard - holdout_length))
+            local_end = local_start + holdout_length
+            holdouts.append((local_start, local_end))
+            iid_validation.append(
+                Segment(
+                    span.start + local_start,
+                    span.start + local_end,
+                    document_index,
+                    local_start,
+                )
+            )
+
+        cursor = 0
+        for local_start, local_end in holdouts:
+            training_end = local_start - guard
+            if training_end - cursor > sequence_length + 1:
+                train.append(
+                    Segment(span.start + cursor, span.start + training_end, document_index, cursor)
+                )
+            cursor = local_end + guard
+        if document_length - cursor > sequence_length + 1:
+            train.append(Segment(span.start + cursor, span.end, document_index, cursor))
+
+    if not train or not iid_validation or not ood_validation or not test:
+        raise ValueError("corpus partition is missing a required component")
+    return CorpusPartitions(train, iid_validation, ood_validation, test)
 
 
 class DocumentSampler:
@@ -76,48 +170,57 @@ class DocumentSampler:
     def __init__(
         self,
         corpus: bytes,
-        spans: list[Span],
-        split: str,
+        segments: list[Segment],
+        label: str,
         sequence_length: int,
         device: torch.device,
         seed: int,
     ) -> None:
-        selected = [(index, span) for index, span in enumerate(spans) if span.split == split]
-        if not selected:
-            raise ValueError(f"no documents for split {split!r}")
+        if not segments:
+            raise ValueError(f"no segments for {label!r}")
         documents = [
-            torch.tensor(list(corpus[span.start : span.end]), dtype=torch.uint8)
-            for _, span in selected
+            torch.tensor(list(corpus[segment.start : segment.end]), dtype=torch.uint8)
+            for segment in segments
         ]
         minimum = min(document.numel() for document in documents)
         if minimum <= sequence_length:
-            raise ValueError(f"shortest {split} document has only {minimum} bytes")
+            raise ValueError(f"shortest {label} segment has only {minimum} bytes")
         maximum = max(document.numel() for document in documents)
         padded = torch.zeros((len(documents), maximum), dtype=torch.uint8)
         for index, document in enumerate(documents):
             padded[index, : document.numel()] = document
         self.documents = padded.to(device)
         self.lengths = torch.tensor([d.numel() for d in documents], device=device)
-        self.global_document = torch.tensor([index for index, _ in selected], device=device)
-        self.document_count = len(documents)
+        self.global_document = torch.tensor([segment.document_index for segment in segments], device=device)
+        self.document_offset = torch.tensor([segment.document_offset for segment in segments], device=device)
+        available = self.lengths - sequence_length - 1
+        self.segment_probability = available / available.sum()
+        self.segment_count = len(documents)
         self.sequence_length = sequence_length
         self.device = device
+        self.seed = seed
         self.generator = torch.Generator(device=device).manual_seed(seed)
 
     def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        doc = torch.randint(
-            self.document_count,
-            (batch_size,),
+        segment = torch.multinomial(
+            self.segment_probability,
+            batch_size,
+            replacement=True,
             generator=self.generator,
-            device=self.device,
         )
-        available = self.lengths[doc] - self.sequence_length - 1
+        available = self.lengths[segment] - self.sequence_length - 1
         unit = torch.rand(batch_size, generator=self.generator, device=self.device)
         start = torch.floor(unit * available).to(torch.long)
         offsets = torch.arange(self.sequence_length + 1, device=self.device)
-        positions = start[:, None] + offsets[None, :]
-        tokens = self.documents[doc[:, None], positions].to(torch.long)
-        return tokens[:, :-1], tokens[:, 1:], positions[:, :-1], self.global_document[doc]
+        segment_position = start[:, None] + offsets[None, :]
+        tokens = self.documents[segment[:, None], segment_position].to(torch.long)
+        document_position = self.document_offset[segment, None] + segment_position
+        return (
+            tokens[:, :-1],
+            tokens[:, 1:],
+            document_position[:, :-1],
+            self.global_document[segment],
+        )
 
 
 def pair_view(x: Tensor) -> Tensor:
@@ -294,7 +397,7 @@ def evaluate(
 ) -> float:
     model.eval()
     state = sampler.generator.get_state()
-    sampler.generator.manual_seed(config.seed + 2)
+    sampler.generator.manual_seed(sampler.seed)
     total = torch.zeros((), device=device)
     for _ in range(config.eval_batches):
         x, y, position, document = sampler.sample(config.batch_size)
@@ -343,10 +446,34 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
 
     corpus = corpus_path.read_bytes()
     spans = parse_spans(spans_path)
-    train_spans = [span for span in spans if span.split == "train"]
-    validation_spans = [span for span in spans if span.split == "val"]
-    train = DocumentSampler(corpus, spans, "train", config.sequence_length, device, config.seed + 1)
-    validation = DocumentSampler(corpus, spans, "val", config.sequence_length, device, config.seed + 2)
+    partitions = partition_corpus(
+        spans,
+        config.sequence_length,
+        config.iid_validation_fraction,
+        config.iid_validation_segments_per_document,
+    )
+    train = DocumentSampler(
+        corpus, partitions.train, "train", config.sequence_length, device, config.seed + 1
+    )
+    iid_validation = DocumentSampler(
+        corpus,
+        partitions.iid_validation,
+        "IID validation",
+        config.sequence_length,
+        device,
+        config.seed + 2,
+    )
+    ood_validation = DocumentSampler(
+        corpus,
+        partitions.ood_validation,
+        "OOD validation",
+        config.sequence_length,
+        device,
+        config.seed + 3,
+    )
+    test = DocumentSampler(
+        corpus, partitions.test, "test", config.sequence_length, device, config.seed + 4
+    )
     document_count = len(spans)
 
     raw_model = ByteLanguageModel(config, document_count).to(device)
@@ -359,7 +486,7 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
     )
     first_step = 0
     if resume is not None:
-        checkpoint = torch.load(resume, map_location=device, weights_only=False)
+        checkpoint = torch.load(resume, map_location="cpu", weights_only=False)
         if checkpoint["config"] != asdict(config):
             raise ValueError("resume config differs from checkpoint config")
         raw_model.load_state_dict(checkpoint["model"])
@@ -406,8 +533,11 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
         "targets_per_update": config.targets_per_update,
         "compile_seconds": compile_seconds,
         "timing_warmup_seconds": timing_warmup_seconds,
-        "train_documents": [span.document_id for span in train_spans],
-        "validation_documents": [span.document_id for span in validation_spans],
+        "train_documents": [span.document_id for span in spans if span.split == "train"],
+        "iid_validation_segments": len(partitions.iid_validation),
+        "iid_validation_bytes": sum(segment.end - segment.start for segment in partitions.iid_validation),
+        "ood_validation_documents": [span.document_id for span in spans if span.split == "val"],
+        "test_documents": [span.document_id for span in spans if span.split == "test"],
         "device": torch.cuda.get_device_name(),
     }
     with output.open("a", encoding="utf-8") as log:
@@ -435,21 +565,28 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
                 completed == 1 or completed % config.eval_interval == 0 or completed == config.steps
             )
             if should_evaluate:
-                validation_bpb = evaluate(model, validation, config, device)
+                validation_bpb = evaluate(model, iid_validation, config, device)
+                ood_validation_bpb = evaluate(model, ood_validation, config, device)
                 record = {
                     "event": "measurement",
                     "step": completed,
                     "train_bpb": loss.float().item() / math.log(2.0),
                     "validation_bpb": validation_bpb,
+                    "ood_validation_bpb": ood_validation_bpb,
                     "gradient_norm": float(gradient_norm),
                     "learning_rate": rate,
                     "training_seconds": training_seconds,
                     "literal_seconds": time.perf_counter() - literal_started,
                     "experiment_seconds": time.perf_counter() - experiment_started,
                     "targets_seen": completed * config.targets_per_update,
-                    "targets_per_training_second": completed * config.targets_per_update / training_seconds,
+                    "updates_this_process": completed - first_step,
+                    "targets_per_training_second": (
+                        (completed - first_step) * config.targets_per_update / training_seconds
+                    ),
                     "peak_memory_bytes": torch.cuda.max_memory_allocated(),
                 }
+                if completed == config.steps and config.score_test:
+                    record["test_bpb"] = evaluate(model, test, config, device)
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)
@@ -478,6 +615,19 @@ def self_test() -> None:
     logits = model(tokens, positions, documents)
     assert logits.shape == (2, 8, 256)
     assert all(not parameter.is_complex() for parameter in model.parameters())
+    synthetic_spans = [
+        Span("train", 0, 10_000, "train-a"),
+        Span("train", 10_000, 22_000, "train-b"),
+        Span("val", 22_000, 24_000, "ood"),
+        Span("test", 24_000, 26_000, "test"),
+    ]
+    partitions = partition_corpus(synthetic_spans, 8, 0.05, 4)
+    assert len(partitions.iid_validation) == 8
+    assert {segment.document_index for segment in partitions.iid_validation} == {0, 1}
+    for training in partitions.train:
+        for validation in partitions.iid_validation:
+            if training.document_index == validation.document_index:
+                assert training.end + 8 <= validation.start or validation.end + 8 <= training.start
     print("self-test passed")
 
 
@@ -495,6 +645,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--eval-interval", type=int, default=250)
     parser.add_argument("--eval-batches", type=int, default=64)
     parser.add_argument("--checkpoint-interval", type=int, default=1_000)
+    parser.add_argument(
+        "--score-test",
+        action="store_true",
+        help="score the sealed test writing at the terminal step",
+    )
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16")
     parser.add_argument("--corpus", type=Path)
@@ -524,11 +679,12 @@ def main() -> None:
         eval_interval=args.eval_interval,
         eval_batches=args.eval_batches,
         checkpoint_interval=args.checkpoint_interval,
+        score_test=args.score_test,
         compile_model=not args.no_compile,
         dtype=args.dtype,
     )
-    corpus = args.corpus or root / "data" / "phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt"
-    spans = args.spans or root / "data" / "phase_prose_spans_v1_20260804T134524NYC_ef78f25860ae.tsv"
+    corpus = args.corpus or root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
+    spans = args.spans or root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
     output = args.output or root / "logs" / "evil_paired_phase_lm.jsonl"
     run(config, corpus, spans, output, args.resume)
 
