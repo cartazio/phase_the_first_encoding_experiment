@@ -73,6 +73,11 @@ ARCHITECTURE_KEY = "phase_scalar_hybrid.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
 
 
+class InitializationFlavor(str, Enum):
+    BASELINE = "baseline"
+    WILD = "wild"
+
+
 @dataclass(frozen=True)
 class Config:
     seed: int = 20260804
@@ -102,6 +107,7 @@ class Config:
     coordinate_arc_width: float = 0.5 * math.pi
     phase_attention_max_step: float = 0.125 * math.pi
     phase_mlp_max_step: float = 0.125 * math.pi
+    initialization: str = InitializationFlavor.BASELINE.value
 
     @property
     def targets_per_update(self) -> int:
@@ -456,12 +462,20 @@ class MixedPhaseScalarDecoder(nn.Module):
 
     def __init__(
         self,
+        config: Config,
         layout: ResidualLayout,
         token_codebook: Tensor,
     ) -> None:
         super().__init__()
-        prototypes = torch.zeros(256, layout.phase_dimensions, dtype=torch.float32)
-        prototypes[:, layout.banks.token_slice] = token_codebook
+        if config.initialization == InitializationFlavor.BASELINE.value:
+            prototypes = torch.zeros(256, layout.phase_dimensions, dtype=torch.float32)
+            prototypes[:, layout.banks.token_slice] = token_codebook
+        elif config.initialization == InitializationFlavor.WILD.value:
+            prototypes = torch.empty(
+                256, layout.phase_dimensions, dtype=torch.float32
+            ).uniform_(-math.pi, math.pi)
+        else:
+            raise ValueError(f"unknown initialization flavor {config.initialization!r}")
         self.phase_prototypes = nn.Parameter(prototypes)
         self.phase_logit_scale = nn.Parameter(torch.tensor(0.01, dtype=torch.float32))
         self.scalar_output = nn.Linear(layout.scalar_dimensions, 256, bias=False)
@@ -498,14 +512,20 @@ class PhaseScalarHybridByteLanguageModel(nn.Module):
         )
         self.final_scalar_norm = nn.RMSNorm(self.layout.scalar_dimensions)
         self.decoder = MixedPhaseScalarDecoder(
-            self.layout, self.input_embedding.token_codebook
+            config, self.layout, self.input_embedding.token_codebook
         )
         self.apply(self._initialize_euclidean)
 
-    @staticmethod
-    def _initialize_euclidean(module: nn.Module) -> None:
+    def _initialize_euclidean(self, module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if self.config.initialization == InitializationFlavor.BASELINE.value:
+                nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            elif self.config.initialization == InitializationFlavor.WILD.value:
+                nn.init.xavier_normal_(module.weight, gain=math.sqrt(2.0))
+            else:
+                raise ValueError(
+                    f"unknown initialization flavor {self.config.initialization!r}"
+                )
             bias = cast(nn.Parameter | None, module.bias)
             if bias is not None:
                 nn.init.zeros_(bias)
@@ -1009,7 +1029,11 @@ def run(
             raise ValueError("checkpoint belongs to a different architecture")
         if checkpoint.get("architecture_schema_version") != ARCHITECTURE_SCHEMA_VERSION:
             raise ValueError("checkpoint architecture schema differs")
-        if checkpoint["config"] != asdict(config):
+        checkpoint_config = dict(checkpoint["config"])
+        checkpoint_config.setdefault(
+            "initialization", InitializationFlavor.BASELINE.value
+        )
+        if checkpoint_config != asdict(config):
             raise ValueError("resume config differs from checkpoint config")
         raw_model.load_state_dict(checkpoint["model"])
         raw_model.retract_phase_parameters_()
@@ -1359,6 +1383,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--packing-candidate-factor", type=int, default=4)
     parser.add_argument("--packing-hemisphere-margin", type=float, default=0.01)
     parser.add_argument("--coordinate-arc-width", type=float, default=0.5 * math.pi)
+    parser.add_argument(
+        "--initialization",
+        choices=tuple(flavor.value for flavor in InitializationFlavor),
+        default=InitializationFlavor.BASELINE.value,
+    )
     parser.add_argument("--score-test", action="store_true")
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument(
@@ -1398,6 +1427,7 @@ def main() -> None:
         packing_candidate_factor=args.packing_candidate_factor,
         packing_hemisphere_margin=args.packing_hemisphere_margin,
         coordinate_arc_width=args.coordinate_arc_width,
+        initialization=args.initialization,
     )
     corpus = args.corpus or (
         root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"

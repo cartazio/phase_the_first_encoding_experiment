@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import unittest
+from dataclasses import replace
 from typing import cast
 
 import torch
@@ -123,6 +124,40 @@ class PhaseScalarHybridLaws(unittest.TestCase):
             phase_per_head = layout.phase_dimensions // config.heads
             scalar_per_head = layout.scalar_dimensions // config.heads
             self.assertLessEqual(abs(phase_per_head - 2 * scalar_per_head), 1)
+
+    def test_wild_initialization_is_full_circle_fan_aware_and_finite(self) -> None:
+        wild_config = replace(
+            self.config,
+            initialization=MODULE.InitializationFlavor.WILD.value,
+        )
+        torch.manual_seed(19)
+        model = MODULE.PhaseScalarHybridByteLanguageModel(wild_config, document_count=5)
+        prototypes = model.decoder.phase_prototypes.detach()
+        resultant = torch.hypot(
+            prototypes.sin().mean(),
+            prototypes.cos().mean(),
+        )
+        self.assertLess(float(resultant), 0.05)
+        self.assertLess(float(prototypes.min()), -3.0)
+        self.assertGreater(float(prototypes.max()), 3.0)
+        self.assertGreater(
+            float(model.decoder.scalar_output.weight.detach().std()), 0.1
+        )
+
+        decoded = model(self.tokens, self.positions, self.documents)
+        loss = F.cross_entropy(
+            decoded.total.flatten(0, 1),
+            torch.randint(256, (self.tokens.numel(),)),
+        )
+        loss.backward()
+        self.assertTrue(bool(torch.isfinite(loss)))
+        self.assertTrue(
+            all(
+                parameter.grad is not None
+                and bool(torch.isfinite(parameter.grad).all())
+                for parameter in model.parameters()
+            )
+        )
 
     def test_forward_backward_is_finite_and_phase_retracts(self) -> None:
         model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
