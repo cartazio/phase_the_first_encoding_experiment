@@ -44,6 +44,55 @@ class PreparedContributionAdjustedL1:
     measurement: ContributionAdjustedL1Measurement
 
 
+@dataclass(frozen=True)
+class MatrixL2Measurement:
+    raw_penalty: float
+    raw_gradient_norm: float
+    parameter_count: int
+
+
+class MatrixL2:
+    """Ordinary quadratic pressure on matrix weights only.
+
+    The penalty is ``0.5 * sum(w**2)`` and its raw gradient is exactly ``w``.
+    Gains and biases are excluded by the same semantic partition used by the
+    contribution-adjusted pressure.
+    """
+
+    def __init__(self, parameters: Iterable[nn.Parameter]) -> None:
+        self.parameters = tuple(
+            parameter for parameter in parameters if parameter.ndim >= 2
+        )
+        if not self.parameters:
+            raise ValueError("matrix L2 requires a matrix parameter")
+
+    @torch.no_grad()
+    def measure(self) -> MatrixL2Measurement:
+        device = self.parameters[0].device
+        reductions = torch.zeros(2, device=device, dtype=torch.float64)
+        parameter_count = 0
+        for parameter in self.parameters:
+            square_sum = parameter.detach().double().square().sum()
+            reductions[0] += 0.5 * square_sum
+            reductions[1] += square_sum
+            parameter_count += parameter.numel()
+        raw_penalty, gradient_square_sum = cast(list[float], reductions.cpu().tolist())
+        return MatrixL2Measurement(
+            raw_penalty=raw_penalty,
+            raw_gradient_norm=math.sqrt(gradient_square_sum),
+            parameter_count=parameter_count,
+        )
+
+    @torch.no_grad()
+    def apply_penalty_gradient(self, lambda_value: float) -> None:
+        if lambda_value < 0.0:
+            raise ValueError("lambda cannot be negative")
+        for parameter in self.parameters:
+            if parameter.grad is None:
+                raise ValueError("every regularized matrix requires a gradient")
+            parameter.grad.add_(parameter.detach(), alpha=lambda_value)
+
+
 class GradientNormRatioController:
     """Bounded gain control over a finite-window log gradient-norm ratio."""
 

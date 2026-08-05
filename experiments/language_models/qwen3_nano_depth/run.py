@@ -25,6 +25,7 @@ from torch.utils.tensorboard.writer import SummaryWriter
 from phase_the_first.contribution_adjusted_l1 import (
     ContributionAdjustedL1,
     GradientNormRatioController,
+    MatrixL2,
 )
 from phase_the_first.line_search import select_sgd_line_search_candidate
 from phase_the_first.perturbation import select_gaussian_update_candidate
@@ -200,6 +201,7 @@ def save_checkpoint(
     sampler: DocumentSampler,
     contribution_regularizer: ContributionAdjustedL1 | None,
     gradient_ratio_controller: GradientNormRatioController | None,
+    l2_gradient_ratio_controller: GradientNormRatioController | None,
     completed_step: int,
 ) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -222,6 +224,11 @@ def save_checkpoint(
                 None
                 if gradient_ratio_controller is None
                 else gradient_ratio_controller.state_dict()
+            ),
+            "l2_gradient_norm_ratio_controller": (
+                None
+                if l2_gradient_ratio_controller is None
+                else l2_gradient_ratio_controller.state_dict()
             ),
         },
         temporary,
@@ -246,13 +253,18 @@ def run(
     if config.optimizer_kind not in {
         "adamw",
         "adamw_contribution_adjusted_l1",
+        "adamw_contribution_adjusted_l1_plus_l2",
         "sgd_line_search",
     }:
         raise ValueError(f"unknown optimizer kind: {config.optimizer_kind}")
     if config.optimizer_kind == "sgd_line_search" and perturbations_enabled:
         raise ValueError("SGD line search and Gaussian perturbations are separate arms")
-    contribution_regularization_enabled = (
-        config.optimizer_kind == "adamw_contribution_adjusted_l1"
+    contribution_regularization_enabled = config.optimizer_kind in {
+        "adamw_contribution_adjusted_l1",
+        "adamw_contribution_adjusted_l1_plus_l2",
+    }
+    l2_regularization_enabled = (
+        config.optimizer_kind == "adamw_contribution_adjusted_l1_plus_l2"
     )
     if contribution_regularization_enabled and perturbations_enabled:
         raise ValueError(
@@ -314,7 +326,11 @@ def run(
 
     architecture = model_config(config)
     raw_model = Qwen3NanoByteLanguageModel(architecture, len(spans)).to(device)
-    if config.optimizer_kind in {"adamw", "adamw_contribution_adjusted_l1"}:
+    if config.optimizer_kind in {
+        "adamw",
+        "adamw_contribution_adjusted_l1",
+        "adamw_contribution_adjusted_l1_plus_l2",
+    }:
         optimizer: torch.optim.Optimizer = torch.optim.AdamW(
             optimizer_groups(
                 raw_model,
@@ -342,6 +358,15 @@ def run(
             history_length=config.controller_history_length,
         )
         if contribution_regularization_enabled
+        else None
+    )
+    l2_regularizer = MatrixL2(parameters) if l2_regularization_enabled else None
+    l2_gradient_ratio_controller = (
+        GradientNormRatioController(
+            target_ratio=config.regularizer_gradient_ratio_target,
+            history_length=config.controller_history_length,
+        )
+        if l2_regularization_enabled
         else None
     )
     model: nn.Module = raw_model
@@ -389,6 +414,9 @@ def run(
     regularization_scale = 0.0
     latest_applied_regularization_coefficient = 0.0
     latest_task_gradient_norm = 0.0
+    latest_l2_measurement = None
+    latest_l2_gradient_ratio = 0.0
+    latest_applied_l2_coefficient = 0.0
     started = time.perf_counter()
     with (
         output_path.open("x", encoding="utf-8") as log,
@@ -406,12 +434,18 @@ def run(
             )
             rate = (
                 learning_rate(config, step)
-                if config.optimizer_kind in {"adamw", "adamw_contribution_adjusted_l1"}
+                if config.optimizer_kind
+                in {
+                    "adamw",
+                    "adamw_contribution_adjusted_l1",
+                    "adamw_contribution_adjusted_l1_plus_l2",
+                }
                 else line_search_center_step
             )
             if config.optimizer_kind in {
                 "adamw",
                 "adamw_contribution_adjusted_l1",
+                "adamw_contribution_adjusted_l1_plus_l2",
             }:
                 for group in optimizer.param_groups:
                     group["lr"] = rate
@@ -472,10 +506,28 @@ def run(
                     * latest_regularizer_measurement.raw_gradient_norm
                     / max(latest_task_gradient_norm, 1.0e-30)
                 )
+                if l2_regularizer is not None:
+                    if l2_gradient_ratio_controller is None:
+                        raise AssertionError("matrix L2 requires its controller")
+                    latest_l2_measurement = l2_regularizer.measure()
+                    l2_gradient_ratio_controller.update(
+                        latest_l2_measurement.raw_gradient_norm,
+                        latest_task_gradient_norm,
+                    )
+                    latest_applied_l2_coefficient = (
+                        regularization_scale * l2_gradient_ratio_controller.lambda_value
+                    )
+                    latest_l2_gradient_ratio = (
+                        latest_applied_l2_coefficient
+                        * latest_l2_measurement.raw_gradient_norm
+                        / max(latest_task_gradient_norm, 1.0e-30)
+                    )
                 contribution_regularizer.apply_penalty_gradient(
                     prepared_regularizer,
                     latest_applied_regularization_coefficient,
                 )
+                if l2_regularizer is not None:
+                    l2_regularizer.apply_penalty_gradient(latest_applied_l2_coefficient)
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 raw_model.parameters(), config.gradient_clip
             )
@@ -487,6 +539,7 @@ def run(
             if config.optimizer_kind in {
                 "adamw",
                 "adamw_contribution_adjusted_l1",
+                "adamw_contribution_adjusted_l1_plus_l2",
             }:
                 optimizer.step()
             else:
@@ -529,6 +582,44 @@ def run(
                     "line_search/next_center_step": line_search_center_step,
                     "line_search/selected_candidate": line_search.selected_candidate,
                     "line_search/zero_step_rate": line_search_record["zero_step_rate"],
+                }.items():
+                    dashboard.add_scalar(tag, value, completed)
+
+            if latest_l2_measurement is not None:
+                if l2_gradient_ratio_controller is None:
+                    raise AssertionError(
+                        "matrix L2 measurement requires its controller"
+                    )
+                l2_record = {
+                    "event": "matrix_l2",
+                    "step": completed,
+                    "base_coefficient": l2_gradient_ratio_controller.lambda_value,
+                    "applied_coefficient": latest_applied_l2_coefficient,
+                    "regularization_scale": regularization_scale,
+                    "measured_penalty_gradient_ratio": latest_l2_gradient_ratio,
+                    "target_penalty_gradient_ratio": (
+                        regularization_scale * l2_gradient_ratio_controller.target_ratio
+                    ),
+                    "raw_penalty": latest_l2_measurement.raw_penalty,
+                    "raw_penalty_gradient_norm": (
+                        latest_l2_measurement.raw_gradient_norm
+                    ),
+                    "task_gradient_norm": latest_task_gradient_norm,
+                }
+                log.write(json.dumps(l2_record, sort_keys=True) + "\n")
+                for tag, value in {
+                    "matrix_l2/base_coefficient": (
+                        l2_gradient_ratio_controller.lambda_value
+                    ),
+                    "matrix_l2/applied_coefficient": latest_applied_l2_coefficient,
+                    "matrix_l2/penalty_gradient_ratio": latest_l2_gradient_ratio,
+                    "matrix_l2/target_penalty_gradient_ratio": (
+                        regularization_scale * l2_gradient_ratio_controller.target_ratio
+                    ),
+                    "matrix_l2/raw_penalty": latest_l2_measurement.raw_penalty,
+                    "matrix_l2/raw_penalty_gradient_norm": (
+                        latest_l2_measurement.raw_gradient_norm
+                    ),
                 }.items():
                     dashboard.add_scalar(tag, value, completed)
             torch.cuda.synchronize()
@@ -673,6 +764,12 @@ def run(
                     "regularizer_penalty_gradient_ratio": (
                         latest_regularizer_gradient_ratio
                     ),
+                    "l2_base_coefficient": (
+                        0.0
+                        if l2_gradient_ratio_controller is None
+                        else l2_gradient_ratio_controller.lambda_value
+                    ),
+                    "l2_penalty_gradient_ratio": latest_l2_gradient_ratio,
                     "training_seconds": training_seconds,
                     "perturbation_seconds": perturbation_seconds,
                     "perturbation_trials": perturbation_trials,
@@ -711,6 +808,7 @@ def run(
                     train,
                     contribution_regularizer,
                     gradient_ratio_controller,
+                    l2_gradient_ratio_controller,
                     completed,
                 )
                 checkpoint_record = {
@@ -736,6 +834,7 @@ def arguments() -> argparse.Namespace:
         choices=(
             "adamw",
             "adamw_contribution_adjusted_l1",
+            "adamw_contribution_adjusted_l1_plus_l2",
             "sgd_line_search",
         ),
         default="adamw",

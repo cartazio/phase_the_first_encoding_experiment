@@ -10,8 +10,25 @@ from torch import nn
 from phase_the_first.contribution_adjusted_l1 import (
     ContributionAdjustedL1,
     GradientNormRatioController,
+    MatrixL2,
     normalized_hamming,
 )
+
+
+def test_matrix_l2_reports_and_applies_quadratic_gradient() -> None:
+    matrix = nn.Parameter(torch.tensor([[3.0, 4.0]]))
+    bias = nn.Parameter(torch.tensor([12.0]))
+    regularizer = MatrixL2((matrix, bias))
+    matrix.grad = torch.zeros_like(matrix)
+
+    measurement = regularizer.measure()
+    regularizer.apply_penalty_gradient(0.25)
+
+    assert measurement.raw_penalty == pytest.approx(12.5)
+    assert measurement.raw_gradient_norm == pytest.approx(5.0)
+    assert measurement.parameter_count == 2
+    torch.testing.assert_close(matrix.grad, torch.tensor([[0.75, 1.0]]))
+    assert bias.grad is None
 
 
 def test_microbatch_energy_survives_opposing_gradient_cancellation() -> None:
