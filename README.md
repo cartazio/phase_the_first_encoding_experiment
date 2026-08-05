@@ -7,36 +7,26 @@ Run every Python command through `uv`; do not use bare `pip`, `python`, or
 
 ```bash
 # Fast architecture and gradient smoke test
-uv run --python 3.12 --with torch --with numpy \
-  experiments/phase_token_transformer/evil_phase_scalar_hybrid_lm---draft-v1.py \
-  --self-test
+uv run phase-the-first --self-test
 
 # Focused laws and tensor-contract tests
-uv run --python 3.12 --with torch --with numpy --with pytest \
-  pytest -q tests/test_phase_scalar_hybrid.py
+uv run pytest -q tests/test_phase_scalar_hybrid.py
 
 # Opt-in CUDA/Inductor BF16 forward-and-backward regression
-PHASE_CUDA_TESTS=1 uv run --python 3.12 --with torch --with numpy --with pytest \
-  pytest -q tests/test_phase_scalar_hybrid.py \
+PHASE_CUDA_TESTS=1 uv run pytest -q tests/test_phase_scalar_hybrid.py \
   -k cuda_inductor_bfloat16_backward_is_viable
 
-# Lint and formatting checks
-uvx ruff check \
-  experiments/phase_token_transformer/evil_phase_scalar_hybrid_lm---draft-v1.py \
-  tests/test_phase_scalar_hybrid.py
-uvx ruff format --check \
-  experiments/phase_token_transformer/evil_phase_scalar_hybrid_lm---draft-v1.py \
-  tests/test_phase_scalar_hybrid.py
+# Static and formatting checks
+uv run pyright
+uv run ruff check
+uv run ruff format --check
 
 # Default 10,000-update CUDA experiment
-uv run --python 3.12 --with torch --with numpy \
-  experiments/phase_token_transformer/evil_phase_scalar_hybrid_lm---draft-v1.py
+uv run phase-the-first
 ```
 
-`uv` caches environments and packages, so repeated runs reuse the expensive
-PyTorch installation. To reuse an existing Python environment that already has
-the desired CUDA build of PyTorch, replace `--python 3.12` with
-`--python /path/to/that/python`.
+`uv` creates the project environment from `pyproject.toml` and reuses its package
+cache, including the expensive PyTorch installation.
 
 ## Current experiment
 

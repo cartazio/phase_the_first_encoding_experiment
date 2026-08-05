@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fresh wall-clock experiment for an amplitude-free phase/scalar transformer.
+"""Amplitude-free phase/scalar transformer and its experiment runner.
 
 ``phase_scalar_hybrid.v0`` carries one logical residual with two distinct laws:
 literal S1 angles for the phase component and ordinary Euclidean addition for
@@ -7,9 +7,13 @@ the scalar component.  No radius or persistent amplitude is attached to a
 phase coordinate.  Input tokens enter only through four concatenated phase
 banks; the scalar component is exactly zero at the embedding boundary.
 
-This file deliberately does not add another arm to the older experiment
-runner.  Its types, optimizer geometry, provenance record, and checkpoints are
-owned by this architecture so the older arms remain byte-for-byte unchanged.
+Author: Carter Schonwald
+Architecture: ``phase_scalar_hybrid.v0``
+Schema version: 1
+Initial implementation: Git commit ``5d82be7``
+
+The module was first migrated intact so packaging changes remain separable
+from later algebra/model/corpus extractions.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ import os
 import random
 import subprocess
 import time
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
@@ -250,7 +255,7 @@ def chordal_distance_matrix(angles: Tensor) -> Tensor:
     return torch.sqrt(squared)
 
 
-def _greedy_farthest_code(candidates: Tensor, code_count: int, first: int) -> Tensor:
+def greedy_farthest_code(candidates: Tensor, code_count: int, first: int) -> Tensor:
     if code_count > candidates.shape[0]:
         raise ValueError("code count exceeds candidate count")
     lifted = phase_lift(candidates)
@@ -313,7 +318,7 @@ def gauge_hemisphere_maximin_codebook(
     candidates = torch.cat(accepted, dim=0)[:candidate_count]
     alignment = torch.cos(candidates).mean(dim=-1)
     first = int(torch.argmin(alignment))
-    return _greedy_farthest_code(candidates, code_count, first)
+    return greedy_farthest_code(candidates, code_count, first)
 
 
 def centered_arc_maximin_codebook(
@@ -330,11 +335,14 @@ def centered_arc_maximin_codebook(
         torch.rand(code_count * candidate_factor, dimensions, generator=generator) - 0.5
     ) * arc_width
     first = int(torch.argmax(candidates.square().sum(dim=-1)))
-    return _greedy_farthest_code(candidates, code_count, first)
+    return greedy_farthest_code(candidates, code_count, first)
 
 
 def tensor_content_hash(tensor: Tensor) -> str:
-    octets = tensor.detach().cpu().contiguous().view(torch.uint8).flatten().tolist()
+    octets = cast(
+        list[int],
+        tensor.detach().cpu().contiguous().view(torch.uint8).flatten().tolist(),
+    )
     payload = bytes(octets)
     return hashlib.sha3_256(payload).hexdigest()
 
@@ -748,8 +756,9 @@ class PhaseScalarHybridByteLanguageModel(nn.Module):
     def _initialize_euclidean(module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
-            if module.bias is not None:
-                nn.init.zeros_(module.bias)
+            bias = cast(nn.Parameter | None, module.bias)
+            if bias is not None:
+                nn.init.zeros_(bias)
 
     def embed(
         self, tokens: Tensor, position: Tensor, document: Tensor
@@ -794,8 +803,10 @@ def classify_parameters(model: nn.Module) -> list[ClassifiedParameter]:
     }
     classified: list[ClassifiedParameter] = []
     seen: set[int] = set()
-    for module_name, module in model.named_modules():
-        for local_name, parameter in module.named_parameters(recurse=False):
+    modules = cast(Iterator[tuple[str, nn.Module]], model.named_modules())
+    for module_name, module in modules:
+        direct_parameters = module.named_parameters(recurse=False)
+        for local_name, parameter in direct_parameters:
             identity = id(parameter)
             if identity in seen:
                 continue

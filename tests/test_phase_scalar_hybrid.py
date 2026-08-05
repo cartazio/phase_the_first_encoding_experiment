@@ -2,27 +2,15 @@
 
 from __future__ import annotations
 
-import importlib.util
 import math
 import os
-import sys
 import unittest
-from pathlib import Path
+from typing import cast
 
 import torch
 import torch.nn.functional as F
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "experiments"
-    / "phase_token_transformer"
-    / "evil_phase_scalar_hybrid_lm---draft-v1.py"
-)
-SPEC = importlib.util.spec_from_file_location("evil_phase_scalar_hybrid_lm", SOURCE)
-assert SPEC is not None and SPEC.loader is not None
-MODULE = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = MODULE
-SPEC.loader.exec_module(MODULE)
+from phase_the_first import phase_scalar_hybrid as MODULE
 
 
 class PhaseScalarHybridLaws(unittest.TestCase):
@@ -69,7 +57,7 @@ class PhaseScalarHybridLaws(unittest.TestCase):
         candidates = torch.tensor(
             ((0.0,), (0.5 * math.pi,), (math.pi,), (-0.5 * math.pi,))
         )
-        chosen = MODULE._greedy_farthest_code(candidates, code_count=3, first=0)
+        chosen = MODULE.greedy_farthest_code(candidates, code_count=3, first=0)
         expected = candidates[torch.tensor((0, 2, 1))]
         torch.testing.assert_close(chosen, expected, rtol=0, atol=0)
 
@@ -153,7 +141,7 @@ class PhaseScalarHybridLaws(unittest.TestCase):
         )
 
         state = model.embed(self.tokens, self.positions, self.documents)
-        block = model.blocks[0]
+        block = cast(MODULE.PhaseScalarBlock, model.blocks[0])
         observation = MODULE.observe_phase(state.phase)
         attention = block.phase_attention(state.phase, observation)
         self.assertLessEqual(
