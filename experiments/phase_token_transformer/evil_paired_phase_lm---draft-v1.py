@@ -435,7 +435,14 @@ def save_checkpoint(
     os.replace(temporary, path)
 
 
-def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resume: Path | None) -> None:
+def run(
+    config: Config,
+    corpus_path: Path,
+    spans_path: Path,
+    output: Path,
+    resume: Path | None,
+    target_steps: int | None = None,
+) -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("this experiment requires CUDA; a CPU fallback would answer a different question")
     device = torch.device("cuda")
@@ -497,6 +504,14 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
         random.setstate(checkpoint["python_rng"])
         train.generator.set_state(checkpoint["sampler_rng"])
 
+    terminal_step = config.steps if target_steps is None else target_steps
+    if target_steps is not None and resume is None:
+        raise ValueError("--target-steps is only valid when continuing a checkpoint")
+    if terminal_step < first_step:
+        raise ValueError(
+            f"terminal step {terminal_step} precedes checkpoint step {first_step}"
+        )
+
     model: nn.Module = raw_model
     experiment_started = time.perf_counter()
     compile_seconds = 0.0
@@ -531,6 +546,9 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
         "config": asdict(config),
         "parameters": parameter_count,
         "targets_per_update": config.targets_per_update,
+        "terminal_step": terminal_step,
+        "schedule_horizon": config.steps,
+        "post_schedule_learning_rate": config.min_learning_rate,
         "compile_seconds": compile_seconds,
         "timing_warmup_seconds": timing_warmup_seconds,
         "train_documents": [span.document_id for span in spans if span.split == "train"],
@@ -543,7 +561,7 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
     with output.open("a", encoding="utf-8") as log:
         log.write(json.dumps(metadata, sort_keys=True) + "\n")
         log.flush()
-        for step in range(first_step, config.steps):
+        for step in range(first_step, terminal_step):
             rate = learning_rate(config, step)
             for group in optimizer.param_groups:
                 group["lr"] = rate
@@ -562,7 +580,7 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
 
             completed = step + 1
             should_evaluate = config.eval_interval > 0 and (
-                completed == 1 or completed % config.eval_interval == 0 or completed == config.steps
+                completed == 1 or completed % config.eval_interval == 0 or completed == terminal_step
             )
             if should_evaluate:
                 validation_bpb = evaluate(model, iid_validation, config, device)
@@ -585,13 +603,13 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
                     ),
                     "peak_memory_bytes": torch.cuda.max_memory_allocated(),
                 }
-                if completed == config.steps and config.score_test:
+                if completed == terminal_step and config.score_test:
                     record["test_bpb"] = evaluate(model, test, config, device)
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)
             if config.checkpoint_interval > 0 and (
-                completed % config.checkpoint_interval == 0 or completed == config.steps
+                completed % config.checkpoint_interval == 0 or completed == terminal_step
             ):
                 checkpoint = output.with_name(f"{output.stem}.step-{completed:05d}.pt")
                 save_checkpoint(checkpoint, raw_model, optimizer, completed, config, train)
@@ -656,6 +674,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--spans", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument(
+        "--target-steps",
+        type=int,
+        help="continue a checkpoint beyond its original schedule horizon at the terminal LR",
+    )
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args()
 
@@ -686,7 +709,7 @@ def main() -> None:
     corpus = args.corpus or root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
     spans = args.spans or root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
     output = args.output or root / "logs" / "evil_paired_phase_lm.jsonl"
-    run(config, corpus, spans, output, args.resume)
+    run(config, corpus, spans, output, args.resume, args.target_steps)
 
 
 if __name__ == "__main__":

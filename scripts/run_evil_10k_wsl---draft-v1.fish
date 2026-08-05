@@ -1,7 +1,7 @@
 #!/usr/bin/env fish
 
-if test (count $argv) -lt 2 -o (count $argv) -gt 3
-    echo "usage: run_evil_10k_wsl---draft-v1.fish ARM TAG [CHECKPOINT]" >&2
+if test (count $argv) -lt 2 -o (count $argv) -gt 4
+    echo "usage: run_evil_10k_wsl---draft-v1.fish ARM TAG [CHECKPOINT [TARGET_STEPS]]" >&2
     exit 64
 end
 
@@ -39,6 +39,8 @@ set -l command \
     --output $output
 if test (count $argv) -eq 3
     set -a command --resume $argv[3]
+else if test (count $argv) -eq 4
+    set -a command --resume $argv[3] --target-steps $argv[4]
 end
 
 printf 'starting\n' > $status_file
