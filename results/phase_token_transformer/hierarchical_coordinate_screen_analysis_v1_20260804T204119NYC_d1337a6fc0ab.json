@@ -1,0 +1,1017 @@
+{
+  "analyzer_source_sha3_256": "663cd0661d5547fcb0e5d7f3a1e98c10f7c5c5d845daf28103d2a546d8bf5632",
+  "analyzer_version": 1,
+  "author": "Carter Schonwald",
+  "checkpoint_byte_contrasts": [
+    {
+      "auxiliary_bpb": 5.0371397875808555,
+      "auxiliary_minus_control_bpb": 0.04169074435228026,
+      "detached_bpb": 4.995449043228575,
+      "dormant_bpb": 4.995449043228575,
+      "resolution": "separated_at_observed_root",
+      "step": 100
+    },
+    {
+      "auxiliary_bpb": 4.539345188532012,
+      "auxiliary_minus_control_bpb": 0.01125545618051138,
+      "detached_bpb": 4.528089732351501,
+      "dormant_bpb": 4.528089732351501,
+      "resolution": "separated_at_observed_root",
+      "step": 250
+    },
+    {
+      "auxiliary_bpb": 4.165478260800254,
+      "auxiliary_minus_control_bpb": 0.06312513131022879,
+      "detached_bpb": 4.102353129490025,
+      "dormant_bpb": 4.102353129490025,
+      "resolution": "separated_at_observed_root",
+      "step": 500
+    },
+    {
+      "auxiliary_bpb": 3.7574327737076367,
+      "auxiliary_minus_control_bpb": 0.04782741210210251,
+      "detached_bpb": 3.7096053616055342,
+      "dormant_bpb": 3.7096053616055342,
+      "resolution": "separated_at_observed_root",
+      "step": 1000
+    }
+  ],
+  "checkpoint_metrics": [
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 4.811031150817871,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 5.058376693725586,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9920572916666667,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.007942708333333333,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.007942708333333333,
+            "nats": 4.714058303833008,
+            "no_boundary_baseline_accuracy": 0.9920572916666667,
+            "predicted_innovation_rate": 1.0
+          }
+        },
+        "axis_nats": {
+          "byte": 4.811031150817871,
+          "line": 5.058376693725586,
+          "paragraph": 4.714058303833008
+        },
+        "mean_emitted_lane_radius": 0.12098561078310013,
+        "mean_posterior_entropy": 4.633552710215251,
+        "total_nats": 4.861155605316162
+      },
+      "mode": "dormant_head",
+      "step": 0,
+      "validation_bpb": 8.546769604569777
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.8555272102355955,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.9563376903533936,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 9.918011108172441e-05,
+            "exact_accuracy": 9.765625e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9845377604166666,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015366083927466875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.688717222213745,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.99990234375
+          }
+        },
+        "axis_nats": {
+          "byte": 4.8555272102355955,
+          "line": 4.9563376903533936,
+          "paragraph": 4.688717222213745
+        },
+        "mean_emitted_lane_radius": 0.11721508341530959,
+        "mean_posterior_entropy": 4.634681971867879,
+        "total_nats": 4.833527541160583
+      },
+      "mode": "dormant_head",
+      "step": 100,
+      "validation_bpb": 4.995449043228575
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.861294412612915,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.939666652679444,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.00016530018513620734,
+            "exact_accuracy": 0.00016276041666666666,
+            "exact_accuracy_minus_no_boundary_baseline": -0.98447265625,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015367084486407293,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.709183096885681,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9998372395833334
+          }
+        },
+        "axis_nats": {
+          "byte": 4.861294412612915,
+          "line": 4.939666652679444,
+          "paragraph": 4.709183096885681
+        },
+        "mean_emitted_lane_radius": 0.11640912207464377,
+        "mean_posterior_entropy": 4.635229388872783,
+        "total_nats": 4.836714863777161
+      },
+      "mode": "dormant_head",
+      "step": 250,
+      "validation_bpb": 4.528089732351501
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.87201771736145,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.888846325874328,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 6.612007405448295e-05,
+            "exact_accuracy": 6.510416666666667e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9845703124999999,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015365583696855265,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.706949400901794,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9999348958333333
+          }
+        },
+        "axis_nats": {
+          "byte": 4.87201771736145,
+          "line": 4.888846325874328,
+          "paragraph": 4.706949400901794
+        },
+        "mean_emitted_lane_radius": 0.11484584820767244,
+        "mean_posterior_entropy": 4.636866470177968,
+        "total_nats": 4.822604656219482
+      },
+      "mode": "dormant_head",
+      "step": 500,
+      "validation_bpb": 4.102353129490025
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.879368686676026,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.880822229385376,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 9.918011108172441e-05,
+            "exact_accuracy": 0.00013020833333333333,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9845052083333333,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015366083927466875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.00211864406779661,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.7057771444320675,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.99990234375
+          }
+        },
+        "axis_nats": {
+          "byte": 4.879368686676026,
+          "line": 4.880822229385376,
+          "paragraph": 4.7057771444320675
+        },
+        "mean_emitted_lane_radius": 0.11281165642042955,
+        "mean_posterior_entropy": 4.639310177167257,
+        "total_nats": 4.821989607810974
+      },
+      "mode": "dormant_head",
+      "step": 1000,
+      "validation_bpb": 3.7096053616055342
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 4.811031150817871,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 5.058376693725586,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9920572916666667,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.007942708333333333,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.007942708333333333,
+            "nats": 4.714058303833008,
+            "no_boundary_baseline_accuracy": 0.9920572916666667,
+            "predicted_innovation_rate": 1.0
+          }
+        },
+        "axis_nats": {
+          "byte": 4.811031150817871,
+          "line": 5.058376693725586,
+          "paragraph": 4.714058303833008
+        },
+        "mean_emitted_lane_radius": 0.12098561078310013,
+        "mean_posterior_entropy": 4.633552710215251,
+        "total_nats": 4.861155605316162
+      },
+      "mode": "detached_probe",
+      "step": 0,
+      "validation_bpb": 8.546769604569777
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 3.7306472673008764e-05,
+            "exact_accuracy": 3.255208333333333e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8725260416666667,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744555486832254,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.9737621903419496,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9999674479166667
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.00014922589069203506,
+            "exact_accuracy": 0.00013020833333333333,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8724283854166667,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12742959466058928,
+            "innovation_detection_recall": 0.9997445721583652,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.251659536361695,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9998372395833334
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.00201666225866173,
+            "exact_accuracy": 0.0019856770833333332,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9826497395833333,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015266677540368619,
+            "innovation_detection_recall": 0.9915254237288136,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.1555887937545775,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9978841145833334
+          }
+        },
+        "axis_nats": {
+          "byte": 3.9737621903419496,
+          "line": 4.251659536361695,
+          "paragraph": 4.1555887937545775
+        },
+        "mean_emitted_lane_radius": 0.16391477348903816,
+        "mean_posterior_entropy": 4.595100831985474,
+        "total_nats": 4.12700355052948
+      },
+      "mode": "detached_probe",
+      "step": 100,
+      "validation_bpb": 4.995449043228575
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.877280259132385,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 7.461294534601753e-05,
+            "exact_accuracy": 9.765625e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8724609375,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12739288969917958,
+            "innovation_detection_recall": 0.9994891443167305,
+            "innovation_exact_accuracy": 0.0002554278416347382,
+            "innovation_rate": 0.12744140625,
+            "nats": 4.118843400478363,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9998697916666667
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0017521819624437978,
+            "exact_accuracy": 0.0017252604166666666,
+            "exact_accuracy_minus_no_boundary_baseline": -0.98291015625,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015391137052858122,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.229019498825073,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9982747395833333
+          }
+        },
+        "axis_nats": {
+          "byte": 3.877280259132385,
+          "line": 4.118843400478363,
+          "paragraph": 4.229019498825073
+        },
+        "mean_emitted_lane_radius": 0.22962755436698595,
+        "mean_posterior_entropy": 4.493478894233704,
+        "total_nats": 4.075047886371612
+      },
+      "mode": "detached_probe",
+      "step": 250,
+      "validation_bpb": 4.528089732351501
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.699146568775177,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 3.7306472673008764e-05,
+            "exact_accuracy": 3.255208333333333e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8725260416666667,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12744555486832254,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.9747549295425415,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9999674479166667
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0007934408886537953,
+            "exact_accuracy": 0.00078125,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9838541666666667,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015376596299192077,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.475436019897461,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.99921875
+          }
+        },
+        "axis_nats": {
+          "byte": 3.699146568775177,
+          "line": 3.9747549295425415,
+          "paragraph": 4.475436019897461
+        },
+        "mean_emitted_lane_radius": 0.3429570024212201,
+        "mean_posterior_entropy": 4.294601480166118,
+        "total_nats": 4.0497793555259705
+      },
+      "mode": "detached_probe",
+      "step": 500,
+      "validation_bpb": 4.102353129490025
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.87255859375,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12744140625,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.6772714853286743,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 3.7306472673008764e-05,
+            "exact_accuracy": 3.255208333333333e-05,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8725260416666667,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.12741714955400743,
+            "innovation_detection_recall": 0.9997445721583652,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.9071346521377563,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9999348958333333
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0004297804813541391,
+            "exact_accuracy": 0.0004557291666666667,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9841796875,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015371088025531637,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.00211864406779661,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 4.558516430854797,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9995768229166667
+          }
+        },
+        "axis_nats": {
+          "byte": 3.6772714853286743,
+          "line": 3.9071346521377563,
+          "paragraph": 4.558516430854797
+        },
+        "mean_emitted_lane_radius": 0.4361481308937073,
+        "mean_posterior_entropy": 4.01718461116155,
+        "total_nats": 4.047641015052795
+      },
+      "mode": "detached_probe",
+      "step": 1000,
+      "validation_bpb": 3.7096053616055342
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 4.811031150817871,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.880078125,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.119921875,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.119921875,
+            "nats": 5.058376693725586,
+            "no_boundary_baseline_accuracy": 0.880078125,
+            "predicted_innovation_rate": 1.0
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.0,
+            "exact_accuracy": 0.0,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9920572916666667,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.007942708333333333,
+            "innovation_detection_recall": 1.0,
+            "innovation_exact_accuracy": 0.0,
+            "innovation_rate": 0.007942708333333333,
+            "nats": 4.714058303833008,
+            "no_boundary_baseline_accuracy": 0.9920572916666667,
+            "predicted_innovation_rate": 1.0
+          }
+        },
+        "axis_nats": {
+          "byte": 4.811031150817871,
+          "line": 5.058376693725586,
+          "paragraph": 4.714058303833008
+        },
+        "mean_emitted_lane_radius": 0.12098561078310013,
+        "mean_posterior_entropy": 4.633552710215251,
+        "total_nats": 4.861155605316162
+      },
+      "mode": "auxiliary_forecast",
+      "step": 0,
+      "validation_bpb": 8.546769604569777
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.013094571908226077,
+            "exact_accuracy": 0.011490885416666667,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8610677083333333,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.12859872191843996,
+            "innovation_detection_recall": 0.9971902937420178,
+            "innovation_exact_accuracy": 0.0005108556832694764,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.7521512269973756,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9882161458333333
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.015594105577317665,
+            "exact_accuracy": 0.01455078125,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8580078125,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.1283652099230337,
+            "innovation_detection_recall": 0.9925925925925926,
+            "innovation_exact_accuracy": 0.007407407407407408,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.9634654998779295,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.98544921875
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.07587278497751918,
+            "exact_accuracy": 0.07522786458333333,
+            "exact_accuracy_minus_no_boundary_baseline": -0.9094075520833333,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.015600788843499084,
+            "innovation_detection_recall": 0.9385593220338984,
+            "innovation_exact_accuracy": 0.03389830508474576,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 3.622257709503174,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.9243489583333333
+          }
+        },
+        "axis_nats": {
+          "byte": 3.7521512269973756,
+          "line": 3.9634654998779295,
+          "paragraph": 3.622257709503174
+        },
+        "mean_emitted_lane_radius": 0.1925268458823363,
+        "mean_posterior_entropy": 4.560994573434194,
+        "total_nats": 3.779291570186615
+      },
+      "mode": "auxiliary_forecast",
+      "step": 100,
+      "validation_bpb": 5.0371397875808555
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.04562581607908972,
+            "exact_accuracy": 0.040364583333333336,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8321940104166666,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.13204858519373006,
+            "innovation_detection_recall": 0.994125159642401,
+            "innovation_exact_accuracy": 0.004342273307790549,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.3180624723434446,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9594401041666667
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.05002797985450476,
+            "exact_accuracy": 0.046647135416666666,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8259114583333333,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.1298523783488245,
+            "innovation_detection_recall": 0.9706257982120051,
+            "innovation_exact_accuracy": 0.023499361430395913,
+            "innovation_rate": 0.12744140625,
+            "nats": 3.4611290812492372,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9526041666666667
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.12625628140703518,
+            "exact_accuracy": 0.12467447916666667,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8599609375,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.01571636065695877,
+            "innovation_detection_recall": 0.8940677966101694,
+            "innovation_exact_accuracy": 0.023305084745762712,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 3.328953576087952,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.8740559895833333
+          }
+        },
+        "axis_nats": {
+          "byte": 3.3180624723434446,
+          "line": 3.4611290812492372,
+          "paragraph": 3.328953576087952
+        },
+        "mean_emitted_lane_radius": 0.29256986603140833,
+        "mean_posterior_entropy": 4.394551722208659,
+        "total_nats": 3.369381821155548
+      },
+      "mode": "auxiliary_forecast",
+      "step": 250,
+      "validation_bpb": 4.539345188532012
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.04834918858421936,
+            "exact_accuracy": 0.043131510416666664,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8294270833333334,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.13222887467682679,
+            "innovation_detection_recall": 0.9928480204342274,
+            "innovation_exact_accuracy": 0.007407407407407408,
+            "innovation_rate": 0.12744140625,
+            "nats": 2.4001646280288695,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9569010416666667
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.052191755269539265,
+            "exact_accuracy": 0.049479166666666664,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8230794270833334,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.129066538685681,
+            "innovation_detection_recall": 0.9616858237547893,
+            "innovation_exact_accuracy": 0.03090676883780332,
+            "innovation_rate": 0.12744140625,
+            "nats": 2.7955801725387572,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.9495768229166667
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.1228510975932293,
+            "exact_accuracy": 0.12180989583333333,
+            "exact_accuracy_minus_no_boundary_baseline": -0.8628255208333333,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.01602136181575434,
+            "innovation_detection_recall": 0.9152542372881356,
+            "innovation_exact_accuracy": 0.05508474576271186,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 2.866601657867432,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.877734375
+          }
+        },
+        "axis_nats": {
+          "byte": 2.4001646280288695,
+          "line": 2.7955801725387572,
+          "paragraph": 2.866601657867432
+        },
+        "mean_emitted_lane_radius": 0.5668645282586415,
+        "mean_posterior_entropy": 3.7878629128138224,
+        "total_nats": 2.6874489307403566
+      },
+      "mode": "auxiliary_forecast",
+      "step": 500,
+      "validation_bpb": 4.165478260800254
+    },
+    {
+      "coordinate": {
+        "axes": {
+          "byte": {
+            "continuation_exact_accuracy": 0.114903935832867,
+            "exact_accuracy": 0.10279947916666667,
+            "exact_accuracy_minus_no_boundary_baseline": -0.7697591145833333,
+            "identity_scope": "paragraph/line/byte",
+            "innovation_detection_precision": 0.13949439628595264,
+            "innovation_detection_recall": 0.9823754789272031,
+            "innovation_exact_accuracy": 0.01992337164750958,
+            "innovation_rate": 0.12744140625,
+            "nats": 1.542972332239151,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.8974934895833333
+          },
+          "line": {
+            "continuation_exact_accuracy": 0.12527513523596345,
+            "exact_accuracy": 0.11793619791666667,
+            "exact_accuracy_minus_no_boundary_baseline": -0.7546223958333333,
+            "identity_scope": "paragraph/line",
+            "innovation_detection_precision": 0.13613587797509394,
+            "innovation_detection_recall": 0.9438058748403576,
+            "innovation_exact_accuracy": 0.06768837803320563,
+            "innovation_rate": 0.12744140625,
+            "nats": 2.041535049676895,
+            "no_boundary_baseline_accuracy": 0.87255859375,
+            "predicted_innovation_rate": 0.8835286458333333
+          },
+          "paragraph": {
+            "continuation_exact_accuracy": 0.1998479238296747,
+            "exact_accuracy": 0.19729817708333333,
+            "exact_accuracy_minus_no_boundary_baseline": -0.7873372395833333,
+            "identity_scope": "paragraph",
+            "innovation_detection_precision": 0.01673776152752387,
+            "innovation_detection_recall": 0.8728813559322034,
+            "innovation_exact_accuracy": 0.03389830508474576,
+            "innovation_rate": 0.015364583333333333,
+            "nats": 2.273396623134613,
+            "no_boundary_baseline_accuracy": 0.9846354166666667,
+            "predicted_innovation_rate": 0.80126953125
+          }
+        },
+        "axis_nats": {
+          "byte": 1.542972332239151,
+          "line": 2.041535049676895,
+          "paragraph": 2.273396623134613
+        },
+        "mean_emitted_lane_radius": 0.8830565348267555,
+        "mean_posterior_entropy": 2.6286169946193696,
+        "total_nats": 1.9526347100734711
+      },
+      "mode": "auxiliary_forecast",
+      "step": 1000,
+      "validation_bpb": 3.7574327737076367
+    }
+  ],
+  "coordinate_contract": {
+    "path": "notes/coordinate_state_contract_v2_20260804T2011NYC_acb7a573dbcc.md",
+    "sha3_256": "acb7a573dbcc71956d7eec1b5d4c4c458057ff44588993c95a65254f1ded9107",
+    "version": 2
+  },
+  "corrected_input": {
+    "path": "results/phase_token_transformer/phase_prose_transformer_results_v12_20260804T203046NYC_0df11540d748.json",
+    "sha3_256": "0df11540d748e9c8aa15e367c858ddcb268e7090a27d644e4ebf2bc90c354832",
+    "transformer_source_sha3_256": "ccb435f523afbed6ba53d46f117d1915d94a654c45dc5aa724c6a52ac7d4a827"
+  },
+  "equality_band_bpb": 0.0001,
+  "equality_rule": "abs(candidate_minus_control_bpb) < equality_band_bpb",
+  "experiment_root": "bc8fb3912d554280759ce5dfb045dd35c89b2f7c2f63af845ecc10577ac83bdf",
+  "forecast_horizon": 8,
+  "mechanism_findings": {
+    "auxiliary_nats_reduction_vs_detached": 2.095006304979324,
+    "auxiliary_nats_reduction_vs_dormant": 2.8693548977375034,
+    "claim_boundary": "Mechanism screen only: one deterministic root cannot rank architectures or estimate training-root variance.",
+    "detached_nats_reduction_vs_dormant": 0.7743485927581792,
+    "interpretation": "The backbone contains decodable provenance and auxiliary supervision shapes it much more strongly. The current absolute-coordinate decoder still underperforms the known-source no-boundary continuation baseline on exact placement, while auxiliary supervision worsens byte bpb at this observed root.",
+    "observational_isolation": "dormant_head and detached_probe byte evaluations are exactly equal at every checkpoint and terminal evaluation",
+    "terminal_auxiliary_axes": {
+      "byte": {
+        "auxiliary_below_no_boundary_baseline": true,
+        "auxiliary_exact_accuracy": 0.10279947916666667,
+        "auxiliary_nats": 1.542972332239151,
+        "continuation_exact_accuracy": 0.114903935832867,
+        "exact_accuracy_minus_baseline": -0.7697591145833333,
+        "identity_scope": "paragraph/line/byte",
+        "innovation_exact_accuracy": 0.01992337164750958,
+        "no_boundary_baseline_accuracy": 0.87255859375
+      },
+      "line": {
+        "auxiliary_below_no_boundary_baseline": true,
+        "auxiliary_exact_accuracy": 0.11793619791666667,
+        "auxiliary_nats": 2.041535049676895,
+        "continuation_exact_accuracy": 0.12527513523596345,
+        "exact_accuracy_minus_baseline": -0.7546223958333333,
+        "identity_scope": "paragraph/line",
+        "innovation_exact_accuracy": 0.06768837803320563,
+        "no_boundary_baseline_accuracy": 0.87255859375
+      },
+      "paragraph": {
+        "auxiliary_below_no_boundary_baseline": true,
+        "auxiliary_exact_accuracy": 0.19729817708333333,
+        "auxiliary_nats": 2.273396623134613,
+        "continuation_exact_accuracy": 0.1998479238296747,
+        "exact_accuracy_minus_baseline": -0.7873372395833333,
+        "identity_scope": "paragraph",
+        "innovation_exact_accuracy": 0.03389830508474576,
+        "no_boundary_baseline_accuracy": 0.9846354166666667
+      }
+    },
+    "terminal_coordinate_total_nats": {
+      "auxiliary_forecast": 1.9526347100734711,
+      "detached_probe": 4.047641015052795,
+      "dormant_head": 4.821989607810974
+    }
+  },
+  "on_disk_transformer_source_sha3_256": "ccb435f523afbed6ba53d46f117d1915d94a654c45dc5aa724c6a52ac7d4a827",
+  "optimizer_updates_per_candidate": 1000,
+  "parameters": 534301,
+  "primary_byte_contrast": {
+    "batch_equals_within_band": 0,
+    "batch_harms_beyond_band": 20,
+    "batch_helps_beyond_band": 0,
+    "candidate": "auxiliary_forecast",
+    "candidate_bpb": 3.7574327737076367,
+    "candidate_minus_control_bpb": 0.04782741210210251,
+    "control": "dormant_head (exactly equal to detached_probe in byte loss)",
+    "control_bpb": 3.7096053616055342,
+    "detached_probe_bpb": 3.7096053616055342,
+    "inference_limit": "Conditional on one trained root, corpus split, and fixed panel; validation batches are not optimizer-root replications.",
+    "paired_batch_deltas_bpb": [
+      0.002675706082123419,
+      0.060301244976121104,
+      0.017897202579387095,
+      0.041520739501902604,
+      0.07953956826693709,
+      0.006149755629552001,
+      0.07756176778201462,
+      0.06960103483887714,
+      0.028022165200982663,
+      0.09284999354781309,
+      0.045737066170455254,
+      0.016911054059340014,
+      0.023160559626393074,
+      0.12676566022856228,
+      0.05010267377995703,
+      0.05234498358190631,
+      0.0533737837993673,
+      0.04823391029568125,
+      0.028962222370598756,
+      0.03483714972407226
+    ],
+    "paired_batch_sign_test_two_sided_p": 1.9073486328125e-06,
+    "paired_batch_standard_error_bpb": 0.006888415549739118,
+    "paired_t_95_percent_ci_bpb": [
+      0.03340979265973832,
+      0.06224503154446611
+    ],
+    "paired_t_statistic": 6.943165922084007,
+    "primary_step": 1000,
+    "resolution": "separated_at_observed_root"
+  },
+  "replay_audit": {
+    "byte_observations_compared": 21,
+    "conclusion": "The superseded run completed before invalidation. Exact replay proves its optimization and byte losses remain usable; only its old child-local hierarchy metrics are superseded.",
+    "coordinate_distribution_summaries_compared": 21,
+    "exact_replay": true,
+    "excluded_as_intentional_or_nondeterministic": "source digest and new preflight laws; hierarchy exact/innovation metrics; corpus hierarchy-audit keys; wall-clock throughput",
+    "expected_difference_family_counts": {
+      "corrected_hierarchy_coordinate_report": 401,
+      "hierarchy_corpus_audit": 20,
+      "new_hierarchy_preflight_law": 1,
+      "transformer_source_digest": 1,
+      "wall_clock_timing": 6
+    },
+    "experiment_root_equal": true,
+    "recursive_scalar_differences": 429,
+    "training_records_compared": 123,
+    "unexpected_difference_paths": []
+  },
+  "status_log": {
+    "completed_at": "2026-08-04T20:30:46-04:00",
+    "events": 148,
+    "path": "logs/phase_v12_hierarchical_forecast_screen_v1_20260804T2027NYC_d6474a553b9d.jsonl",
+    "sha3_256": "d6474a553b9d9e13edeecc9051d88f6625440ce181b67505442d32d8bcd8700d"
+  },
+  "superseded_input": {
+    "path": "results/phase_token_transformer/phase_prose_transformer_results_v12_20260804T202139NYC_773be937656e.json",
+    "sha3_256": "773be937656ef34c6743947d6ec64a14e2e3d19d64648584df9c305b9b1ad306",
+    "status": "superseded_child_local_hierarchy_metrics",
+    "transformer_source_sha3_256": "16bb834b2ce72b7ed230982f016b6700b7daef4c098891d5735e0c227996e047"
+  },
+  "validation_batches": 20
+}
