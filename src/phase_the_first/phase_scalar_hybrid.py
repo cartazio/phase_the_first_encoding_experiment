@@ -37,6 +37,36 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from .geometry import (
+    Coherence,
+    DecoderLogits,
+    FlagPhase,
+    HybridIncrement,
+    HybridResidual,
+    InputPhaseBanks,
+    Phase,
+    PhaseAttentionResult,
+    PhaseIncrement,
+    PhaseObservation,
+    ProvenancePhase,
+    ResidualLayout,
+    Scalar,
+    ScalarIncrement,
+    SequencePhase,
+    TokenIdentityPhase,
+    apply_hybrid_increment,
+    derive_layout,
+    observe_phase,
+    retract_phase,
+)
+from .packing import (
+    centered_arc_maximin_codebook,
+    centered_modular_arc,
+    gauge_hemisphere_maximin_codebook,
+    minimum_off_diagonal_distance,
+    tensor_content_hash,
+)
+
 ARCHITECTURE_KEY = "phase_scalar_hybrid.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
 
@@ -74,288 +104,6 @@ class Config:
     @property
     def targets_per_update(self) -> int:
         return self.batch_size * self.sequence_length
-
-
-@dataclass(frozen=True)
-class InputBankLayout:
-    token_identity: int
-    sequence: int
-    provenance: int
-    flags: int
-
-    @property
-    def phase_dimensions(self) -> int:
-        return self.token_identity + self.sequence + self.provenance + self.flags
-
-    @property
-    def token_slice(self) -> slice:
-        return slice(0, self.token_identity)
-
-    @property
-    def sequence_slice(self) -> slice:
-        start = self.token_identity
-        return slice(start, start + self.sequence)
-
-    @property
-    def provenance_slice(self) -> slice:
-        start = self.token_identity + self.sequence
-        return slice(start, start + self.provenance)
-
-    @property
-    def flag_slice(self) -> slice:
-        start = self.token_identity + self.sequence + self.provenance
-        return slice(start, start + self.flags)
-
-
-@dataclass(frozen=True)
-class ResidualLayout:
-    phase_dimensions: int
-    scalar_dimensions: int
-    banks: InputBankLayout
-
-
-def derive_layout(config: Config) -> ResidualLayout:
-    """Choose a head-compatible allocation nearest two phase lanes per scalar."""
-    if config.model_width % config.heads:
-        raise ValueError("model width must be divisible by head count")
-    head_width = config.model_width // config.heads
-    phase_per_head = (2 * head_width + 1) // 3
-    scalar_per_head = head_width - phase_per_head
-    if phase_per_head < 1 or scalar_per_head < 1:
-        raise ValueError("each head needs both phase and scalar coordinates")
-    phase_dimensions = config.heads * phase_per_head
-    scalar_dimensions = config.heads * scalar_per_head
-
-    auxiliary_multiple = max(1, math.ceil((phase_dimensions / 12) / config.heads))
-    sequence = config.heads * auxiliary_multiple
-    provenance = config.heads * auxiliary_multiple
-    flags = config.heads
-    token_identity = phase_dimensions - sequence - provenance - flags
-    if token_identity < config.heads:
-        raise ValueError("model is too narrow for four nonempty phase banks")
-    banks = InputBankLayout(token_identity, sequence, provenance, flags)
-    return ResidualLayout(phase_dimensions, scalar_dimensions, banks)
-
-
-class Phase(NamedTuple):
-    radians: Tensor
-
-
-class Scalar(NamedTuple):
-    values: Tensor
-
-
-class PhaseIncrement(NamedTuple):
-    radians: Tensor
-
-
-class ScalarIncrement(NamedTuple):
-    values: Tensor
-
-
-class PhaseObservation(NamedTuple):
-    sine: Tensor
-    cosine: Tensor
-
-    def features(self) -> Tensor:
-        return torch.cat((self.sine, self.cosine), dim=-1)
-
-
-class TokenIdentityPhase(NamedTuple):
-    phase: Phase
-
-
-class SequencePhase(NamedTuple):
-    phase: Phase
-
-
-class ProvenancePhase(NamedTuple):
-    phase: Phase
-
-
-class FlagPhase(NamedTuple):
-    phase: Phase
-
-
-class InputPhaseBanks(NamedTuple):
-    token_identity: TokenIdentityPhase
-    sequence: SequencePhase
-    provenance: ProvenancePhase
-    flags: FlagPhase
-
-    def concatenate(self) -> Phase:
-        return Phase(
-            torch.cat(
-                (
-                    self.token_identity.phase.radians,
-                    self.sequence.phase.radians,
-                    self.provenance.phase.radians,
-                    self.flags.phase.radians,
-                ),
-                dim=-1,
-            )
-        )
-
-
-class HybridResidual(NamedTuple):
-    phase: Phase
-    scalar: Scalar
-
-
-class HybridIncrement(NamedTuple):
-    phase: PhaseIncrement
-    scalar: ScalarIncrement
-
-
-class Coherence(NamedTuple):
-    values: Tensor
-
-
-class PhaseAttentionResult(NamedTuple):
-    increment: PhaseIncrement
-    coherence: Coherence
-    attention_entropy: Tensor
-
-
-class DecoderLogits(NamedTuple):
-    total: Tensor
-    phase: Tensor
-    scalar: Tensor
-
-
-def observe_phase(phase: Phase) -> PhaseObservation:
-    radians = phase.radians.float()
-    return PhaseObservation(torch.sin(radians), torch.cos(radians))
-
-
-def retract_phase(phase: Phase) -> Phase:
-    radians = phase.radians.float()
-    return Phase(torch.remainder(radians + math.pi, math.tau) - math.pi)
-
-
-def apply_hybrid_increment(
-    state: HybridResidual,
-    increment: HybridIncrement,
-) -> HybridResidual:
-    phase = retract_phase(Phase(state.phase.radians + increment.phase.radians.float()))
-    scalar = Scalar(state.scalar.values + increment.scalar.values)
-    return HybridResidual(phase, scalar)
-
-
-def phase_lift(angles: Tensor) -> Tensor:
-    dimensions = angles.shape[-1]
-    return torch.cat((torch.cos(angles), torch.sin(angles)), dim=-1) / math.sqrt(
-        dimensions
-    )
-
-
-def chordal_distance_matrix(angles: Tensor) -> Tensor:
-    lifted = phase_lift(angles.float())
-    squared = (2.0 - 2.0 * (lifted @ lifted.T)).clamp_min(0.0)
-    return torch.sqrt(squared)
-
-
-def greedy_farthest_code(candidates: Tensor, code_count: int, first: int) -> Tensor:
-    if code_count > candidates.shape[0]:
-        raise ValueError("code count exceeds candidate count")
-    lifted = phase_lift(candidates)
-    chosen = torch.empty(code_count, dtype=torch.long)
-    minimum_squared_distance = torch.full((candidates.shape[0],), float("inf"))
-    index = int(first)
-    for code_index in range(code_count):
-        chosen[code_index] = index
-        similarity = lifted @ lifted[index]
-        squared_distance = (2.0 - 2.0 * similarity).clamp_min(0.0)
-        minimum_squared_distance = torch.minimum(
-            minimum_squared_distance, squared_distance
-        )
-        minimum_squared_distance[chosen[: code_index + 1]] = -1.0
-        index = int(torch.argmax(minimum_squared_distance))
-    return candidates[chosen].contiguous()
-
-
-def gauge_hemisphere_maximin_codebook(
-    code_count: int,
-    dimensions: int,
-    seed: int,
-    candidate_factor: int,
-    margin: float,
-    *,
-    maximum_draw_batches: int = 128,
-) -> Tensor:
-    """Deterministic greedy-farthest code on a gauge-facing torus hemisphere."""
-    if dimensions < 1 or code_count < 2:
-        raise ValueError("packing needs positive dimensions and at least two codes")
-    if candidate_factor < 2:
-        raise ValueError("packing candidate factor must be at least two")
-    if not 0.0 <= margin < 1.0:
-        raise ValueError("hemisphere margin must lie in [0, 1)")
-    if maximum_draw_batches < 1:
-        raise ValueError("maximum draw batches must be positive")
-    candidate_count = code_count * candidate_factor
-    generator = torch.Generator(device="cpu").manual_seed(seed)
-    accepted: list[Tensor] = []
-    accepted_count = 0
-    for _ in range(maximum_draw_batches):
-        if accepted_count >= candidate_count:
-            break
-        draw_count = max(1024, 3 * (candidate_count - accepted_count))
-        angles = (
-            torch.rand(draw_count, dimensions, generator=generator) * math.tau - math.pi
-        )
-        gauge_alignment = torch.cos(angles).mean(dim=-1)
-        remaining = candidate_count - accepted_count
-        batch = angles[gauge_alignment >= margin][:remaining]
-        if batch.shape[0]:
-            accepted.append(batch)
-        accepted_count += batch.shape[0]
-    if accepted_count < candidate_count:
-        raise RuntimeError(
-            "gauge-hemisphere packing rejected too many candidates: "
-            f"accepted {accepted_count}/{candidate_count} after "
-            f"{maximum_draw_batches} batches (dimensions={dimensions}, margin={margin})"
-        )
-    candidates = torch.cat(accepted, dim=0)[:candidate_count]
-    alignment = torch.cos(candidates).mean(dim=-1)
-    first = int(torch.argmin(alignment))
-    return greedy_farthest_code(candidates, code_count, first)
-
-
-def centered_arc_maximin_codebook(
-    code_count: int,
-    dimensions: int,
-    seed: int,
-    candidate_factor: int,
-    arc_width: float,
-) -> Tensor:
-    if not 0.0 < arc_width <= math.tau:
-        raise ValueError("arc width must lie in (0, 2 pi]")
-    generator = torch.Generator(device="cpu").manual_seed(seed)
-    candidates = (
-        torch.rand(code_count * candidate_factor, dimensions, generator=generator) - 0.5
-    ) * arc_width
-    first = int(torch.argmax(candidates.square().sum(dim=-1)))
-    return greedy_farthest_code(candidates, code_count, first)
-
-
-def tensor_content_hash(tensor: Tensor) -> str:
-    octets = cast(
-        list[int],
-        tensor.detach().cpu().contiguous().view(torch.uint8).flatten().tolist(),
-    )
-    payload = bytes(octets)
-    return hashlib.sha3_256(payload).hexdigest()
-
-
-def minimum_off_diagonal_distance(angles: Tensor) -> float:
-    distance = chordal_distance_matrix(angles)
-    distance.fill_diagonal_(float("inf"))
-    return float(distance.min())
-
-
-def centered_modular_arc(index: Tensor, periods: Tensor, arc_width: float) -> Tensor:
-    phase_cell = index[..., None].remainder(periods) / periods
-    return (phase_cell - 0.5) * arc_width
 
 
 class PhaseInputEmbedding(nn.Module):

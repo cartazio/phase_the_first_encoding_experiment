@@ -10,6 +10,7 @@ from typing import cast
 import torch
 import torch.nn.functional as F
 
+from phase_the_first import geometry, packing
 from phase_the_first import phase_scalar_hybrid as MODULE
 
 
@@ -41,10 +42,10 @@ class PhaseScalarHybridLaws(unittest.TestCase):
         self.assertTrue(
             bool(torch.all(alignment >= self.config.packing_hemisphere_margin - 1.0e-6))
         )
-        distance = MODULE.chordal_distance_matrix(codebook)
+        distance = geometry.chordal_distance_matrix(codebook)
         distance.fill_diagonal_(float("inf"))
         self.assertGreater(float(distance.min()), 0.0)
-        second = MODULE.gauge_hemisphere_maximin_codebook(
+        second = packing.gauge_hemisphere_maximin_codebook(
             256,
             self.model.layout.banks.token_identity,
             self.config.seed + 101,
@@ -57,13 +58,13 @@ class PhaseScalarHybridLaws(unittest.TestCase):
         candidates = torch.tensor(
             ((0.0,), (0.5 * math.pi,), (math.pi,), (-0.5 * math.pi,))
         )
-        chosen = MODULE.greedy_farthest_code(candidates, code_count=3, first=0)
+        chosen = packing.greedy_farthest_code(candidates, code_count=3, first=0)
         expected = candidates[torch.tensor((0, 2, 1))]
         torch.testing.assert_close(chosen, expected, rtol=0, atol=0)
 
     def test_impractical_hemisphere_margin_fails_boundedly(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "rejected too many candidates"):
-            MODULE.gauge_hemisphere_maximin_codebook(
+            packing.gauge_hemisphere_maximin_codebook(
                 code_count=2,
                 dimensions=32,
                 seed=7,
@@ -142,13 +143,13 @@ class PhaseScalarHybridLaws(unittest.TestCase):
 
         state = model.embed(self.tokens, self.positions, self.documents)
         block = cast(MODULE.PhaseScalarBlock, model.blocks[0])
-        observation = MODULE.observe_phase(state.phase)
+        observation = geometry.observe_phase(state.phase)
         attention = block.phase_attention(state.phase, observation)
         self.assertLessEqual(
             float(attention.increment.radians.detach().abs().max()),
             self.config.phase_attention_max_step + 1.0e-6,
         )
-        normalized_scalar = MODULE.Scalar(block.scalar_mlp_norm(state.scalar.values))
+        normalized_scalar = geometry.Scalar(block.scalar_mlp_norm(state.scalar.values))
         mlp_increment = block.periodic_tangent_mlp(
             normalized_scalar, observation, attention.coherence
         )
