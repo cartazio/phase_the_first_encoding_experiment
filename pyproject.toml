@@ -27,8 +27,8 @@ build-backend = "uv_build"
 [tool.pyright]
 include = [
     "src",
-    "tests/test_phase_scalar_hybrid.py",
-    "experiments/language_models/phase_scalar_hybrid",
+    "tests",
+    "experiments",
 ]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
@@ -41,3 +41,6 @@ testpaths = ["tests"]
 
 [tool.ruff]
 target-version = "py312"
+# Imported immutable oracle/results bundle from the pre-repository handoff. It
+# has its own CMake/Python environment and is evidence, not active package code.
+exclude = ["phase_group_algebra"]

@@ -13,6 +13,10 @@ line ordinals are bounded by H-1. The posterior is projected back into the
 absolute tied provenance codebooks used by the input representation.
 
 Author: Carter Schonwald
+
+Provenance: semantic-path continuation of
+``experiments/phase_token_transformer/hierarchical_residual_forecaster_v1_20260804T2108NYC_8c5ef503f0b3.py``
+at Git commit ``9292bed6e8af0cbbd3ea044cf0f59d1d200e6ffe``.
 """
 
 from __future__ import annotations
@@ -141,7 +145,9 @@ class ResidualTransitionTarget:
             (~paragraph_branch, self.paragraph_target_line),
             (~boundary_branch, self.boundary_target_byte),
         )
-        if any(bool(mask.logical_and(value.ne(0)).any()) for mask, value in inactive_values):
+        if any(
+            bool(mask.logical_and(value.ne(0)).any()) for mask, value in inactive_values
+        ):
             raise ValueError("inactive residual transition fields must be zero")
 
     def validate(self, horizon: int) -> None:
@@ -183,14 +189,10 @@ def encode_residual_transition(
     if bool(paragraph_boundary.logical_and(paragraph_delta.gt(horizon)).any()):
         raise ValueError("paragraph crossing exceeds horizon")
     boundary = line_boundary | paragraph_boundary
-    if bool(
-        boundary.logical_and(target.byte_within_line.ge(horizon)).any()
-    ):
+    if bool(boundary.logical_and(target.byte_within_line.ge(horizon)).any()):
         raise ValueError("boundary target byte is outside [0, H)")
     if bool(
-        paragraph_boundary.logical_and(
-            target.line_within_paragraph.ge(horizon)
-        ).any()
+        paragraph_boundary.logical_and(target.line_within_paragraph.ge(horizon)).any()
     ):
         raise ValueError("paragraph target line is outside [0, H)")
     branch = torch.full_like(source.paragraph, CONTINUATION_BRANCH)
@@ -307,8 +309,7 @@ def residual_forecast_loss(
     joint = (
         branch_nats_per_token
         + line_mask.to(branch_nats_per_token.dtype) * line_nats_per_token
-        + paragraph_mask.to(branch_nats_per_token.dtype)
-        * paragraph_nats_per_token
+        + paragraph_mask.to(branch_nats_per_token.dtype) * paragraph_nats_per_token
     )
 
     def masked_mean(values: Tensor, mask: Tensor) -> Tensor:
@@ -395,12 +396,9 @@ def absolute_provenance_marginals(
         dtype=torch.long,
     )
     keep_paragraph_probability = (
-        branch[..., CONTINUATION_BRANCH]
-        + branch[..., LINE_BOUNDARY_BRANCH]
+        branch[..., CONTINUATION_BRANCH] + branch[..., LINE_BOUNDARY_BRANCH]
     )[..., None]
-    paragraph_branch_probability = branch[
-        ..., PARAGRAPH_BOUNDARY_BRANCH
-    ][..., None]
+    paragraph_branch_probability = branch[..., PARAGRAPH_BOUNDARY_BRANCH][..., None]
 
     def paragraph_marginal(modulus: int) -> Tensor:
         keep = scatter_probabilities(
@@ -408,9 +406,9 @@ def absolute_provenance_marginals(
             keep_paragraph_probability,
             modulus,
         )
-        changed_indices = (
-            source.paragraph[..., None] + residual_values
-        ).remainder(modulus)
+        changed_indices = (source.paragraph[..., None] + residual_values).remainder(
+            modulus
+        )
         changed = scatter_probabilities(
             changed_indices,
             paragraph_branch_probability * paragraph_crossing,
@@ -482,23 +480,21 @@ def most_likely_transition(
 ) -> ResidualTransitionTarget:
     forecast.validate(horizon)
     branch_log_probabilities = forecast.branch_logits.log_softmax(dim=-1)
-    line_crossing_log_probabilities = (
-        forecast.line_crossing_logits.log_softmax(dim=-1)
-    )
+    line_crossing_log_probabilities = forecast.line_crossing_logits.log_softmax(dim=-1)
     paragraph_crossing_log_probabilities = (
         forecast.paragraph_crossing_logits.log_softmax(dim=-1)
     )
     paragraph_target_line_log_probabilities = (
         forecast.paragraph_target_line_logits.log_softmax(dim=-1)
     )
-    line_target_byte_log_probabilities = (
-        forecast.line_target_byte_logits.log_softmax(dim=-1)
+    line_target_byte_log_probabilities = forecast.line_target_byte_logits.log_softmax(
+        dim=-1
     )
     paragraph_target_byte_log_probabilities = (
         forecast.paragraph_target_byte_logits.log_softmax(dim=-1)
     )
-    line_crossing_value, line_crossing_index = (
-        line_crossing_log_probabilities.max(dim=-1)
+    line_crossing_value, line_crossing_index = line_crossing_log_probabilities.max(
+        dim=-1
     )
     paragraph_crossing_value, paragraph_crossing_index = (
         paragraph_crossing_log_probabilities.max(dim=-1)
@@ -506,8 +502,8 @@ def most_likely_transition(
     paragraph_target_line_value, paragraph_target_line = (
         paragraph_target_line_log_probabilities.max(dim=-1)
     )
-    line_target_byte_value, line_target_byte = (
-        line_target_byte_log_probabilities.max(dim=-1)
+    line_target_byte_value, line_target_byte = line_target_byte_log_probabilities.max(
+        dim=-1
     )
     paragraph_target_byte_value, paragraph_target_byte = (
         paragraph_target_byte_log_probabilities.max(dim=-1)
@@ -572,9 +568,7 @@ def decode_residual_transition(
         transition.paragraph_target_line,
         torch.where(
             line_boundary,
-            source.line_within_paragraph
-            + transition.line_crossing_index
-            + 1,
+            source.line_within_paragraph + transition.line_crossing_index + 1,
             source.line_within_paragraph,
         ),
     )
@@ -694,7 +688,11 @@ class HierarchicalResidualForecaster(nn.Module):
 
 
 def trainable_parameter_count(module: nn.Module) -> int:
-    return sum(parameter.numel() for parameter in module.parameters() if parameter.requires_grad)
+    return sum(
+        parameter.numel()
+        for parameter in module.parameters()
+        if parameter.requires_grad
+    )
 
 
 def joint_probability_sum(
@@ -814,8 +812,7 @@ def self_test() -> dict[str, object]:
     if not torch.equal(exhaustive_decoded.values, exhaustive_target.values):
         raise AssertionError("an admissible residual path failed exact recovery")
     exhaustive_branch_counts = tuple(
-        int(exhaustive_transition.branch.eq(branch).sum())
-        for branch in range(BRANCHES)
+        int(exhaustive_transition.branch.eq(branch).sum()) for branch in range(BRANCHES)
     )
     expected_branch_counts = (1, horizon * horizon, horizon**3)
     if exhaustive_branch_counts != expected_branch_counts:
@@ -908,12 +905,8 @@ def self_test() -> dict[str, object]:
     crafted_map = most_likely_transition(crafted, horizon)
     if int(crafted_map.branch.item()) != CONTINUATION_BRANCH:
         raise AssertionError("MAP selected branch mass instead of joint path mass")
-    invalid_target = SourceProvenance(
-        torch.tensor((((3, 5, 17),),), dtype=torch.long)
-    )
-    invalid_source = SourceProvenance(
-        torch.tensor((((3, 5, 10),),), dtype=torch.long)
-    )
+    invalid_target = SourceProvenance(torch.tensor((((3, 5, 17),),), dtype=torch.long))
+    invalid_source = SourceProvenance(torch.tensor((((3, 5, 10),),), dtype=torch.long))
     try:
         _ = encode_residual_transition(invalid_source, invalid_target, horizon)
     except ValueError:
@@ -966,9 +959,7 @@ def self_test() -> dict[str, object]:
         "zero_hidden_recovery_gradient_l1": zero_hidden_gradient_l1,
         "zero_bias_recovery_gradient_l1": zero_bias_gradient_l1,
         "zero_launch_logit_span": zero_launch_logit_span,
-        "contraction_rotation_equivariance_max_error": (
-            contraction_rotation_error
-        ),
+        "contraction_rotation_equivariance_max_error": (contraction_rotation_error),
         "contracted_probe_radius": contracted_radius,
         "transition_roundtrip_exact": True,
         "exhaustive_transition_paths": len(exhaustive_targets),
@@ -989,9 +980,7 @@ def self_test() -> dict[str, object]:
 def stamped_json(out_dir: Path, payload: Mapping[str, object]) -> Path:
     data = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
     digest = hashlib.sha3_256(data).hexdigest()[:12]
-    stamp = datetime.now(ZoneInfo("America/New_York")).strftime(
-        "%Y%m%dT%H%MNYC"
-    )
+    stamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%MNYC")
     filename = (
         "hierarchical_residual_forecaster_verification_"
         f"v{PROTOTYPE_VERSION}_{stamp}_{digest}.json"

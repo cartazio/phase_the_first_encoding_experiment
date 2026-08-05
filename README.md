@@ -12,6 +12,9 @@ uv run phase-the-first --self-test
 # Focused laws and tensor-contract tests
 uv run pytest -q tests/test_phase_scalar_hybrid.py
 
+# All live experiment laws
+uv run pytest -q
+
 # Opt-in CUDA/Inductor BF16 forward-and-backward regression
 PHASE_CUDA_TESTS=1 uv run pytest -q tests/test_phase_scalar_hybrid.py \
   -k cuda_inductor_bfloat16_backward_is_viable
@@ -37,3 +40,14 @@ the scalar input bank begins at zero. This is experimental code, not yet a
 claim of improved validation BPB.
 
 Author: Carter Schonwald
+
+## Live experiment map
+
+Active mechanisms are grouped by role under [`experiments/`](experiments/README.md).
+Source iterations live in Git rather than parallel timestamped or `draft-vN`
+files. [`experiments/HISTORY.md`](experiments/HISTORY.md) gives exact recovery
+commands and semantic deltas for the retired snapshots.
+
+`phase_group_algebra/` is the immutable imported oracle/results bundle from the
+pre-repository handoff. It retains its captured environment and is intentionally
+outside this uv package's lint and type-check surface.

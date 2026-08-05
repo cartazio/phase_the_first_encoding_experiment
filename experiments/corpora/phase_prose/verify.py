@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Verify content addressing and structural integrity of phase corpus v2."""
+"""Verify content addressing and structural integrity of phase corpus v2.
+
+Author: Carter Schonwald
+Provenance: renamed from ``scripts/verify_expanded_phase_corpus---draft-v1.py``
+at Git commit ``1f7695ff74704c3c9c009e92f13f944050e7c383``.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +16,6 @@ import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
-
 
 HASH_SUFFIX = re.compile(r"_([0-9a-f]{12})\.[^.]+$")
 
@@ -26,12 +30,18 @@ def verify_filename_hash(path: Path) -> None:
 
 
 def read_ledger(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line
+    ]
 
 
 def read_spans(path: Path) -> list[tuple[str, int, int, str]]:
     with path.open("r", encoding="utf-8", newline="") as handle:
-        rows = csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t")
+        rows = csv.reader(
+            (line for line in handle if not line.startswith("#")), delimiter="\t"
+        )
         return [(row[0], int(row[1]), int(row[2]), row[3]) for row in rows]
 
 
@@ -42,7 +52,9 @@ def verify(corpus_path: Path, ledger_path: Path, spans_path: Path) -> dict[str, 
     ledger = read_ledger(ledger_path)
     spans = read_spans(spans_path)
     if len(ledger) != 27 or len(spans) != 27:
-        raise AssertionError(f"expected 27 writings, got ledger={len(ledger)} spans={len(spans)}")
+        raise AssertionError(
+            f"expected 27 writings, got ledger={len(ledger)} spans={len(spans)}"
+        )
     counts = Counter(str(record["corpus_split"]) for record in ledger)
     if counts != Counter({"train": 25, "test": 1, "val": 1}):
         raise AssertionError(f"unexpected split counts: {counts}")
@@ -74,7 +86,9 @@ def verify(corpus_path: Path, ledger_path: Path, spans_path: Path) -> dict[str, 
         "documents": len(ledger),
         "split_counts": dict(sorted(counts.items())),
         "new_https_sources": sum(record["kind"] == "https" for record in ledger),
-        "titles": [record.get("title") for record in ledger if record["kind"] == "https"],
+        "titles": [
+            record.get("title") for record in ledger if record["kind"] == "https"
+        ],
     }
 
 
@@ -84,7 +98,11 @@ def main() -> None:
     parser.add_argument("ledger", type=Path)
     parser.add_argument("spans", type=Path)
     args = parser.parse_args()
-    print(json.dumps(verify(args.corpus, args.ledger, args.spans), indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            verify(args.corpus, args.ledger, args.spans), indent=2, sort_keys=True
+        )
+    )
 
 
 if __name__ == "__main__":

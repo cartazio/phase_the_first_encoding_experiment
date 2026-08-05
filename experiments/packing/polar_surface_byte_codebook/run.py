@@ -4,6 +4,11 @@
 
 Author: Carter Schonwald
 
+Provenance: semantic-path continuation of
+``experiments/phase_token_transformer/generate_polar_surface_byte_packing---draft-v2.py``
+at Git commit ``9292bed6e8af0cbbd3ea044cf0f59d1d200e6ffe``. The torus-only ancestor
+is recoverable through ``experiments/HISTORY.md``.
+
 Each of 256 byte symbols receives ``complex_width`` polar coordinates.  The
 surface constraint and the phase-equivalence metric are independent choices:
 
@@ -129,9 +134,7 @@ class PackingMetrics:
                 self.minimum_projective_chordal_distance
             ),
             "codeword_norm_max_error": self.codeword_norm_max_error,
-            "equal_lane_radius_max_deviation": (
-                self.equal_lane_radius_max_deviation
-            ),
+            "equal_lane_radius_max_deviation": (self.equal_lane_radius_max_deviation),
         }
 
 
@@ -177,9 +180,7 @@ def polar_codewords(
         raise ValueError("log amplitudes must match angle shape")
     gauge_fixed = angles - angles[:, :1] if geometry == "projective" else angles
     if surface == "phase_torus":
-        amplitudes = torch.full_like(
-            gauge_fixed, 1.0 / math.sqrt(angles.shape[1])
-        )
+        amplitudes = torch.full_like(gauge_fixed, 1.0 / math.sqrt(angles.shape[1]))
     else:
         amplitudes = torch.softmax(2.0 * log_amplitudes, dim=-1).sqrt()
     return torch.polar(amplitudes, gauge_fixed)
@@ -208,9 +209,7 @@ def packing_metrics(codewords: Tensor) -> PackingMetrics:
         max_squared_affinity=max_affinity,
         mean_squared_affinity=float(squared_affinity.mean().detach()),
         minimum_sphere_chordal_distance=math.sqrt(max(0.0, 2.0 - 2.0 * max_real)),
-        minimum_projective_chordal_distance=math.sqrt(
-            max(0.0, 1.0 - max_affinity)
-        ),
+        minimum_projective_chordal_distance=math.sqrt(max(0.0, 1.0 - max_affinity)),
         codeword_norm_max_error=float((codeword_norms - 1.0).abs().max().detach()),
         equal_lane_radius_max_deviation=float(
             (codewords.abs() - expected_lane_radius).abs().max().detach()
@@ -255,9 +254,7 @@ def random_polar_parameters(
     return torch.angle(normalized), normalized.abs().clamp_min(1e-12).log()
 
 
-def load_lifted_etf(
-    path: Path, config: PackingConfig, device: torch.device
-) -> Tensor:
+def load_lifted_etf(path: Path, config: PackingConfig, device: torch.device) -> Tensor:
     source_dimension = 16
     expected_values = 2 * config.symbols * source_dimension
     values = tuple(float(value) for value in path.read_text().splitlines())
@@ -350,9 +347,7 @@ def optimize_packing(
         restart_best_codewords = initial_codewords.clone()
         restart_best_score = hard_objective(initial_codewords, geometry)
         parameters = (
-            (angles, log_amplitudes)
-            if surface == "complex_sphere"
-            else (angles,)
+            (angles, log_amplitudes) if surface == "complex_sphere" else (angles,)
         )
         optimizer = torch.optim.AdamW(
             parameters, lr=config.learning_rate, weight_decay=0.0
@@ -360,9 +355,7 @@ def optimize_packing(
         final_loss = math.nan
         for step in range(config.steps):
             optimizer.zero_grad(set_to_none=True)
-            codewords = polar_codewords(
-                angles, log_amplitudes, surface, geometry
-            )
+            codewords = polar_codewords(angles, log_amplitudes, surface, geometry)
             loss = packing_loss(
                 codewords,
                 geometry,
@@ -479,7 +472,9 @@ def packing_payload(
     )
     roundtrip_error = float((roundtrip_complex - codewords).abs().max().detach())
     if roundtrip_error != 0.0:
-        raise AssertionError(f"JSON table round-trip changed values by {roundtrip_error}")
+        raise AssertionError(
+            f"JSON table round-trip changed values by {roundtrip_error}"
+        )
     return {
         "surface": packing.surface,
         "geometry": packing.geometry,
@@ -529,7 +524,9 @@ def parse_args() -> CliArgs:
         choices=SURFACE_KINDS,
         default=("complex_sphere",),
     )
-    parser.add_argument("--geometries", nargs="+", choices=GEOMETRY_KINDS, default=GEOMETRY_KINDS)
+    parser.add_argument(
+        "--geometries", nargs="+", choices=GEOMETRY_KINDS, default=GEOMETRY_KINDS
+    )
     parser.add_argument(
         "--known-etf",
         type=Path,
@@ -553,12 +550,8 @@ def parse_args() -> CliArgs:
     parser.add_argument("--steps", type=int, default=1_000)
     parser.add_argument("--learning-rate", type=float, default=3e-2)
     raw = parser.parse_args()
-    surfaces = cast(
-        tuple[SurfaceKind, ...], tuple(cast(list[str], raw.surfaces))
-    )
-    geometries = cast(
-        tuple[GeometryKind, ...], tuple(cast(list[str], raw.geometries))
-    )
+    surfaces = cast(tuple[SurfaceKind, ...], tuple(cast(list[str], raw.surfaces)))
+    geometries = cast(tuple[GeometryKind, ...], tuple(cast(list[str], raw.geometries)))
     config = PackingConfig(
         restarts=cast(int, raw.restarts),
         steps=cast(int, raw.steps),
@@ -590,9 +583,10 @@ def main() -> None:
     known_etf = load_lifted_etf(args.known_etf, args.config, device)
     known_etf_metrics = packing_metrics(known_etf)
     expected_etf_squared_affinity = 1.0 / 17.0
-    if abs(
-        known_etf_metrics.max_squared_affinity - expected_etf_squared_affinity
-    ) > 2e-5:
+    if (
+        abs(known_etf_metrics.max_squared_affinity - expected_etf_squared_affinity)
+        > 2e-5
+    ):
         raise ValueError(
             "known 16x256 ETF does not satisfy its 1/17 squared-affinity law"
         )
@@ -612,10 +606,7 @@ def main() -> None:
     welch_mean_squared_affinity_bound = max(
         0.0,
         (args.config.symbols - args.config.complex_width)
-        / (
-            args.config.complex_width
-            * (args.config.symbols - 1)
-        ),
+        / (args.config.complex_width * (args.config.symbols - 1)),
     )
     payload: dict[str, object] = {
         "author": AUTHOR,
@@ -634,9 +625,7 @@ def main() -> None:
         "config": config_payload(args.config),
         "surfaces": args.surfaces,
         "geometries": args.geometries,
-        "welch_mean_squared_affinity_lower_bound": (
-            welch_mean_squared_affinity_bound
-        ),
+        "welch_mean_squared_affinity_lower_bound": (welch_mean_squared_affinity_bound),
         "reference_codebooks": {
             "quadrant_bits": packing_metrics(
                 quadrant_bit_codewords(args.config, device)
@@ -648,9 +637,7 @@ def main() -> None:
                     "CurrentBestPackings/16x256_etf.txt"
                 ),
                 "license": "CC-BY-4.0",
-                "sha3_256": hashlib.sha3_256(
-                    args.known_etf.read_bytes()
-                ).hexdigest(),
+                "sha3_256": hashlib.sha3_256(args.known_etf.read_bytes()).hexdigest(),
                 "embedding": "zero-pad C^16 into the first 16 lanes of C^48",
                 "metrics": known_etf_metrics.payload(),
             },

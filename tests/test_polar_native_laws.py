@@ -9,13 +9,14 @@ import torch
 SOURCE = (
     Path(__file__).resolve().parents[1]
     / "experiments"
-    / "phase_token_transformer"
-    / "evil_polar_native_lm---draft-v1.py"
+    / "language_models"
+    / "polar_cone_and_angle"
+    / "run.py"
 )
 
 
 def load_experiment():
-    spec = importlib.util.spec_from_file_location("evil_polar_native_lm", SOURCE)
+    spec = importlib.util.spec_from_file_location("polar_cone_and_angle_lm", SOURCE)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -57,7 +58,9 @@ def test_chart_invariants_and_nonzero_phase_lives_on_circle() -> None:
 
     assert bool((state.scale > 0).all())
     assert bool((phase_norm <= 1.0 + 1e-12).all())
-    torch.testing.assert_close(phase_norm, torch.ones_like(phase_norm), rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(
+        phase_norm, torch.ones_like(phase_norm), rtol=1e-12, atol=1e-12
+    )
     torch.testing.assert_close(state.to_pairs(), pairs, rtol=1e-12, atol=1e-12)
 
 
@@ -71,8 +74,12 @@ def test_rotation_is_radius_preserving_and_composes_by_angle_addition() -> None:
 
     sequential = state.rotate(polar.phase_ray(first)).rotate(polar.phase_ray(second))
     combined = state.rotate(polar.phase_ray(first + second))
-    torch.testing.assert_close(sequential.radius(), state.radius(), rtol=1e-12, atol=1e-12)
-    torch.testing.assert_close(sequential.to_pairs(), combined.to_pairs(), rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(
+        sequential.radius(), state.radius(), rtol=1e-12, atol=1e-12
+    )
+    torch.testing.assert_close(
+        sequential.to_pairs(), combined.to_pairs(), rtol=1e-12, atol=1e-12
+    )
 
 
 def test_phase_ray_obeys_group_laws() -> None:
@@ -86,7 +93,9 @@ def test_phase_ray_obeys_group_laws() -> None:
 
     torch.testing.assert_close(first.compose(identity).to_pairs(), first.to_pairs())
     torch.testing.assert_close(identity.compose(first).to_pairs(), first.to_pairs())
-    torch.testing.assert_close(first.compose(first.inverse()).to_pairs(), identity.to_pairs())
+    torch.testing.assert_close(
+        first.compose(first.inverse()).to_pairs(), identity.to_pairs()
+    )
     torch.testing.assert_close(
         first.compose(second).compose(third).to_pairs(),
         first.compose(second.compose(third)).to_pairs(),
@@ -108,9 +117,13 @@ def test_addition_matches_head_to_tail_vector_sum() -> None:
     right = polar.PolarConeState.from_pairs(right_pairs, floor=1e-8)
     result = left.add(right)
 
-    torch.testing.assert_close(result.to_pairs(), left_pairs + right_pairs, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(
+        result.to_pairs(), left_pairs + right_pairs, rtol=1e-12, atol=1e-12
+    )
     source = SOURCE.read_text(encoding="utf-8")
-    ray_backend = source[source.index("class PhaseRay") : source.index("class PhaseAngle")]
+    ray_backend = source[
+        source.index("class PhaseRay") : source.index("class PhaseAngle")
+    ]
     for forbidden in ("torch.atan", "torch.acos", "torch.asin", "torch.angle"):
         assert forbidden not in ray_backend
 
@@ -123,9 +136,13 @@ def test_complex_linear_is_globally_rotation_equivariant() -> None:
     angle = torch.tensor(0.731, dtype=torch.float64)
     rotation = polar.phase_ray(angle)
 
-    left = layer(polar.PolarConeState.from_pairs(rotate_pairs(pairs, angle), floor=1e-8))
+    left = layer(
+        polar.PolarConeState.from_pairs(rotate_pairs(pairs, angle), floor=1e-8)
+    )
     right = layer(polar.PolarConeState.from_pairs(pairs, floor=1e-8)).rotate(rotation)
-    torch.testing.assert_close(left.to_pairs(), right.to_pairs(), rtol=1e-10, atol=1e-10)
+    torch.testing.assert_close(
+        left.to_pairs(), right.to_pairs(), rtol=1e-10, atol=1e-10
+    )
 
 
 def test_block_gemm_matches_explicit_complex_linear_formula() -> None:
@@ -149,9 +166,13 @@ def test_block_gemm_matches_explicit_complex_linear_formula() -> None:
     torch.testing.assert_close(actual, expected, rtol=1e-12, atol=1e-12)
 
     probe = torch.randn_like(actual)
-    actual_gradient = torch.autograd.grad((actual * probe).sum(), pairs, retain_graph=True)[0]
+    actual_gradient = torch.autograd.grad(
+        (actual * probe).sum(), pairs, retain_graph=True
+    )[0]
     expected_gradient = torch.autograd.grad((expected * probe).sum(), pairs)[0]
-    torch.testing.assert_close(actual_gradient, expected_gradient, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(
+        actual_gradient, expected_gradient, rtol=1e-12, atol=1e-12
+    )
 
 
 def test_phase_evidence_is_inert_at_apex_and_recovers_by_addition() -> None:
@@ -162,7 +183,9 @@ def test_phase_evidence_is_inert_at_apex_and_recovers_by_addition() -> None:
     zero = polar.PolarConeState.from_pairs(zero_pairs, floor=1e-4)
     source = polar.PolarConeState.from_pairs(source_pairs, floor=1e-4)
 
-    torch.testing.assert_close(zero.phase_evidence(), torch.zeros(3, dtype=torch.float64))
+    torch.testing.assert_close(
+        zero.phase_evidence(), torch.zeros(3, dtype=torch.float64)
+    )
     recovered = zero.add(source)
     assert bool((recovered.radius() > 0).all())
     assert bool((recovered.phase_evidence() > 0).all())
@@ -183,7 +206,9 @@ def test_phase_nonlinearity_couples_radius_and_phase_without_trig() -> None:
 
     source = SOURCE.read_text(encoding="utf-8")
     activation_source = source[
-        source.index("class PolarRadialPhaseActivation") : source.index("class PolarMLP")
+        source.index("class PolarRadialPhaseActivation") : source.index(
+            "class PolarMLP"
+        )
     ]
     for forbidden in (".sin(", ".cos(", "atan", "acos", "asin"):
         assert forbidden not in activation_source
@@ -292,7 +317,9 @@ def test_scalar_phase_angle_model_has_finite_forward_backward() -> None:
 
 
 if __name__ == "__main__":
-    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
+    tests = [
+        value for name, value in sorted(globals().items()) if name.startswith("test_")
+    ]
     for test in tests:
         test()
     print(f"{len(tests)} polar-native laws passed")

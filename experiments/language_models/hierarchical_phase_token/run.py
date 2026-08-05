@@ -4,8 +4,13 @@
 
 Author: Carter Schonwald
 
+Provenance: semantic-path continuation of
+``experiments/phase_token_transformer/contextual_phase_token_layouts---draft-v13.py``
+at Git commit ``d262e56cc11c27d026ab212cede834b10e097c8c``. Earlier mechanisms and
+recovery coordinates are indexed in ``experiments/HISTORY.md``.
+
 The prose task pairs an exact 16-dimensional complex ETF byte code with 32
-equal-energy context lanes. V13 adds deterministic score-once corpus epochs,
+equal-energy context lanes. This live variant adds deterministic score-once corpus epochs,
 seedless exhaustive evaluation, masked causal-context tails, explicit sampler
 cursors, and candidate-inert schedule/transformer seeds. Exact window-local
 sequence arrival remains separate from parent-local source provenance. Relative
@@ -2040,7 +2045,7 @@ class FileBinding:
 
 
 def verified_coordinate_contract_payload() -> dict[str, object]:
-    project_root = Path(__file__).resolve().parents[2]
+    project_root = Path(__file__).resolve().parents[3]
     contract_path = project_root / COORDINATE_CONTRACT_PATH
     actual_sha3_256 = hashlib.sha3_256(contract_path.read_bytes()).hexdigest()
     if actual_sha3_256 != COORDINATE_CONTRACT_SHA3_256:

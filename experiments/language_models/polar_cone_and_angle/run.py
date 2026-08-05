@@ -9,6 +9,12 @@ recovers an angle with inverse trigonometry.
 
 The earlier real, paired-phase, coordinate-real, and plain-real arms remain as
 controls.  Their checkpoints and semantics are intentionally unchanged.
+
+Author: Carter Schonwald
+Provenance: semantic-path continuation of
+``experiments/phase_token_transformer/evil_polar_native_lm---draft-v1.py`` at
+Git commit ``7e18a78f24ddf578b926a542d7431e01ab8474c6``. The paired-only ancestor
+and intermediate polar checkpoint are indexed in ``experiments/HISTORY.md``.
 """
 
 from __future__ import annotations
@@ -143,16 +149,32 @@ def partition_corpus(
         document_length = span.end - span.start
         holdout_length = max(
             sequence_length + 1,
-            int(document_length * validation_fraction / validation_segments_per_document),
+            int(
+                document_length * validation_fraction / validation_segments_per_document
+            ),
         )
-        minimum_required = validation_segments_per_document * (holdout_length + 2 * guard)
+        minimum_required = validation_segments_per_document * (
+            holdout_length + 2 * guard
+        )
         if document_length <= minimum_required:
-            raise ValueError(f"training document {span.document_id} is too short for guarded holdouts")
+            raise ValueError(
+                f"training document {span.document_id} is too short for guarded holdouts"
+            )
 
         holdouts: list[tuple[int, int]] = []
         for index in range(validation_segments_per_document):
-            center = (2 * index + 1) * document_length // (2 * validation_segments_per_document)
-            local_start = max(guard, min(center - holdout_length // 2, document_length - guard - holdout_length))
+            center = (
+                (2 * index + 1)
+                * document_length
+                // (2 * validation_segments_per_document)
+            )
+            local_start = max(
+                guard,
+                min(
+                    center - holdout_length // 2,
+                    document_length - guard - holdout_length,
+                ),
+            )
             local_end = local_start + holdout_length
             holdouts.append((local_start, local_end))
             iid_validation.append(
@@ -169,7 +191,12 @@ def partition_corpus(
             training_end = local_start - guard
             if training_end - cursor > sequence_length + 1:
                 train.append(
-                    Segment(span.start + cursor, span.start + training_end, document_index, cursor)
+                    Segment(
+                        span.start + cursor,
+                        span.start + training_end,
+                        document_index,
+                        cursor,
+                    )
                 )
             cursor = local_end + guard
         if document_length - cursor > sequence_length + 1:
@@ -207,8 +234,12 @@ class DocumentSampler:
             padded[index, : document.numel()] = document
         self.documents = padded.to(device)
         self.lengths = torch.tensor([d.numel() for d in documents], device=device)
-        self.global_document = torch.tensor([segment.document_index for segment in segments], device=device)
-        self.document_offset = torch.tensor([segment.document_offset for segment in segments], device=device)
+        self.global_document = torch.tensor(
+            [segment.document_index for segment in segments], device=device
+        )
+        self.document_offset = torch.tensor(
+            [segment.document_offset for segment in segments], device=device
+        )
         available = self.lengths - sequence_length - 1
         self.segment_probability = available / available.sum()
         self.segment_count = len(documents)
@@ -242,7 +273,7 @@ class DocumentSampler:
 def pair_view(x: Tensor) -> Tensor:
     if x.shape[-1] % 2:
         raise ValueError("paired-real channels require an even final dimension")
-    return x.unflatten(-1, (-1, 2))
+    return cast(Tensor, x.unflatten(-1, (-1, 2)))
 
 
 def rotate_pairs(x: Tensor, angle: Tensor) -> Tensor:
@@ -251,7 +282,9 @@ def rotate_pairs(x: Tensor, angle: Tensor) -> Tensor:
     cosine = torch.cos(angle)
     sine = torch.sin(angle)
     real, imag = pairs.unbind(dim=-1)
-    return torch.stack((real * cosine - imag * sine, real * sine + imag * cosine), dim=-1).flatten(-2)
+    return torch.stack(
+        (real * cosine - imag * sine, real * sine + imag * cosine), dim=-1
+    ).flatten(-2)
 
 
 class PhaseRay(NamedTuple):
@@ -318,7 +351,7 @@ class PhaseDisk(NamedTuple):
         return torch.stack((self.cosine_evidence, self.sine_evidence), dim=-1)
 
     def evidence(self) -> Tensor:
-        return torch.linalg.vector_norm(self.to_pairs(), dim=-1)
+        return cast(Tensor, torch.linalg.vector_norm(self.to_pairs(), dim=-1))
 
     def unit_ray(self, floor: float | Tensor) -> PhaseRay:
         return PhaseRay.from_components(
@@ -329,10 +362,8 @@ class PhaseDisk(NamedTuple):
 
     def rotate(self, rotation: PhaseRay) -> PhaseDisk:
         return PhaseDisk(
-            self.cosine_evidence * rotation.cosine
-            - self.sine_evidence * rotation.sine,
-            self.sine_evidence * rotation.cosine
-            + self.cosine_evidence * rotation.sine,
+            self.cosine_evidence * rotation.cosine - self.sine_evidence * rotation.sine,
+            self.sine_evidence * rotation.cosine + self.cosine_evidence * rotation.sine,
         )
 
 
@@ -357,8 +388,12 @@ class PolarConeState(NamedTuple):
     def from_pairs(cls, pairs: Tensor, floor: float | Tensor) -> PolarConeState:
         if pairs.shape[-1] != 2:
             raise ValueError("polar pairs need a final dimension of two")
-        geometry = pairs.float() if pairs.dtype in (torch.float16, torch.bfloat16) else pairs
-        chart_floor = torch.as_tensor(floor, dtype=geometry.dtype, device=geometry.device)
+        geometry = (
+            pairs.float() if pairs.dtype in (torch.float16, torch.bfloat16) else pairs
+        )
+        chart_floor = torch.as_tensor(
+            floor, dtype=geometry.dtype, device=geometry.device
+        )
         squared_radius = geometry.square().sum(dim=-1)
         scale = torch.sqrt(torch.clamp_min(squared_radius, chart_floor.square()))
         return cls(
@@ -377,7 +412,9 @@ class PolarConeState(NamedTuple):
         if ray.cosine.shape != radius.shape or ray.sine.shape != radius.shape:
             raise ValueError("phase ray shape must be radius shape plus a final pair")
         geometry_radius = (
-            radius.float() if radius.dtype in (torch.float16, torch.bfloat16) else radius
+            radius.float()
+            if radius.dtype in (torch.float16, torch.bfloat16)
+            else radius
         )
         geometry_cosine = ray.cosine.to(geometry_radius.dtype)
         geometry_sine = ray.sine.to(geometry_radius.dtype)
@@ -443,11 +480,14 @@ class PolarLinear(nn.Module):
         sine_rows = torch.stack((weight_sine, weight_cosine), dim=-1).flatten(-2)
         block_weight = torch.stack((cosine_rows, sine_rows), dim=1).flatten(0, 1)
         block_bias = self.bias.flatten() if self.bias is not None else None
-        output_pairs = F.linear(
-            pairs.flatten(-2),
-            block_weight,
-            block_bias,
-        ).unflatten(-1, (self.output_lanes, 2))
+        output_pairs = cast(
+            Tensor,
+            F.linear(
+                pairs.flatten(-2),
+                block_weight,
+                block_bias,
+            ).unflatten(-1, (self.output_lanes, 2)),
+        )
         return PolarConeState.from_pairs(
             output_pairs,
             self.floor,
@@ -484,12 +524,18 @@ class PolarAngleState(NamedTuple):
     def from_pairs(cls, pairs: Tensor, floor: float) -> PolarAngleState:
         if pairs.shape[-1] != 2:
             raise ValueError("polar pairs need a final dimension of two")
-        geometry = pairs.float() if pairs.dtype in (torch.float16, torch.bfloat16) else pairs
+        geometry = (
+            pairs.float() if pairs.dtype in (torch.float16, torch.bfloat16) else pairs
+        )
         cosine_component, sine_component = geometry.unbind(dim=-1)
-        radius = torch.linalg.vector_norm(geometry, dim=-1)
+        radius = cast(Tensor, torch.linalg.vector_norm(geometry, dim=-1))
         active = radius > floor
-        safe_cosine = torch.where(active, cosine_component, torch.ones_like(cosine_component))
-        safe_sine = torch.where(active, sine_component, torch.zeros_like(sine_component))
+        safe_cosine = torch.where(
+            active, cosine_component, torch.ones_like(cosine_component)
+        )
+        safe_sine = torch.where(
+            active, sine_component, torch.zeros_like(sine_component)
+        )
         phase = torch.where(
             active,
             torch.atan2(safe_sine, safe_cosine),
@@ -539,11 +585,14 @@ class PolarAngleLinear(nn.Module):
         sine_rows = torch.stack((weight_sine, weight_cosine), dim=-1).flatten(-2)
         block_weight = torch.stack((cosine_rows, sine_rows), dim=1).flatten(0, 1)
         block_bias = self.bias.flatten() if self.bias is not None else None
-        output_pairs = F.linear(
-            state.to_pairs().flatten(-2),
-            block_weight,
-            block_bias,
-        ).unflatten(-1, (self.output_lanes, 2))
+        output_pairs = cast(
+            Tensor,
+            F.linear(
+                state.to_pairs().flatten(-2),
+                block_weight,
+                block_bias,
+            ).unflatten(-1, (self.output_lanes, 2)),
+        )
         return PolarAngleState.from_pairs(output_pairs, self.floor)
 
 
@@ -619,7 +668,9 @@ class PhaseAngleCoordinates(nn.Module):
     def __init__(self, lane_count: int, document_count: int) -> None:
         super().__init__()
         clocks = torch.tensor((16.0, 64.0, 256.0, 1024.0))
-        self.register_buffer("period", clocks[torch.arange(lane_count) % clocks.numel()])
+        self.register_buffer(
+            "period", clocks[torch.arange(lane_count) % clocks.numel()]
+        )
         if document_count < 2:
             document_angle = torch.zeros(document_count)
         else:
@@ -681,7 +732,9 @@ class PhaseMLP(nn.Module):
         carrier_pairs = pair_view(carrier)
         radius_squared = carrier_pairs.square().sum(dim=-1)
         modulator = pair_view(self.modulator(x))
-        signed_turn = modulator[..., 0] * torch.rsqrt(1.0 + modulator.square().sum(dim=-1))
+        signed_turn = modulator[..., 0] * torch.rsqrt(
+            1.0 + modulator.square().sum(dim=-1)
+        )
         radial_signal = self.radial_mix(torch.log1p(radius_squared))
         angle = 0.5 * math.pi * torch.tanh(signed_turn + radial_signal)
         turned = rotate_pairs(carrier, angle)
@@ -731,7 +784,9 @@ class PolarRMSNorm(nn.Module):
         self.epsilon = epsilon
 
     def forward(self, state: PolarConeState) -> PolarConeState:
-        mean_real_component_square = 0.5 * state.radius().square().mean(dim=-1, keepdim=True)
+        mean_real_component_square = 0.5 * state.radius().square().mean(
+            dim=-1, keepdim=True
+        )
         inverse_rms = torch.rsqrt(mean_real_component_square + self.epsilon)
         pairs = state.to_pairs() * (self.gain * inverse_rms)[..., None]
         return PolarConeState.from_pairs(pairs, self.floor)
@@ -888,10 +943,11 @@ class PolarCausalAttention(nn.Module):
             value_pairs,
             is_causal=True,
         )
-        attended_pairs = (
+        attended_pairs = cast(
+            Tensor,
             attended_pairs.transpose(1, 2)
             .unflatten(-1, (self.head_lanes, 2))
-            .flatten(2, 3)
+            .flatten(2, 3),
         )
         return self.output(PolarConeState.from_pairs(attended_pairs, self.floor))
 
@@ -912,7 +968,9 @@ class PolarBlock(nn.Module):
         position: Tensor,
         document: Tensor,
     ) -> PolarConeState:
-        state = state.add(self.attention(self.attention_norm(state), position, document))
+        state = state.add(
+            self.attention(self.attention_norm(state), position, document)
+        )
         return state.add(self.mlp(self.mlp_norm(state)))
 
 
@@ -974,7 +1032,9 @@ class PolarAngleRMSNorm(nn.Module):
         self.epsilon = epsilon
 
     def forward(self, state: PolarAngleState) -> PolarAngleState:
-        mean_real_component_square = 0.5 * state.radius.square().mean(dim=-1, keepdim=True)
+        mean_real_component_square = 0.5 * state.radius.square().mean(
+            dim=-1, keepdim=True
+        )
         signed_scale = self.gain * torch.rsqrt(
             mean_real_component_square + self.epsilon
         )
@@ -1122,10 +1182,11 @@ class PolarAngleCausalAttention(nn.Module):
             value_pairs,
             is_causal=True,
         )
-        attended_pairs = (
+        attended_pairs = cast(
+            Tensor,
             attended_pairs.transpose(1, 2)
             .unflatten(-1, (self.head_lanes, 2))
-            .flatten(2, 3)
+            .flatten(2, 3),
         )
         return self.output(PolarAngleState.from_pairs(attended_pairs, self.floor))
 
@@ -1146,7 +1207,9 @@ class PolarAngleBlock(nn.Module):
         position: Tensor,
         document: Tensor,
     ) -> PolarAngleState:
-        state = state.add(self.attention(self.attention_norm(state), position, document))
+        state = state.add(
+            self.attention(self.attention_norm(state), position, document)
+        )
         return state.add(self.mlp(self.mlp_norm(state)))
 
 
@@ -1208,7 +1271,9 @@ class ByteLanguageModel(nn.Module):
             if self.uses_coordinates
             else None
         )
-        self.blocks = nn.ModuleList(Block(config, document_count) for _ in range(config.layers))
+        self.blocks = nn.ModuleList(
+            Block(config, document_count) for _ in range(config.layers)
+        )
         self.final_norm = nn.RMSNorm(config.model_width)
         self.output = nn.Linear(config.model_width, 256, bias=False)
         self.output.weight = self.token_embedding.weight
@@ -1218,8 +1283,10 @@ class ByteLanguageModel(nn.Module):
     def _initialize(module: nn.Module) -> None:
         if isinstance(module, (nn.Linear, nn.Embedding)):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
-            if isinstance(module, nn.Linear) and module.bias is not None:
-                nn.init.zeros_(module.bias)
+            if isinstance(module, nn.Linear):
+                bias = cast(Tensor | None, module.bias)
+                if bias is not None:
+                    nn.init.zeros_(bias)
 
     def forward(self, tokens: Tensor, position: Tensor, document: Tensor) -> Tensor:
         x = self.token_embedding(tokens)
@@ -1272,13 +1339,21 @@ def make_language_model(config: Config, document_count: int) -> nn.Module:
 def learning_rate(config: Config, step: int) -> float:
     if step < config.warmup_steps:
         return config.learning_rate * (step + 1) / max(1, config.warmup_steps)
-    progress = min(1.0, (step - config.warmup_steps) / max(1, config.steps - config.warmup_steps))
+    progress = min(
+        1.0, (step - config.warmup_steps) / max(1, config.steps - config.warmup_steps)
+    )
     cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
-    return config.min_learning_rate + cosine * (config.learning_rate - config.min_learning_rate)
+    return config.min_learning_rate + cosine * (
+        config.learning_rate - config.min_learning_rate
+    )
 
 
 def autocast_dtype(name: str) -> torch.dtype:
-    choices = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": torch.float32}
+    choices = {
+        "bfloat16": torch.bfloat16,
+        "float16": torch.float16,
+        "float32": torch.float32,
+    }
     return choices[name]
 
 
@@ -1295,7 +1370,11 @@ def evaluate(
     total = torch.zeros((), device=device)
     for _ in range(config.eval_batches):
         x, y, position, document = sampler.sample(config.batch_size)
-        with torch.autocast(device.type, dtype=autocast_dtype(config.dtype), enabled=config.dtype != "float32"):
+        with torch.autocast(
+            device.type,
+            dtype=autocast_dtype(config.dtype),
+            enabled=config.dtype != "float32",
+        ):
             logits = model(x, position, document)
             total += F.cross_entropy(logits.flatten(0, 1), y.flatten()).float()
     sampler.generator.set_state(state)
@@ -1339,7 +1418,9 @@ def run(
     evaluate_resume: bool = False,
 ) -> None:
     if not torch.cuda.is_available():
-        raise RuntimeError("this experiment requires CUDA; a CPU fallback would answer a different question")
+        raise RuntimeError(
+            "this experiment requires CUDA; a CPU fallback would answer a different question"
+        )
     device = torch.device("cuda")
     torch.set_float32_matmul_precision("high")
     random.seed(config.seed)
@@ -1355,7 +1436,12 @@ def run(
         config.iid_validation_segments_per_document,
     )
     train = DocumentSampler(
-        corpus, partitions.train, "train", config.sequence_length, device, config.seed + 1
+        corpus,
+        partitions.train,
+        "train",
+        config.sequence_length,
+        device,
+        config.seed + 1,
     )
     iid_validation = DocumentSampler(
         corpus,
@@ -1416,7 +1502,9 @@ def run(
     if config.compile_model:
         model = cast(
             nn.Module,
-            torch.compile(raw_model, fullgraph=True, dynamic=False, mode="reduce-overhead"),
+            torch.compile(
+                raw_model, fullgraph=True, dynamic=False, mode="reduce-overhead"
+            ),
         )
 
     # Warm allocation, kernels, and (when enabled) lazy compilation without an
@@ -1424,10 +1512,18 @@ def run(
     sampler_state = train.generator.get_state()
     warmup_started = time.perf_counter()
     for _ in range(config.timing_warmup_updates):
-        warmup_x, warmup_y, warmup_position, warmup_document = train.sample(config.batch_size)
-        with torch.autocast("cuda", dtype=autocast_dtype(config.dtype), enabled=config.dtype != "float32"):
+        warmup_x, warmup_y, warmup_position, warmup_document = train.sample(
+            config.batch_size
+        )
+        with torch.autocast(
+            "cuda",
+            dtype=autocast_dtype(config.dtype),
+            enabled=config.dtype != "float32",
+        ):
             warmup_logits = model(warmup_x, warmup_position, warmup_document)
-            warmup_loss = F.cross_entropy(warmup_logits.flatten(0, 1), warmup_y.flatten())
+            warmup_loss = F.cross_entropy(
+                warmup_logits.flatten(0, 1), warmup_y.flatten()
+            )
         warmup_loss.backward()
         optimizer.zero_grad(set_to_none=True)
     torch.cuda.synchronize()
@@ -1451,10 +1547,16 @@ def run(
         "post_schedule_learning_rate": config.min_learning_rate,
         "compile_seconds": compile_seconds,
         "timing_warmup_seconds": timing_warmup_seconds,
-        "train_documents": [span.document_id for span in spans if span.split == "train"],
+        "train_documents": [
+            span.document_id for span in spans if span.split == "train"
+        ],
         "iid_validation_segments": len(partitions.iid_validation),
-        "iid_validation_bytes": sum(segment.end - segment.start for segment in partitions.iid_validation),
-        "ood_validation_documents": [span.document_id for span in spans if span.split == "val"],
+        "iid_validation_bytes": sum(
+            segment.end - segment.start for segment in partitions.iid_validation
+        ),
+        "ood_validation_documents": [
+            span.document_id for span in spans if span.split == "val"
+        ],
         "test_documents": [span.document_id for span in spans if span.split == "test"],
         "device": torch.cuda.get_device_name(),
     }
@@ -1481,18 +1583,26 @@ def run(
             torch.cuda.synchronize()
             update_started = time.perf_counter()
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast("cuda", dtype=autocast_dtype(config.dtype), enabled=config.dtype != "float32"):
+            with torch.autocast(
+                "cuda",
+                dtype=autocast_dtype(config.dtype),
+                enabled=config.dtype != "float32",
+            ):
                 logits = model(x, position, document)
                 loss = F.cross_entropy(logits.flatten(0, 1), y.flatten())
             loss.backward()
-            gradient_norm = torch.nn.utils.clip_grad_norm_(raw_model.parameters(), config.grad_clip)
+            gradient_norm = torch.nn.utils.clip_grad_norm_(
+                raw_model.parameters(), config.grad_clip
+            )
             optimizer.step()
             torch.cuda.synchronize()
             training_seconds += time.perf_counter() - update_started
 
             completed = step + 1
             should_evaluate = config.eval_interval > 0 and (
-                completed == 1 or completed % config.eval_interval == 0 or completed == terminal_step
+                completed == 1
+                or completed % config.eval_interval == 0
+                or completed == terminal_step
             )
             if should_evaluate:
                 validation_bpb = evaluate(model, iid_validation, config, device)
@@ -1511,7 +1621,9 @@ def run(
                     "targets_seen": completed * config.targets_per_update,
                     "updates_this_process": completed - first_step,
                     "targets_per_training_second": (
-                        (completed - first_step) * config.targets_per_update / training_seconds
+                        (completed - first_step)
+                        * config.targets_per_update
+                        / training_seconds
                     ),
                     "peak_memory_bytes": torch.cuda.max_memory_allocated(),
                 }
@@ -1521,10 +1633,13 @@ def run(
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)
             if config.checkpoint_interval > 0 and (
-                completed % config.checkpoint_interval == 0 or completed == terminal_step
+                completed % config.checkpoint_interval == 0
+                or completed == terminal_step
             ):
                 checkpoint = output.with_name(f"{output.stem}.step-{completed:05d}.pt")
-                save_checkpoint(checkpoint, raw_model, optimizer, completed, config, train)
+                save_checkpoint(
+                    checkpoint, raw_model, optimizer, completed, config, train
+                )
 
 
 def self_test() -> None:
@@ -1537,7 +1652,9 @@ def self_test() -> None:
     torch.testing.assert_close(before, after, rtol=2e-6, atol=2e-6)
     zero = torch.zeros_like(x)
     torch.testing.assert_close(rotate_pairs(zero, angle), zero)
-    config = Config(steps=1, batch_size=2, sequence_length=8, layers=2, model_width=32, heads=4)
+    config = Config(
+        steps=1, batch_size=2, sequence_length=8, layers=2, model_width=32, heads=4
+    )
     model = ByteLanguageModel(config, document_count=5)
     tokens = torch.randint(256, (2, 8))
     positions = torch.arange(8).expand(2, -1)
@@ -1557,7 +1674,9 @@ def self_test() -> None:
     torch.manual_seed(11)
     phase_model = make_language_model(phase_config, document_count=5)
     torch.manual_seed(11)
-    coordinate_real_model = make_language_model(coordinate_real_config, document_count=5)
+    coordinate_real_model = make_language_model(
+        coordinate_real_config, document_count=5
+    )
     torch.manual_seed(11)
     plain_real_model = make_language_model(plain_real_config, document_count=5)
     assert isinstance(phase_model, ByteLanguageModel)
@@ -1568,15 +1687,20 @@ def self_test() -> None:
     assert plain_real_model.input_coordinates is None
     assert plain_real_model.position_embedding is not None
     assert isinstance(plain_real_model.blocks[0].mlp, RealMLP)
-    assert abs(
-        sum(parameter.numel() for parameter in phase_model.parameters())
-        - sum(parameter.numel() for parameter in coordinate_real_model.parameters())
-    ) <= 512
+    assert (
+        abs(
+            sum(parameter.numel() for parameter in phase_model.parameters())
+            - sum(parameter.numel() for parameter in coordinate_real_model.parameters())
+        )
+        <= 512
+    )
     phase_parameters = dict(phase_model.named_parameters())
     coordinate_real_parameters = dict(coordinate_real_model.named_parameters())
     for name, parameter in phase_parameters.items():
         if ".mlp." not in name:
-            torch.testing.assert_close(parameter, coordinate_real_parameters[name], rtol=0, atol=0)
+            torch.testing.assert_close(
+                parameter, coordinate_real_parameters[name], rtol=0, atol=0
+            )
             if name in dict(plain_real_model.named_parameters()):
                 torch.testing.assert_close(
                     parameter,
@@ -1596,7 +1720,10 @@ def self_test() -> None:
     for training in partitions.train:
         for validation in partitions.iid_validation:
             if training.document_index == validation.document_index:
-                assert training.end + 8 <= validation.start or validation.end + 8 <= training.start
+                assert (
+                    training.end + 8 <= validation.start
+                    or validation.end + 8 <= training.start
+                )
     print("self-test passed")
 
 
@@ -1632,7 +1759,9 @@ def arguments() -> argparse.Namespace:
         help="score the sealed test writing at the terminal step",
     )
     parser.add_argument("--no-compile", action="store_true")
-    parser.add_argument("--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16")
+    parser.add_argument(
+        "--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16"
+    )
     parser.add_argument("--corpus", type=Path)
     parser.add_argument("--spans", type=Path)
     parser.add_argument("--output", type=Path)
@@ -1656,7 +1785,7 @@ def main() -> None:
     if args.self_test:
         self_test()
         return
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     config = Config(
         arm=args.arm,
         seed=args.seed,
@@ -1675,8 +1804,14 @@ def main() -> None:
         compile_model=not args.no_compile,
         dtype=args.dtype,
     )
-    corpus = args.corpus or root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
-    spans = args.spans or root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
+    corpus = (
+        args.corpus
+        or root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
+    )
+    spans = (
+        args.spans
+        or root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
+    )
     output = args.output or root / "logs" / "evil_polar_native_lm.jsonl"
     run(
         config,

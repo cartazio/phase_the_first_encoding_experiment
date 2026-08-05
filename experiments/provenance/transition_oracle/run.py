@@ -3,9 +3,14 @@
 """Audit H-step provenance transition support without materializing test text.
 
 This is an independent byte-level parser oracle for the nested paragraph,
-line-within-paragraph, and byte-within-line state used by the v12 runner.
+line-within-paragraph, and byte-within-line state used by the hierarchical
+phase-token runner.
 
 Author: Carter Schonwald
+
+Provenance: semantic-path continuation of
+``experiments/phase_token_transformer/audit_h8_provenance_transitions_v1_20260804T2108NYC_80029714825b.py``
+at Git commit ``9292bed6e8af0cbbd3ea044cf0f59d1d200e6ffe``.
 """
 
 from __future__ import annotations
@@ -194,9 +199,7 @@ class TransitionAudit:
             self.maximum_target_byte, target.byte_within_line
         )
         if kind == "line_boundary":
-            line_delta = (
-                target.line_within_paragraph - source.line_within_paragraph
-            )
+            line_delta = target.line_within_paragraph - source.line_within_paragraph
             if line_delta <= 0:
                 raise AssertionError("same-paragraph line boundary did not advance")
             self.same_paragraph_line_deltas[line_delta] += 1
@@ -205,9 +208,7 @@ class TransitionAudit:
         elif kind == "paragraph_boundary":
             if paragraph_crossings <= 0:
                 raise AssertionError("paragraph boundary did not advance")
-            self.paragraph_boundary_target_lines[
-                target.line_within_paragraph
-            ] += 1
+            self.paragraph_boundary_target_lines[target.line_within_paragraph] += 1
             self.boundary_target_bytes[target.byte_within_line] += 1
             self.paragraph_boundary_target_bytes[target.byte_within_line] += 1
 
@@ -242,33 +243,24 @@ class TransitionAudit:
     def payload(self) -> dict[str, object]:
         if self.comparisons <= 0:
             raise ValueError("transition audit has no comparisons")
-        kind_counts = {
-            kind: self.kind_counts[kind] for kind in TRANSITION_KINDS
-        }
+        kind_counts = {kind: self.kind_counts[kind] for kind in TRANSITION_KINDS}
         if sum(kind_counts.values()) != self.comparisons:
             raise AssertionError("transition kinds do not partition comparisons")
         return {
             "comparisons": self.comparisons,
             "kind_counts": kind_counts,
             "kind_rates": {
-                kind: kind_counts[kind] / self.comparisons
-                for kind in TRANSITION_KINDS
+                kind: kind_counts[kind] / self.comparisons for kind in TRANSITION_KINDS
             },
-            "paragraph_crossings": self.counter_payload(
-                self.paragraph_crossings
-            ),
-            "global_line_crossings": self.counter_payload(
-                self.global_line_crossings
-            ),
+            "paragraph_crossings": self.counter_payload(self.paragraph_crossings),
+            "global_line_crossings": self.counter_payload(self.global_line_crossings),
             "same_paragraph_line_deltas": self.counter_payload(
                 self.same_paragraph_line_deltas
             ),
             "paragraph_boundary_target_lines": self.counter_payload(
                 self.paragraph_boundary_target_lines
             ),
-            "boundary_target_bytes": self.counter_payload(
-                self.boundary_target_bytes
-            ),
+            "boundary_target_bytes": self.counter_payload(self.boundary_target_bytes),
             "line_boundary_target_bytes": self.counter_payload(
                 self.line_boundary_target_bytes
             ),
@@ -288,9 +280,7 @@ class TransitionAudit:
                 else 0
             ),
             "maximum_boundary_target_byte": (
-                max(self.boundary_target_bytes)
-                if self.boundary_target_bytes
-                else 0
+                max(self.boundary_target_bytes) if self.boundary_target_bytes else 0
             ),
             "maximum_source_byte": self.maximum_source_byte,
             "maximum_target_byte": self.maximum_target_byte,
@@ -314,8 +304,7 @@ def stamped_json(out_dir: Path, payload: Mapping[str, object]) -> Path:
     digest = hashlib.sha3_256(data).hexdigest()[:12]
     stamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%MNYC")
     filename = (
-        f"h8_provenance_transition_support_v{ANALYZER_VERSION}_"
-        f"{stamp}_{digest}.json"
+        f"h8_provenance_transition_support_v{ANALYZER_VERSION}_{stamp}_{digest}.json"
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     final = out_dir / filename
@@ -332,9 +321,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--corpus",
         type=Path,
-        default=Path(
-            "data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt"
-        ),
+        default=Path("data/phase_prose_corpus_v1_20260804T134524NYC_c0a840af0ebb.txt"),
     )
     parser.add_argument(
         "--ledger",
@@ -454,8 +441,7 @@ def main() -> None:
             },
             "documents": tuple(document_payloads),
             "splits": {
-                split: split_audits[split].payload()
-                for split in MATERIALIZED_SPLITS
+                split: split_audits[split].payload() for split in MATERIALIZED_SPLITS
             },
             "train_validation_combined": combined.payload(),
             "rate_sum_error": abs(
