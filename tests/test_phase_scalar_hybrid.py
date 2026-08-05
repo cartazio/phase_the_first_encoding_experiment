@@ -102,6 +102,28 @@ class PhaseScalarHybridLaws(unittest.TestCase):
                 float(coordinate_bank.phase.radians.max()), half_arc + 1.0e-6
             )
 
+    def test_layout_is_head_compatible_and_nearest_two_phase_per_scalar(self) -> None:
+        smoke = geometry.derive_layout(self.config)
+        default = geometry.derive_layout(MODULE.Config())
+        self.assertEqual(
+            (smoke.phase_dimensions, smoke.scalar_dimensions),
+            (32, 16),
+        )
+        self.assertEqual(
+            (default.phase_dimensions, default.scalar_dimensions),
+            (168, 88),
+        )
+        for config, layout in ((self.config, smoke), (MODULE.Config(), default)):
+            self.assertEqual(
+                layout.phase_dimensions + layout.scalar_dimensions,
+                config.model_width,
+            )
+            self.assertEqual(layout.phase_dimensions % config.heads, 0)
+            self.assertEqual(layout.scalar_dimensions % config.heads, 0)
+            phase_per_head = layout.phase_dimensions // config.heads
+            scalar_per_head = layout.scalar_dimensions // config.heads
+            self.assertLessEqual(abs(phase_per_head - 2 * scalar_per_head), 1)
+
     def test_forward_backward_is_finite_and_phase_retracts(self) -> None:
         model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
         decoded = model(self.tokens, self.positions, self.documents)
@@ -131,15 +153,73 @@ class PhaseScalarHybridLaws(unittest.TestCase):
         self.assertGreaterEqual(float(prototypes.min()), -math.pi)
         self.assertLess(float(prototypes.max()), math.pi)
 
+    def test_each_block_preserves_phase_modulus_and_principal_branch(self) -> None:
+        model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
+        state = model.embed(self.tokens, self.positions, self.documents)
+        for block_module in model.blocks:
+            block = cast(MODULE.PhaseScalarBlock, block_module)
+            state, _ = block(state)
+            radians = state.phase.radians
+            self.assertGreaterEqual(float(radians.detach().min()), -math.pi)
+            self.assertLess(float(radians.detach().max()), math.pi)
+            observation = geometry.observe_phase(state.phase)
+            modulus_squared = observation.sine.square() + observation.cosine.square()
+            torch.testing.assert_close(
+                modulus_squared,
+                torch.ones_like(modulus_squared),
+                rtol=1.0e-6,
+                atol=1.0e-6,
+            )
+
+    def test_phase_and_scalar_streams_have_bidirectional_gradients(self) -> None:
+        model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
+        embedded = model.embed(self.tokens, self.positions, self.documents)
+        block = cast(MODULE.PhaseScalarBlock, model.blocks[0])
+
+        phase_values = embedded.phase.radians.detach().clone().requires_grad_()
+        phase_state = geometry.HybridResidual(
+            geometry.Phase(phase_values),
+            geometry.Scalar(torch.zeros_like(embedded.scalar.values)),
+        )
+        phase_output, _ = block(phase_state)
+        phase_to_scalar = torch.autograd.grad(
+            phase_output.scalar.values.square().mean(), phase_values
+        )[0]
+        self.assertTrue(bool(torch.isfinite(phase_to_scalar).all()))
+        self.assertGreater(float(phase_to_scalar.abs().sum()), 0.0)
+
+        scalar_values = torch.randn_like(embedded.scalar.values).requires_grad_()
+        scalar_state = geometry.HybridResidual(
+            embedded.phase,
+            geometry.Scalar(scalar_values),
+        )
+        scalar_output, _ = block(scalar_state)
+        scalar_to_phase = torch.autograd.grad(
+            torch.sin(scalar_output.phase.radians).square().mean(), scalar_values
+        )[0]
+        self.assertTrue(bool(torch.isfinite(scalar_to_phase).all()))
+        self.assertGreater(float(scalar_to_phase.abs().sum()), 0.0)
+
     def test_complete_model_is_causal_and_phase_steps_are_bounded(self) -> None:
         model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
         changed = self.tokens.clone()
-        changed[:, -1] = torch.remainder(changed[:, -1] + 1, 256)
-        baseline = model(self.tokens, self.positions, self.documents).total
-        counterfactual = model(changed, self.positions, self.documents).total
-        torch.testing.assert_close(
-            baseline[:, :-1], counterfactual[:, :-1], rtol=1.0e-6, atol=1.0e-6
+        prefix_length = 4
+        changed[:, prefix_length:] = torch.remainder(
+            changed[:, prefix_length:] + 1, 256
         )
+        baseline = model(self.tokens, self.positions, self.documents)
+        counterfactual = model(changed, self.positions, self.documents)
+        for baseline_logits, counterfactual_logits in zip(
+            baseline,
+            counterfactual,
+            strict=True,
+        ):
+            torch.testing.assert_close(
+                baseline_logits[:, :prefix_length],
+                counterfactual_logits[:, :prefix_length],
+                rtol=1.0e-6,
+                atol=1.0e-6,
+            )
 
         state = model.embed(self.tokens, self.positions, self.documents)
         block = cast(MODULE.PhaseScalarBlock, model.blocks[0])
@@ -165,11 +245,31 @@ class PhaseScalarHybridLaws(unittest.TestCase):
             by_name["decoder.phase_prototypes"], MODULE.ParameterGeometry.PHASE_ANGLE
         )
         groups = MODULE.optimizer_parameter_groups(self.model, self.config.weight_decay)
+        assignment: dict[int, tuple[str, float]] = {}
         for group in groups:
+            geometry_name = cast(str, group["geometry"])
+            weight_decay = cast(float, group["weight_decay"])
+            parameters = cast(list[torch.nn.Parameter], group["params"])
+            for parameter in parameters:
+                self.assertNotIn(id(parameter), assignment)
+                assignment[id(parameter)] = (geometry_name, weight_decay)
             if group["geometry"] == MODULE.ParameterGeometry.EUCLIDEAN_WEIGHT.value:
                 self.assertEqual(group["weight_decay"], self.config.weight_decay)
             else:
                 self.assertEqual(group["weight_decay"], 0.0)
+        self.assertEqual(
+            set(assignment),
+            {id(parameter) for parameter in self.model.parameters()},
+        )
+        for item in classified:
+            geometry_name, weight_decay = assignment[id(item.parameter)]
+            self.assertEqual(geometry_name, item.geometry.value)
+            expected_decay = (
+                self.config.weight_decay
+                if item.geometry is MODULE.ParameterGeometry.EUCLIDEAN_WEIGHT
+                else 0.0
+            )
+            self.assertEqual(weight_decay, expected_decay)
 
     def test_dynamo_eager_fullgraph_trace_is_viable(self) -> None:
         model = MODULE.PhaseScalarHybridByteLanguageModel(self.config, document_count=5)
