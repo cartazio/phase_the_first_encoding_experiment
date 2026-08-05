@@ -456,7 +456,8 @@ def run(config: Config, corpus_path: Path, spans_path: Path, output: Path, resum
             if config.checkpoint_interval > 0 and (
                 completed % config.checkpoint_interval == 0 or completed == config.steps
             ):
-                save_checkpoint(output.with_suffix(".pt"), raw_model, optimizer, completed, config, train)
+                checkpoint = output.with_name(f"{output.stem}.step-{completed:05d}.pt")
+                save_checkpoint(checkpoint, raw_model, optimizer, completed, config, train)
 
 
 def self_test() -> None:
