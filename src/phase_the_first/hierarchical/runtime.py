@@ -14,10 +14,12 @@ import time
 from collections.abc import Callable
 from typing import cast
 
-DETERMINISTIC_CUBLAS_WORKSPACE_CONFIG = ":4096:8"
-_ = os.environ.setdefault(
-    "CUBLAS_WORKSPACE_CONFIG", DETERMINISTIC_CUBLAS_WORKSPACE_CONFIG
-)
+# Establish deterministic CUDA policy before importing Torch.
+# isort: off
+from .bootstrap import establish_deterministic_cuda_environment
+
+_ = establish_deterministic_cuda_environment()
+# isort: on
 
 import torch
 from torch import Tensor, nn

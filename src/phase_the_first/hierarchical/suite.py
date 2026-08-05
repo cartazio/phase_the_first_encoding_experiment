@@ -6562,7 +6562,18 @@ def stamped_json(
     out_dir: Path, description: str, payload: Mapping[str, object]
 ) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    enriched: dict[str, object] = {"author": AUTHOR, **payload}
+    reserved_keys = {"artifact_kind", "artifact_schema_version", "author"}
+    collisions = reserved_keys.intersection(payload)
+    if collisions:
+        raise ValueError(
+            f"payload contains reserved artifact keys: {sorted(collisions)}"
+        )
+    enriched: dict[str, object] = {
+        "artifact_kind": description,
+        "artifact_schema_version": ARTIFACT_VERSION,
+        "author": AUTHOR,
+        **payload,
+    }
     data = (json.dumps(enriched, indent=2, sort_keys=True) + "\n").encode("utf-8")
     digest = hashlib.sha3_256(data).hexdigest()[:12]
     stamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")

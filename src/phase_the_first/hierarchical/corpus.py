@@ -16,6 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+# Establish deterministic CUDA policy before importing Torch.
+# isort: off
+from .bootstrap import establish_deterministic_cuda_environment
+
+_ = establish_deterministic_cuda_environment()
+# isort: on
+
 import torch
 from torch import Tensor
 
