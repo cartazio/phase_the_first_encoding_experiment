@@ -45,7 +45,7 @@ function run_flavor --argument-names order flavor seed
     or return $status
 end
 
-run_flavor 1 baseline 890157533113527217; or exit $status
-run_flavor 2 wild 8173987681777626529; or exit $status
-run_flavor 3 baseline 5024853525237355514; or exit $status
-run_flavor 4 wild 8113622171911024953; or exit $status
+run_flavor 1 wild 8173987681777626529; or exit $status
+run_flavor 2 baseline 890157533113527217; or exit $status
+run_flavor 3 wild 8113622171911024953; or exit $status
+run_flavor 4 baseline 5024853525237355514; or exit $status

@@ -18,20 +18,20 @@ checkpoint_interval = 10000
 
 [[run]]
 order = 1
-initialization = "baseline"
-seed = 890157533113527217
-
-[[run]]
-order = 2
 initialization = "wild"
 seed = 8173987681777626529
 
 [[run]]
-order = 3
+order = 2
 initialization = "baseline"
-seed = 5024853525237355514
+seed = 890157533113527217
+
+[[run]]
+order = 3
+initialization = "wild"
+seed = 8113622171911024953
 
 [[run]]
 order = 4
-initialization = "wild"
-seed = 8113622171911024953
+initialization = "baseline"
+seed = 5024853525237355514
