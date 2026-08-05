@@ -25,7 +25,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 
-Arm = Literal["real", "phase", "coord_real"]
+Arm = Literal["real", "phase", "coord_real", "plain_real"]
 
 
 @dataclass(frozen=True)
@@ -391,7 +391,7 @@ class ByteLanguageModel(nn.Module):
 
 def make_language_model(config: Config, document_count: int) -> ByteLanguageModel:
     """Build a control with phase-identical initialization for shared tensors."""
-    if config.arm != "coord_real":
+    if config.arm not in ("coord_real", "plain_real"):
         return ByteLanguageModel(config, document_count)
 
     phase_reference_config = replace(
@@ -411,6 +411,8 @@ def make_language_model(config: Config, document_count: int) -> ByteLanguageMode
             if ".mlp." in name:
                 continue
             reference = reference_parameters.get(name)
+            if reference is None and name == "position_embedding.weight":
+                continue
             if reference is None or reference.shape != parameter.shape:
                 raise ValueError(f"shared parameter mismatch for {name}")
             parameter.copy_(reference)
@@ -699,12 +701,18 @@ def self_test() -> None:
         heads=4,
         mlp_width=112,
     )
+    plain_real_config = replace(coordinate_real_config, arm="plain_real")
     torch.manual_seed(11)
     phase_model = make_language_model(phase_config, document_count=5)
     torch.manual_seed(11)
     coordinate_real_model = make_language_model(coordinate_real_config, document_count=5)
+    torch.manual_seed(11)
+    plain_real_model = make_language_model(plain_real_config, document_count=5)
     assert isinstance(coordinate_real_model.blocks[0].mlp, RealMLP)
     assert coordinate_real_model.input_coordinates is not None
+    assert plain_real_model.input_coordinates is None
+    assert plain_real_model.position_embedding is not None
+    assert isinstance(plain_real_model.blocks[0].mlp, RealMLP)
     assert abs(
         sum(parameter.numel() for parameter in phase_model.parameters())
         - sum(parameter.numel() for parameter in coordinate_real_model.parameters())
@@ -714,6 +722,13 @@ def self_test() -> None:
     for name, parameter in phase_parameters.items():
         if ".mlp." not in name:
             torch.testing.assert_close(parameter, coordinate_real_parameters[name], rtol=0, atol=0)
+            if name in dict(plain_real_model.named_parameters()):
+                torch.testing.assert_close(
+                    parameter,
+                    dict(plain_real_model.named_parameters())[name],
+                    rtol=0,
+                    atol=0,
+                )
     synthetic_spans = [
         Span("train", 0, 10_000, "train-a"),
         Span("train", 10_000, 22_000, "train-b"),
@@ -732,7 +747,11 @@ def self_test() -> None:
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arm", choices=("real", "phase", "coord_real"), default="phase")
+    parser.add_argument(
+        "--arm",
+        choices=("real", "phase", "coord_real", "plain_real"),
+        default="phase",
+    )
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--sequence-length", type=int, default=64)

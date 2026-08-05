@@ -7,8 +7,8 @@ end
 
 set -l arm $argv[1]
 set -l tag $argv[2]
-if not contains -- $arm real phase coord_real
-    echo "arm must be real, phase, or coord_real" >&2
+if not contains -- $arm real phase coord_real plain_real
+    echo "arm must be real, phase, coord_real, or plain_real" >&2
     exit 64
 end
 if not string match -qr '^[a-z0-9_-]+$' -- $tag
@@ -20,7 +20,7 @@ set -l mlp_ratio 4
 set -l mlp_width
 if test $arm = phase
     set mlp_ratio 2
-else if test $arm = coord_real
+else if contains -- $arm coord_real plain_real
     set mlp_width 896
 end
 
