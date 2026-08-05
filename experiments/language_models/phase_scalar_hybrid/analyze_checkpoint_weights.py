@@ -22,6 +22,25 @@ from phase_the_first.phase_scalar_hybrid import (
 )
 
 QUANTILES = (0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99)
+CENTRAL_TAIL_FRACTION = 0.001
+
+
+def euclidean_role(parameter_name: str) -> str:
+    """Map every Euclidean matrix to its semantic operation family."""
+    role_markers = {
+        ".phase_attention.": "phase_attention",
+        ".scalar_attention.": "scalar_attention",
+        ".phase_to_scalar.": "phase_to_scalar",
+        ".periodic_tangent_mlp.": "phase_mlp",
+        ".scalar_mlp.": "scalar_mlp",
+        "decoder.scalar_output.": "scalar_decoder",
+    }
+    matches = [
+        role for marker, role in role_markers.items() if marker in parameter_name
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"unclassified Euclidean parameter {parameter_name!r}")
+    return matches[0]
 
 
 def load_checkpoint(path: Path) -> dict[str, object]:
@@ -66,6 +85,16 @@ def circular_summary(angles: Tensor) -> dict[str, float]:
     }
 
 
+def wrapped_phase(angles: Tensor) -> Tensor:
+    return torch.atan2(angles.sin(), angles.cos())
+
+
+def channel_resultants(angles: Tensor) -> Tensor:
+    """Resultant length across token prototypes for each phase channel."""
+    angles = angles.float()
+    return torch.hypot(angles.sin().mean(dim=0), angles.cos().mean(dim=0))
+
+
 def checkpoint_step(checkpoint: Mapping[str, object], path: Path) -> int:
     step = checkpoint.get("step")
     if not isinstance(step, int):
@@ -102,6 +131,16 @@ def analyze(
         geometry: [item.name for item in classified if item.geometry is geometry]
         for geometry in ParameterGeometry
     }
+    euclidean_names_by_role: dict[str, list[str]] = {}
+    for name in names_by_geometry[ParameterGeometry.EUCLIDEAN_WEIGHT]:
+        euclidean_names_by_role.setdefault(euclidean_role(name), []).append(name)
+    banks = model.layout.banks
+    phase_bank_slices = {
+        "token_identity": banks.token_slice,
+        "sequence": banks.sequence_slice,
+        "provenance": banks.provenance_slice,
+        "flags": banks.flag_slice,
+    }
 
     records: list[dict[str, object]] = []
     tensorboard_dir.mkdir(parents=True, exist_ok=True)
@@ -122,22 +161,64 @@ def analyze(
                     for name in names_by_geometry[ParameterGeometry.EUCLIDEAN_WEIGHT]
                 ]
             )
-            phase = torch.cat(
-                [
-                    checkpoint_state[name].detach().flatten().float()
-                    for name in names_by_geometry[ParameterGeometry.PHASE_ANGLE]
-                ]
-            )
-            wrapped_phase = torch.atan2(phase.sin(), phase.cos())
+            phase_names = names_by_geometry[ParameterGeometry.PHASE_ANGLE]
+            if phase_names != ["decoder.phase_prototypes"]:
+                raise ValueError(f"unexpected phase parameter layout: {phase_names!r}")
+            phase_prototypes = checkpoint_state[phase_names[0]].detach().float()
+            all_wrapped_phase = wrapped_phase(phase_prototypes.flatten())
 
-            writer.add_histogram("checkpoint_weights/euclidean", euclidean, step)
-            writer.add_histogram("checkpoint_weights/phase_angle", wrapped_phase, step)
-            writer.add_histogram("checkpoint_weights/phase_sine", phase.sin(), step)
-            writer.add_histogram("checkpoint_weights/phase_cosine", phase.cos(), step)
+            central_bounds = torch.quantile(
+                euclidean,
+                torch.tensor(
+                    [CENTRAL_TAIL_FRACTION, 1.0 - CENTRAL_TAIL_FRACTION],
+                    dtype=euclidean.dtype,
+                ),
+            )
+            central_euclidean = euclidean[
+                (euclidean >= central_bounds[0]) & (euclidean <= central_bounds[1])
+            ]
+            writer.add_histogram(
+                "checkpoint_weights/euclidean_central_99_8_percent",
+                central_euclidean,
+                step,
+            )
+            euclidean_by_role: dict[str, dict[str, float | int]] = {}
+            for role, names in sorted(euclidean_names_by_role.items()):
+                role_values = torch.cat(
+                    [
+                        checkpoint_state[name].detach().flatten().float()
+                        for name in names
+                    ]
+                )
+                writer.add_histogram(
+                    f"checkpoint_weights/euclidean_by_role/{role}",
+                    role_values,
+                    step,
+                )
+                euclidean_by_role[role] = tensor_summary(role_values)
+
+            phase_by_bank: dict[str, dict[str, float | int]] = {}
+            for bank_name, bank_slice in phase_bank_slices.items():
+                bank_angles = wrapped_phase(phase_prototypes[:, bank_slice])
+                writer.add_histogram(
+                    f"checkpoint_weights/phase_angle_by_bank/{bank_name}",
+                    bank_angles,
+                    step,
+                )
+                writer.add_histogram(
+                    f"checkpoint_weights/phase_channel_resultant_by_bank/{bank_name}",
+                    channel_resultants(bank_angles),
+                    step,
+                )
+                bank_summary = tensor_summary(bank_angles.flatten())
+                bank_summary.update(circular_summary(bank_angles.flatten()))
+                phase_by_bank[bank_name] = bank_summary
 
             euclidean_summary = tensor_summary(euclidean)
-            phase_summary = tensor_summary(wrapped_phase)
-            phase_summary.update(circular_summary(wrapped_phase))
+            euclidean_summary["central_lower_0_1_percent"] = central_bounds[0].item()
+            euclidean_summary["central_upper_99_9_percent"] = central_bounds[1].item()
+            phase_summary = tensor_summary(all_wrapped_phase)
+            phase_summary.update(circular_summary(all_wrapped_phase))
             writer.add_scalar(
                 "checkpoint_weight_stats/euclidean_rms",
                 cast(float, euclidean_summary["rms"]),
@@ -154,7 +235,9 @@ def analyze(
                     "checkpoint": str(path),
                     "step": step,
                     "euclidean": euclidean_summary,
+                    "euclidean_by_role": euclidean_by_role,
                     "phase_angle_radians": phase_summary,
+                    "phase_angle_by_bank": phase_by_bank,
                     "phase_uniform_resultant_reference": 0.0,
                     "phase_branch_cut": [-math.pi, math.pi],
                 }
