@@ -26,6 +26,9 @@ uv run ruff format --check
 
 # Default 10,000-update CUDA experiment
 uv run phase-the-first
+
+# Local live dashboard (open http://127.0.0.1:6006)
+uv run tensorboard --logdir runs --host 127.0.0.1 --port 6006
 ```
 
 `uv` creates the project environment from `pyproject.toml` and reuses its package

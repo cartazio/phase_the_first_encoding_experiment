@@ -28,6 +28,7 @@ import random
 import subprocess
 import time
 from collections.abc import Iterator
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
@@ -36,6 +37,7 @@ from typing import NamedTuple, cast
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
+from torch.utils.tensorboard import SummaryWriter
 
 from .geometry import (
     Coherence,
@@ -936,10 +938,22 @@ def run(
     spans_path: Path,
     output_path: Path,
     resume_path: Path | None,
+    tensorboard_dir: Path | None,
 ) -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("this wall-clock experiment requires CUDA")
     device = torch.device("cuda")
+    if resume_path is None and output_path.exists():
+        raise FileExistsError(f"new run requires a new JSONL path: {output_path}")
+    if (
+        tensorboard_dir is not None
+        and resume_path is None
+        and tensorboard_dir.exists()
+        and any(tensorboard_dir.iterdir())
+    ):
+        raise FileExistsError(
+            f"new run requires an empty TensorBoard directory: {tensorboard_dir}"
+        )
     torch.set_float32_matmul_precision("high")
     random.seed(config.seed)
     torch.manual_seed(config.seed)
@@ -1084,14 +1098,47 @@ def run(
         ],
         "test_documents": [span.document_id for span in spans if span.split == "test"],
         "device": torch.cuda.get_device_name(),
+        "tensorboard_log_dir": (
+            None if tensorboard_dir is None else str(tensorboard_dir)
+        ),
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    dashboard_context = (
+        nullcontext(None)
+        if tensorboard_dir is None
+        else SummaryWriter(
+            log_dir=str(tensorboard_dir),
+            purge_step=first_step if first_step > 0 else None,
+        )
+    )
     experiment_started = time.perf_counter()
     training_seconds = 0.0
-    with output_path.open("a", encoding="utf-8") as log:
+    log_mode = "a" if resume_path is not None else "x"
+    with (
+        output_path.open(log_mode, encoding="utf-8") as log,
+        dashboard_context as dashboard,
+    ):
         log.write(json.dumps(metadata, sort_keys=True) + "\n")
         log.flush()
+        if dashboard is not None:
+            dashboard.add_text(
+                "run/metadata",
+                f"```json\n{json.dumps(metadata, indent=2, sort_keys=True)}\n```",
+                first_step,
+            )
+            dashboard.add_scalar("model/parameters", parameter_count, first_step)
+            dashboard.add_scalar(
+                "model/phase_dimensions",
+                raw_model.layout.phase_dimensions,
+                first_step,
+            )
+            dashboard.add_scalar(
+                "model/scalar_dimensions",
+                raw_model.layout.scalar_dimensions,
+                first_step,
+            )
+            dashboard.flush()
         for step in range(first_step, config.steps):
             rate = learning_rate(config, step)
             for group in optimizer.param_groups:
@@ -1129,32 +1176,58 @@ def run(
                 train_bpb = loss.float().item() / math.log(2.0)
                 phase_logit_rms = decoded.phase.float().square().mean().sqrt().item()
                 scalar_logit_rms = decoded.scalar.float().square().mean().sqrt().item()
+                validation_bpb = evaluate(model, iid_validation, config, device)
+                ood_validation_bpb = evaluate(model, ood_validation, config, device)
+                experiment_seconds = time.perf_counter() - experiment_started
+                targets_seen = completed * config.targets_per_update
+                targets_per_training_second = (
+                    (completed - first_step)
+                    * config.targets_per_update
+                    / training_seconds
+                )
+                peak_memory_bytes = torch.cuda.max_memory_allocated()
                 record = {
                     "event": "measurement",
                     "step": completed,
                     "train_bpb": train_bpb,
-                    "validation_bpb": evaluate(model, iid_validation, config, device),
-                    "ood_validation_bpb": evaluate(
-                        model, ood_validation, config, device
-                    ),
+                    "validation_bpb": validation_bpb,
+                    "ood_validation_bpb": ood_validation_bpb,
                     "phase_logit_rms": phase_logit_rms,
                     "scalar_logit_rms": scalar_logit_rms,
                     "gradient_norm": float(gradient_norm),
                     "learning_rate": rate,
                     "training_seconds": training_seconds,
-                    "experiment_seconds": time.perf_counter() - experiment_started,
-                    "targets_seen": completed * config.targets_per_update,
-                    "targets_per_training_second": (
-                        (completed - first_step)
-                        * config.targets_per_update
-                        / training_seconds
-                    ),
-                    "peak_memory_bytes": torch.cuda.max_memory_allocated(),
+                    "experiment_seconds": experiment_seconds,
+                    "targets_seen": targets_seen,
+                    "targets_per_training_second": targets_per_training_second,
+                    "peak_memory_bytes": peak_memory_bytes,
                 }
                 if completed == config.steps and config.score_test:
                     record["test_bpb"] = evaluate(model, test, config, device)
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
+                if dashboard is not None:
+                    dashboard_scalars = {
+                        "bpb/train": train_bpb,
+                        "bpb/validation_iid": validation_bpb,
+                        "bpb/validation_ood": ood_validation_bpb,
+                        "logits/phase_rms": phase_logit_rms,
+                        "logits/scalar_rms": scalar_logit_rms,
+                        "optimization/gradient_norm": float(gradient_norm),
+                        "optimization/learning_rate": rate,
+                        "performance/targets_per_training_second": (
+                            targets_per_training_second
+                        ),
+                        "performance/peak_memory_gib": (peak_memory_bytes / (1024**3)),
+                        "progress/targets_seen": float(targets_seen),
+                        "time/training_seconds": training_seconds,
+                        "time/experiment_seconds": experiment_seconds,
+                    }
+                    if "test_bpb" in record:
+                        dashboard_scalars["bpb/test"] = float(record["test_bpb"])
+                    for tag, value in dashboard_scalars.items():
+                        dashboard.add_scalar(tag, value, completed)
+                    dashboard.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)
             if config.checkpoint_interval > 0 and (
                 completed % config.checkpoint_interval == 0 or completed == config.steps
@@ -1295,6 +1368,8 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--spans", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--tensorboard-dir", type=Path)
+    parser.add_argument("--no-tensorboard", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args()
 
@@ -1331,7 +1406,12 @@ def main() -> None:
         root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
     )
     output = args.output or root / "logs" / "evil_phase_scalar_hybrid_v0.jsonl"
-    run(config, corpus, spans, output, args.resume)
+    tensorboard_dir = (
+        None
+        if args.no_tensorboard
+        else args.tensorboard_dir or root / "runs" / output.stem
+    )
+    run(config, corpus, spans, output, args.resume, tensorboard_dir)
 
 
 if __name__ == "__main__":
