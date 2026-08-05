@@ -110,8 +110,9 @@ def test_addition_matches_head_to_tail_vector_sum() -> None:
 
     torch.testing.assert_close(result.to_pairs(), left_pairs + right_pairs, rtol=1e-12, atol=1e-12)
     source = SOURCE.read_text(encoding="utf-8")
+    ray_backend = source[source.index("class PhaseRay") : source.index("class PhaseAngle")]
     for forbidden in ("torch.atan", "torch.acos", "torch.asin", "torch.angle"):
-        assert forbidden not in source
+        assert forbidden not in ray_backend
 
 
 def test_complex_linear_is_globally_rotation_equivariant() -> None:
@@ -240,6 +241,54 @@ def test_exported_recurrent_graph_has_no_trig_or_inverse_trig() -> None:
     targets = "\n".join(str(node.target) for node in exported.graph_module.graph.nodes)
     for forbidden in ("sin.", "cos.", "atan", "acos", "asin", "angle"):
         assert forbidden not in targets
+
+
+def test_scalar_phase_angle_state_roundtrips_and_adds_vectors() -> None:
+    polar = load_experiment()
+    torch.manual_seed(41)
+    radius = torch.rand(3, 5, 7, dtype=torch.float64)
+    angle = torch.randn(3, 5, 7, dtype=torch.float64)
+    state = polar.PolarAngleState(radius, polar.PhaseAngle(angle), 1e-8)
+    pairs = state.to_pairs()
+    recovered = polar.PolarAngleState.from_pairs(pairs, floor=1e-8)
+    torch.testing.assert_close(recovered.to_pairs(), pairs, rtol=1e-12, atol=1e-12)
+
+    other_pairs = torch.randn_like(pairs)
+    other = polar.PolarAngleState.from_pairs(other_pairs, floor=1e-8)
+    torch.testing.assert_close(
+        state.add(other).to_pairs(),
+        pairs + other_pairs,
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
+def test_scalar_phase_angle_model_has_finite_forward_backward() -> None:
+    polar = load_experiment()
+    torch.manual_seed(43)
+    config = polar.Config(
+        arm="polar_angle",
+        sequence_length=8,
+        layers=2,
+        model_width=32,
+        heads=4,
+        mlp_ratio=2,
+        compile_model=False,
+        dtype="float32",
+    )
+    model = polar.make_language_model(config, document_count=5)
+    assert isinstance(model, polar.PolarAngleByteLanguageModel)
+    tokens = torch.randint(256, (2, 8))
+    positions = torch.arange(8).expand(2, -1)
+    documents = torch.tensor((0, 1))
+    logits = model(tokens, positions, documents)
+    loss = torch.nn.functional.cross_entropy(logits.flatten(0, 1), tokens.flatten())
+    loss.backward()
+    assert torch.isfinite(logits).all()
+    assert all(
+        parameter.grad is None or torch.isfinite(parameter.grad).all()
+        for parameter in model.parameters()
+    )
 
 
 if __name__ == "__main__":

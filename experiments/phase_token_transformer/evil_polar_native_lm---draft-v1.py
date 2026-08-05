@@ -28,7 +28,14 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-Arm = Literal["real", "phase", "coord_real", "plain_real", "polar_native"]
+Arm = Literal[
+    "real",
+    "phase",
+    "coord_real",
+    "plain_real",
+    "polar_native",
+    "polar_angle",
+]
 
 
 @dataclass(frozen=True)
@@ -447,6 +454,99 @@ class PolarLinear(nn.Module):
         )
 
 
+class PhaseAngle(NamedTuple):
+    """A literal polar phase coordinate in radians."""
+
+    radians: Tensor
+
+    @classmethod
+    def identity_like(cls, tensor: Tensor) -> PhaseAngle:
+        return cls(torch.zeros_like(tensor))
+
+    def compose(self, other: PhaseAngle) -> PhaseAngle:
+        return PhaseAngle(self.radians + other.radians)
+
+    def inverse(self) -> PhaseAngle:
+        return PhaseAngle(-self.radians)
+
+    def relative_to(self, reference: PhaseAngle) -> PhaseAngle:
+        return PhaseAngle(self.radians - reference.radians)
+
+
+class PolarAngleState(NamedTuple):
+    """Literal radius/phase state; component conversion is a kernel boundary."""
+
+    radius: Tensor
+    phase: PhaseAngle
+    floor: float
+
+    @classmethod
+    def from_pairs(cls, pairs: Tensor, floor: float) -> PolarAngleState:
+        if pairs.shape[-1] != 2:
+            raise ValueError("polar pairs need a final dimension of two")
+        geometry = pairs.float() if pairs.dtype in (torch.float16, torch.bfloat16) else pairs
+        cosine_component, sine_component = geometry.unbind(dim=-1)
+        radius = torch.linalg.vector_norm(geometry, dim=-1)
+        active = radius > floor
+        safe_cosine = torch.where(active, cosine_component, torch.ones_like(cosine_component))
+        safe_sine = torch.where(active, sine_component, torch.zeros_like(sine_component))
+        phase = torch.where(
+            active,
+            torch.atan2(safe_sine, safe_cosine),
+            torch.zeros_like(radius),
+        )
+        return cls(radius, PhaseAngle(phase), floor)
+
+    def to_pairs(self) -> Tensor:
+        return self.radius[..., None] * torch.stack(
+            (self.phase.radians.cos(), self.phase.radians.sin()),
+            dim=-1,
+        )
+
+    def rotate(self, rotation: PhaseAngle) -> PolarAngleState:
+        return PolarAngleState(self.radius, self.phase.compose(rotation), self.floor)
+
+    def add(self, other: PolarAngleState) -> PolarAngleState:
+        return PolarAngleState.from_pairs(
+            self.to_pairs() + other.to_pairs(),
+            max(self.floor, other.floor),
+        )
+
+
+class PolarAngleLinear(nn.Module):
+    """Complex-linear block map over literal scalar-phase states."""
+
+    def __init__(
+        self,
+        input_lanes: int,
+        output_lanes: int,
+        *,
+        bias: bool,
+        floor: float,
+    ) -> None:
+        super().__init__()
+        self.output_lanes = output_lanes
+        self.floor = floor
+        self.weight = nn.Parameter(torch.empty(output_lanes, input_lanes, 2))
+        self.bias = nn.Parameter(torch.empty(output_lanes, 2)) if bias else None
+        nn.init.normal_(self.weight, mean=0.0, std=1.0 / math.sqrt(2.0 * input_lanes))
+        if self.bias is not None:
+            nn.init.zeros_(self.bias)
+
+    def forward(self, state: PolarAngleState) -> PolarAngleState:
+        weight_cosine, weight_sine = self.weight.unbind(dim=-1)
+        cosine_rows = torch.stack((weight_cosine, -weight_sine), dim=-1).flatten(-2)
+        sine_rows = torch.stack((weight_sine, weight_cosine), dim=-1).flatten(-2)
+        block_weight = torch.stack((cosine_rows, sine_rows), dim=1).flatten(0, 1)
+        block_bias = self.bias.flatten() if self.bias is not None else None
+        output_pairs = F.linear(
+            state.to_pairs().flatten(-2),
+            block_weight,
+            block_bias,
+        ).unflatten(-1, (self.output_lanes, 2))
+        return PolarAngleState.from_pairs(output_pairs, self.floor)
+
+
 class PhaseCoordinates(nn.Module):
     """Nested sequence clocks plus a separately typed provenance clock."""
 
@@ -508,6 +608,29 @@ class PhaseRayCoordinates(nn.Module):
             self.document_sine[document][:, None, None],
         )
         return sequence.compose(provenance)
+
+
+class PhaseAngleCoordinates(nn.Module):
+    """Sequence/provenance clocks emitted directly as scalar phase angles."""
+
+    period: Tensor
+    document_angle: Tensor
+
+    def __init__(self, lane_count: int, document_count: int) -> None:
+        super().__init__()
+        clocks = torch.tensor((16.0, 64.0, 256.0, 1024.0))
+        self.register_buffer("period", clocks[torch.arange(lane_count) % clocks.numel()])
+        if document_count < 2:
+            document_angle = torch.zeros(document_count)
+        else:
+            document_angle = torch.linspace(0.0, 0.5 * math.pi, document_count)
+        self.register_buffer("document_angle", document_angle)
+
+    def forward(self, position: Tensor, document: Tensor) -> PhaseAngle:
+        clock_position = position[..., None].remainder(self.period)
+        sequence = math.tau * clock_position / self.period
+        provenance = self.document_angle[document][:, None, None]
+        return PhaseAngle(sequence + provenance)
 
 
 class CausalAttention(nn.Module):
@@ -820,6 +943,238 @@ class PolarNativeByteLanguageModel(nn.Module):
         return F.linear(hidden_pairs, codebook_pairs) / math.sqrt(2.0 * self.lanes)
 
 
+def reshape_polar_angle(
+    state: PolarAngleState,
+    shape: tuple[int, ...],
+) -> PolarAngleState:
+    return PolarAngleState(
+        state.radius.reshape(shape),
+        PhaseAngle(state.phase.radians.reshape(shape)),
+        state.floor,
+    )
+
+
+def chunk_polar_angle(
+    state: PolarAngleState,
+    chunks: int,
+) -> tuple[PolarAngleState, ...]:
+    radii = state.radius.chunk(chunks, dim=-1)
+    phases = state.phase.radians.chunk(chunks, dim=-1)
+    return tuple(
+        PolarAngleState(radius, PhaseAngle(phase), state.floor)
+        for radius, phase in zip(radii, phases, strict=True)
+    )
+
+
+class PolarAngleRMSNorm(nn.Module):
+    def __init__(self, lanes: int, floor: float, epsilon: float = 1.0e-6) -> None:
+        super().__init__()
+        self.gain = nn.Parameter(torch.ones(lanes))
+        self.floor = floor
+        self.epsilon = epsilon
+
+    def forward(self, state: PolarAngleState) -> PolarAngleState:
+        mean_real_component_square = 0.5 * state.radius.square().mean(dim=-1, keepdim=True)
+        signed_scale = self.gain * torch.rsqrt(
+            mean_real_component_square + self.epsilon
+        )
+        half_turn = torch.where(
+            signed_scale < 0.0,
+            torch.full_like(signed_scale, math.pi),
+            torch.zeros_like(signed_scale),
+        )
+        return PolarAngleState(
+            state.radius * signed_scale.abs(),
+            PhaseAngle(state.phase.radians + half_turn),
+            self.floor,
+        )
+
+
+class PolarAngleTokenEmbedding(nn.Module):
+    def __init__(self, vocabulary: int, lanes: int, floor: float) -> None:
+        super().__init__()
+        self.floor = floor
+        self.radius_root = nn.Parameter(torch.empty(vocabulary, lanes))
+        self.phase = nn.Parameter(torch.empty(vocabulary, lanes))
+        nn.init.constant_(self.radius_root, math.sqrt(0.02))
+        nn.init.uniform_(self.phase, -math.pi, math.pi)
+
+    def codebook(self) -> PolarAngleState:
+        return PolarAngleState(
+            self.radius_root.square() + self.floor,
+            PhaseAngle(self.phase),
+            self.floor,
+        )
+
+    def forward(self, tokens: Tensor) -> PolarAngleState:
+        codebook = self.codebook()
+        return PolarAngleState(
+            codebook.radius[tokens],
+            PhaseAngle(codebook.phase.radians[tokens]),
+            self.floor,
+        )
+
+
+class PolarAngleActivation(nn.Module):
+    """Direct nonlinear radius/phase interaction in scalar polar coordinates."""
+
+    def __init__(self, lanes: int, floor: float) -> None:
+        super().__init__()
+        self.floor = floor
+        self.radial_bias = nn.Parameter(torch.zeros(lanes))
+        self.radial_from_radius = nn.Parameter(torch.empty(lanes))
+        self.radial_from_cosine = nn.Parameter(torch.empty(lanes))
+        self.radial_from_sine = nn.Parameter(torch.empty(lanes))
+        self.turn_bias = nn.Parameter(torch.zeros(lanes))
+        self.turn_from_radius = nn.Parameter(torch.empty(lanes))
+        self.turn_from_cosine = nn.Parameter(torch.empty(lanes))
+        self.turn_from_sine = nn.Parameter(torch.empty(lanes))
+        for parameter in (
+            self.radial_from_radius,
+            self.radial_from_cosine,
+            self.radial_from_sine,
+            self.turn_from_radius,
+            self.turn_from_cosine,
+            self.turn_from_sine,
+        ):
+            nn.init.normal_(parameter, mean=0.0, std=0.02)
+
+    @staticmethod
+    def bounded(signal: Tensor) -> Tensor:
+        return signal * torch.rsqrt(1.0 + signal.square())
+
+    def forward(self, state: PolarAngleState) -> PolarAngleState:
+        radius_signal = torch.log1p(state.radius)
+        phase_cosine = state.phase.radians.cos()
+        phase_sine = state.phase.radians.sin()
+        radial_signal = (
+            self.radial_bias
+            + self.radial_from_radius * radius_signal
+            + self.radial_from_cosine * phase_cosine
+            + self.radial_from_sine * phase_sine
+        )
+        radial_gain = 1.0 + 0.5 * self.bounded(radial_signal)
+        phase_reliability = state.radius / (state.radius + self.floor)
+        turn_signal = (
+            self.turn_bias
+            + self.turn_from_radius * radius_signal
+            + self.turn_from_cosine * phase_cosine
+            + self.turn_from_sine * phase_sine
+        )
+        turn = 0.5 * math.pi * self.bounded(turn_signal) * phase_reliability
+        return PolarAngleState(
+            state.radius * radial_gain,
+            PhaseAngle(state.phase.radians + turn),
+            self.floor,
+        )
+
+
+class PolarAngleMLP(nn.Module):
+    def __init__(self, lanes: int, hidden_lanes: int, floor: float) -> None:
+        super().__init__()
+        self.input = PolarAngleLinear(lanes, hidden_lanes, bias=True, floor=floor)
+        self.activation = PolarAngleActivation(hidden_lanes, floor)
+        self.output = PolarAngleLinear(hidden_lanes, lanes, bias=False, floor=floor)
+
+    def forward(self, state: PolarAngleState) -> PolarAngleState:
+        return self.output(self.activation(self.input(state)))
+
+
+class PolarAngleCausalAttention(nn.Module):
+    def __init__(self, config: Config, document_count: int) -> None:
+        super().__init__()
+        if config.model_width % 2:
+            raise ValueError("polar-angle model width must be even")
+        lanes = config.model_width // 2
+        if lanes % config.heads:
+            raise ValueError("polar lane count must be divisible by head count")
+        self.lanes = lanes
+        self.heads = config.heads
+        self.head_lanes = lanes // config.heads
+        self.floor = config.polar_floor
+        self.qkv = PolarAngleLinear(lanes, 3 * lanes, bias=False, floor=self.floor)
+        self.output = PolarAngleLinear(lanes, lanes, bias=False, floor=self.floor)
+        self.coordinates = PhaseAngleCoordinates(self.head_lanes, document_count)
+
+    def forward(
+        self,
+        state: PolarAngleState,
+        position: Tensor,
+        document: Tensor,
+    ) -> PolarAngleState:
+        batch, length, _ = state.radius.shape
+        query, key, value = chunk_polar_angle(self.qkv(state), 3)
+        head_shape = (batch, length, self.heads, self.head_lanes)
+        query = reshape_polar_angle(query, head_shape)
+        key = reshape_polar_angle(key, head_shape)
+        value = reshape_polar_angle(value, head_shape)
+        coordinate = self.coordinates(position, document)
+        head_coordinate = PhaseAngle(coordinate.radians[:, :, None, :])
+        query = query.rotate(head_coordinate)
+        key = key.rotate(head_coordinate)
+
+        query_pairs = query.to_pairs().flatten(-2).transpose(1, 2)
+        key_pairs = key.to_pairs().flatten(-2).transpose(1, 2)
+        value_pairs = value.to_pairs().flatten(-2).transpose(1, 2)
+        attended_pairs = F.scaled_dot_product_attention(
+            query_pairs,
+            key_pairs,
+            value_pairs,
+            is_causal=True,
+        )
+        attended_pairs = (
+            attended_pairs.transpose(1, 2)
+            .unflatten(-1, (self.head_lanes, 2))
+            .flatten(2, 3)
+        )
+        return self.output(PolarAngleState.from_pairs(attended_pairs, self.floor))
+
+
+class PolarAngleBlock(nn.Module):
+    def __init__(self, config: Config, document_count: int) -> None:
+        super().__init__()
+        lanes = config.model_width // 2
+        hidden_lanes = config.hidden_width // 2
+        self.attention_norm = PolarAngleRMSNorm(lanes, config.polar_floor)
+        self.attention = PolarAngleCausalAttention(config, document_count)
+        self.mlp_norm = PolarAngleRMSNorm(lanes, config.polar_floor)
+        self.mlp = PolarAngleMLP(lanes, hidden_lanes, config.polar_floor)
+
+    def forward(
+        self,
+        state: PolarAngleState,
+        position: Tensor,
+        document: Tensor,
+    ) -> PolarAngleState:
+        state = state.add(self.attention(self.attention_norm(state), position, document))
+        return state.add(self.mlp(self.mlp_norm(state)))
+
+
+class PolarAngleByteLanguageModel(nn.Module):
+    def __init__(self, config: Config, document_count: int) -> None:
+        super().__init__()
+        if config.model_width % 2 or config.hidden_width % 2:
+            raise ValueError("polar-angle widths must be even")
+        self.lanes = config.model_width // 2
+        self.floor = config.polar_floor
+        self.token_embedding = PolarAngleTokenEmbedding(256, self.lanes, self.floor)
+        self.input_coordinates = PhaseAngleCoordinates(self.lanes, document_count)
+        self.blocks = nn.ModuleList(
+            PolarAngleBlock(config, document_count) for _ in range(config.layers)
+        )
+        self.final_norm = PolarAngleRMSNorm(self.lanes, self.floor)
+
+    def forward(self, tokens: Tensor, position: Tensor, document: Tensor) -> Tensor:
+        state = self.token_embedding(tokens)
+        state = state.rotate(self.input_coordinates(position, document))
+        for block in self.blocks:
+            state = block(state, position, document)
+        state = self.final_norm(state)
+        hidden_pairs = state.to_pairs().flatten(-2)
+        codebook_pairs = self.token_embedding.codebook().to_pairs().flatten(-2)
+        return F.linear(hidden_pairs, codebook_pairs) / math.sqrt(2.0 * self.lanes)
+
+
 class Block(nn.Module):
     def __init__(self, config: Config, document_count: int) -> None:
         super().__init__()
@@ -881,6 +1236,8 @@ class ByteLanguageModel(nn.Module):
 
 def make_language_model(config: Config, document_count: int) -> nn.Module:
     """Build a control with phase-identical initialization for shared tensors."""
+    if config.arm == "polar_angle":
+        return PolarAngleByteLanguageModel(config, document_count)
     if config.arm == "polar_native":
         return PolarNativeByteLanguageModel(config, document_count)
     if config.arm not in ("coord_real", "plain_real"):
@@ -1247,8 +1604,15 @@ def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--arm",
-        choices=("real", "phase", "coord_real", "plain_real", "polar_native"),
-        default="polar_native",
+        choices=(
+            "real",
+            "phase",
+            "coord_real",
+            "plain_real",
+            "polar_native",
+            "polar_angle",
+        ),
+        default="polar_angle",
     )
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--batch-size", type=int, default=256)
