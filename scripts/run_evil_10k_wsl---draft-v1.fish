@@ -7,8 +7,8 @@ end
 
 set -l arm $argv[1]
 set -l tag $argv[2]
-if not contains -- $arm real phase
-    echo "arm must be real or phase" >&2
+if not contains -- $arm real phase coord_real
+    echo "arm must be real, phase, or coord_real" >&2
     exit 64
 end
 if not string match -qr '^[a-z0-9_-]+$' -- $tag
@@ -17,8 +17,11 @@ if not string match -qr '^[a-z0-9_-]+$' -- $tag
 end
 
 set -l mlp_ratio 4
+set -l mlp_width
 if test $arm = phase
     set mlp_ratio 2
+else if test $arm = coord_real
+    set mlp_width 896
 end
 
 set -l repo /mnt/c/Users/carte/Documents/Codex/2026-08-04/phase-token-transformer
@@ -37,6 +40,9 @@ set -l command \
     --eval-batches 64 \
     --checkpoint-interval 500 \
     --output $output
+if test -n "$mlp_width"
+    set -a command --mlp-width $mlp_width
+end
 if test (count $argv) -eq 3
     set -a command --resume $argv[3]
 else if test (count $argv) -eq 4

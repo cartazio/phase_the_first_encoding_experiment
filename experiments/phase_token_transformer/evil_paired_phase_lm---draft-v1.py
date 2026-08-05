@@ -25,7 +25,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 
-Arm = Literal["real", "phase"]
+Arm = Literal["real", "phase", "coord_real"]
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,7 @@ class Config:
     model_width: int = 256
     heads: int = 8
     mlp_ratio: int = 4
+    mlp_width: int | None = None
     learning_rate: float = 3.0e-4
     min_learning_rate: float = 3.0e-5
     warmup_steps: int = 500
@@ -57,6 +58,10 @@ class Config:
     @property
     def targets_per_update(self) -> int:
         return self.batch_size * self.sequence_length
+
+    @property
+    def hidden_width(self) -> int:
+        return self.mlp_width or self.model_width * self.mlp_ratio
 
 
 class Span(NamedTuple):
@@ -328,12 +333,15 @@ class RealMLP(nn.Module):
 class Block(nn.Module):
     def __init__(self, config: Config, document_count: int) -> None:
         super().__init__()
-        phase = config.arm == "phase"
-        hidden_width = config.model_width * config.mlp_ratio
+        uses_coordinates = config.arm in ("phase", "coord_real")
         self.attention_norm = nn.RMSNorm(config.model_width)
-        self.attention = CausalAttention(config, phase, document_count)
+        self.attention = CausalAttention(config, uses_coordinates, document_count)
         self.mlp_norm = nn.RMSNorm(config.model_width)
-        self.mlp = PhaseMLP(config.model_width, hidden_width) if phase else RealMLP(config.model_width, hidden_width)
+        self.mlp = (
+            PhaseMLP(config.model_width, config.hidden_width)
+            if config.arm == "phase"
+            else RealMLP(config.model_width, config.hidden_width)
+        )
 
     def forward(self, x: Tensor, position: Tensor, document: Tensor) -> Tensor:
         x = x + self.attention(self.attention_norm(x), position, document)
@@ -343,11 +351,17 @@ class Block(nn.Module):
 class ByteLanguageModel(nn.Module):
     def __init__(self, config: Config, document_count: int) -> None:
         super().__init__()
-        self.phase = config.arm == "phase"
+        self.uses_coordinates = config.arm in ("phase", "coord_real")
         self.token_embedding = nn.Embedding(256, config.model_width)
-        self.position_embedding = None if self.phase else nn.Embedding(config.sequence_length, config.model_width)
+        self.position_embedding = (
+            None
+            if self.uses_coordinates
+            else nn.Embedding(config.sequence_length, config.model_width)
+        )
         self.input_coordinates = (
-            PhaseCoordinates(config.model_width // 2, document_count) if self.phase else None
+            PhaseCoordinates(config.model_width // 2, document_count)
+            if self.uses_coordinates
+            else None
         )
         self.blocks = nn.ModuleList(Block(config, document_count) for _ in range(config.layers))
         self.final_norm = nn.RMSNorm(config.model_width)
@@ -495,7 +509,9 @@ def run(
     first_step = 0
     if resume is not None:
         checkpoint = torch.load(resume, map_location="cpu", weights_only=False)
-        if checkpoint["config"] != asdict(config):
+        checkpoint_config = dict(checkpoint["config"])
+        checkpoint_config.setdefault("mlp_width", None)
+        if checkpoint_config != asdict(config):
             raise ValueError("resume config differs from checkpoint config")
         raw_model.load_state_dict(checkpoint["model"])
         optimizer.load_state_dict(checkpoint["optimizer"])
@@ -646,6 +662,22 @@ def self_test() -> None:
     logits = model(tokens, positions, documents)
     assert logits.shape == (2, 8, 256)
     assert all(not parameter.is_complex() for parameter in model.parameters())
+    phase_config = Config(layers=2, model_width=32, heads=4, mlp_ratio=2)
+    coordinate_real_config = Config(
+        arm="coord_real",
+        layers=2,
+        model_width=32,
+        heads=4,
+        mlp_width=112,
+    )
+    phase_model = ByteLanguageModel(phase_config, document_count=5)
+    coordinate_real_model = ByteLanguageModel(coordinate_real_config, document_count=5)
+    assert isinstance(coordinate_real_model.blocks[0].mlp, RealMLP)
+    assert coordinate_real_model.input_coordinates is not None
+    assert abs(
+        sum(parameter.numel() for parameter in phase_model.parameters())
+        - sum(parameter.numel() for parameter in coordinate_real_model.parameters())
+    ) <= 512
     synthetic_spans = [
         Span("train", 0, 10_000, "train-a"),
         Span("train", 10_000, 22_000, "train-b"),
@@ -664,7 +696,7 @@ def self_test() -> None:
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arm", choices=("real", "phase"), default="phase")
+    parser.add_argument("--arm", choices=("real", "phase", "coord_real"), default="phase")
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--sequence-length", type=int, default=64)
@@ -672,6 +704,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--model-width", type=int, default=256)
     parser.add_argument("--heads", type=int, default=8)
     parser.add_argument("--mlp-ratio", type=int, default=4)
+    parser.add_argument("--mlp-width", type=int)
     parser.add_argument("--seed", type=int, default=20260804)
     parser.add_argument("--eval-interval", type=int, default=250)
     parser.add_argument("--eval-batches", type=int, default=64)
@@ -717,6 +750,7 @@ def main() -> None:
         model_width=args.model_width,
         heads=args.heads,
         mlp_ratio=args.mlp_ratio,
+        mlp_width=args.mlp_width,
         eval_interval=args.eval_interval,
         eval_batches=args.eval_batches,
         checkpoint_interval=args.checkpoint_interval,
