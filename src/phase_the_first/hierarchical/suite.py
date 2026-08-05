@@ -6771,7 +6771,11 @@ def parse_args(
     )
 
 
-def run(args: CliArgs) -> None:
+def run(
+    args: CliArgs,
+    *,
+    experiment_preset: Mapping[str, object] | None = None,
+) -> None:
     configure_deterministic_runtime()
     device = torch.device(args.device)
     if args.self_test:
@@ -6829,6 +6833,9 @@ def run(args: CliArgs) -> None:
             "cuda_version": torch.version.cuda,
             "source_sha3_256": source_sha3_256,
             "source_manifest": source_manifest.payload(),
+            "experiment_preset": (
+                None if experiment_preset is None else dict(experiment_preset)
+            ),
             "config": config_payload(config),
             "train_offset_combinations": int(train_combos.shape[0]),
             "heldout_offset_combinations": int(test_combos.shape[0]),
@@ -7197,6 +7204,9 @@ def run(args: CliArgs) -> None:
             "cuda_version": torch.version.cuda,
             "source_sha3_256": source_sha3_256,
             "source_manifest": source_manifest.payload(),
+            "experiment_preset": (
+                None if experiment_preset is None else dict(experiment_preset)
+            ),
             "coordinate_contract": coordinate_contract,
             "coordinate_law_preflight": serialized_law_preflight,
             "coordinate_input_policy": coordinate_input_policy,

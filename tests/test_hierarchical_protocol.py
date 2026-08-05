@@ -86,6 +86,7 @@ def test_live_source_manifest_covers_every_hierarchical_module() -> None:
     assert "phase_the_first/hierarchical/source_manifest.py" in paths
     assert "phase_the_first/hierarchical/complex_polar.py" in paths
     assert "phase_the_first/hierarchical/corpus.py" in paths
+    assert "phase_the_first/hierarchical/presets.py" in paths
 
 
 def test_default_prose_bindings_select_the_27_writing_corpus() -> None:

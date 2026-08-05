@@ -5,6 +5,11 @@ Author: Carter Schonwald
 Run Python only through the root `uv` project. From the repository root:
 
 ```bash
+uv run python experiments/retrieval/synthetic_coordinate/run.py --help
+uv run python experiments/language_models/context_phase_factors/run.py --help
+uv run python experiments/language_models/nested_provenance_phase_forecast/run.py --help
+uv run python experiments/language_models/projective_phase_readout/run.py --help
+uv run python experiments/language_models/complex_polar_transport/run.py --help
 uv run python experiments/language_models/hierarchical_phase_token/run.py --help
 uv run python experiments/language_models/polar_cone_and_angle/run.py --help
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
@@ -19,6 +24,11 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | `language_models/phase_scalar_hybrid/` | Can an amplitude-free phase stream plus a smaller scalar stream form a useful language model? |
 | `language_models/polar_cone_and_angle/` | How do paired-real controls, an apex-safe polar cone, and literal scalar angles compare at matched language-model scale? |
 | `language_models/hierarchical_phase_token/` | Do typed token, sequence-arrival, and nested source-provenance phase coordinates help under a deterministic score-once protocol? |
+| `retrieval/synthetic_coordinate/` | Which relation law generalizes over held-out synthetic coordinate offsets? |
+| `language_models/context_phase_factors/` | Which of the 16 token/sequence/hierarchy/flag phase-factor arms contributes under a fixed prose protocol? |
+| `language_models/nested_provenance_phase_forecast/` | Is nested provenance merely decodable, or does its auxiliary objective shape the byte model? |
+| `language_models/projective_phase_readout/` | Does gauge-invariant Fubini--Study token readout improve over the ordinary readout path? |
+| `language_models/complex_polar_transport/` | Do native complex-polar blocks survive tensor and parameter-budget controls? |
 | `packing/polar_surface_byte_codebook/` | How far apart can 256 byte codes be packed when surface and phase-equivalence metric are independent choices? |
 | `provenance/hierarchical_residual_forecaster/` | Can an explicit bounded path mixture predict multi-step nested provenance transitions coherently? |
 | `provenance/transition_oracle/` | Does an independent byte parser agree with the model's hierarchical provenance transition support? |
@@ -29,9 +39,7 @@ generated data and result captures may remain content-addressed artifacts. See
 [`HISTORY.md`](HISTORY.md) for exact historical source recovery and the reason
 each retired checkpoint differs.
 
-`language_models/hierarchical_phase_token/run.py` is still the cumulative
-comparison suite: it carries retrieval and prose tasks plus historical control
-arms so old evidence remains comparable. The next library pass should extract
-its typed codecs, relations, corpus protocol, and transports before adding thin
-mechanism-specific runners. Splitting entry points first would only clone about
-8,600 lines.
+`language_models/hierarchical_phase_token/run.py` remains the compatibility
+entrypoint for the cumulative comparison suite. Its implementation lives in
+`src/phase_the_first/hierarchical/`; the five semantic runners above select
+typed, ordered comparison presets without copying training or evaluation code.
