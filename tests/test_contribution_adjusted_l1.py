@@ -1,0 +1,167 @@
+"""Tests for contribution-modulated loss regularization.
+
+Author: Carter Schonwald
+"""
+
+import pytest
+import torch
+from torch import nn
+
+from phase_the_first.contribution_adjusted_l1 import (
+    ContributionAdjustedL1,
+    GradientNormRatioController,
+    normalized_hamming,
+)
+
+
+def test_microbatch_energy_survives_opposing_gradient_cancellation() -> None:
+    parameter = nn.Parameter(torch.ones(1, 1))
+    regularizer = ContributionAdjustedL1((parameter,))
+    regularizer.begin_step(2)
+
+    parameter.grad = torch.tensor([[1.0]])  # +2 gradient, scaled by 1/2
+    regularizer.observe_after_backward()
+    parameter.grad = torch.tensor([[0.0]])  # then -2/2, cumulative gradient cancels
+    regularizer.observe_after_backward()
+    regularizer.finish_step()
+
+    assert parameter.grad.item() == 0.0
+    assert regularizer.current_event_mean == pytest.approx(4.0)
+
+
+def test_declared_microbatch_count_is_enforced() -> None:
+    parameter = nn.Parameter(torch.ones(1, 1))
+    regularizer = ContributionAdjustedL1((parameter,))
+    regularizer.begin_step(2)
+    parameter.grad = torch.ones_like(parameter)
+    regularizer.observe_after_backward()
+
+    with pytest.raises(RuntimeError, match="observation count"):
+        regularizer.finish_step()
+
+
+def test_contribution_adjusted_l1_protects_hot_coordinate() -> None:
+    parameter = nn.Parameter(torch.ones(1, 2))
+    regularizer = ContributionAdjustedL1((parameter,), contribution_epsilon=1.0e-8)
+    regularizer.begin_step(1)
+    parameter.grad = torch.tensor([[1.0, 2.0]])
+    regularizer.observe_after_backward()
+    regularizer.finish_step()
+    parameter.grad.zero_()
+
+    penalty = regularizer.prepare_penalty()
+    regularizer.apply_penalty_gradient(penalty, 1.0)
+
+    assert parameter.grad[0, 0].item() == pytest.approx(
+        2.0 * parameter.grad[0, 1].item(), rel=1.0e-4
+    )
+
+
+def test_reported_penalty_value_matches_prepared_gradient() -> None:
+    parameter = nn.Parameter(torch.tensor([[0.5, -0.25]]))
+    regularizer = ContributionAdjustedL1((parameter,), history_length=4)
+    regularizer.begin_step(1)
+    parameter.grad = torch.tensor([[1.0, 2.0]])
+    regularizer.observe_after_backward()
+    regularizer.finish_step()
+
+    prepared = regularizer.prepare_penalty()
+    epsilon = 1.0e-4
+    numerical: list[float] = []
+    for coordinate in range(parameter.numel()):
+        original = parameter.flatten()[coordinate].item()
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original + epsilon
+        plus = regularizer.prepare_penalty().measurement.raw_penalty
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original - epsilon
+        minus = regularizer.prepare_penalty().measurement.raw_penalty
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original
+        numerical.append((plus - minus) / (2.0 * epsilon))
+
+    assert prepared.gradients[0].flatten().tolist() == pytest.approx(
+        numerical, rel=2.0e-3
+    )
+
+
+def test_running_hamming_tally_matches_direct_long_history() -> None:
+    history_length = 8
+    events = tuple(float(value) for value in range(1, 13))
+    parameter = nn.Parameter(torch.ones(1, 1))
+    regularizer = ContributionAdjustedL1((parameter,), history_length=history_length)
+    for event in events:
+        regularizer.begin_step(1)
+        parameter.grad = torch.tensor([[event**0.5]])
+        regularizer.observe_after_backward()
+        regularizer.finish_step()
+
+    newest_first = tuple(reversed(events[-history_length:]))
+    expected = sum(
+        weight * event
+        for weight, event in zip(
+            normalized_hamming(history_length), newest_first, strict=True
+        )
+    )
+    measurement = regularizer.prepare_penalty().measurement
+    assert measurement.mean_sqrt_contribution == pytest.approx(expected**0.5)
+
+
+def test_running_hamming_tally_has_small_long_run_drift() -> None:
+    history_length = 64
+    generator = torch.Generator().manual_seed(912_559)
+    events = torch.rand(5_000, generator=generator).mul_(4.0).add_(1.0e-4)
+    parameter = nn.Parameter(torch.ones(1, 1))
+    regularizer = ContributionAdjustedL1((parameter,), history_length=history_length)
+    for event in events:
+        regularizer.begin_step(1)
+        parameter.grad = event.sqrt().reshape(1, 1)
+        regularizer.observe_after_backward()
+        regularizer.finish_step()
+
+    newest_first = tuple(float(value) for value in reversed(events[-history_length:]))
+    expected = sum(
+        weight * event
+        for weight, event in zip(
+            normalized_hamming(history_length), newest_first, strict=True
+        )
+    )
+    actual = regularizer.prepare_penalty().measurement.mean_sqrt_contribution
+    assert actual == pytest.approx(expected**0.5, rel=2.0e-4)
+
+
+def test_ratio_controller_converges_to_requested_gradient_ratio() -> None:
+    controller = GradientNormRatioController(target_ratio=0.1)
+    for _ in range(200):
+        controller.update(raw_penalty_gradient_norm=2.0, task_gradient_norm=4.0)
+
+    assert controller.lambda_value * 2.0 / 4.0 == pytest.approx(0.1, rel=1.0e-4)
+
+
+def test_ratio_controller_tracks_large_penalty_scale_change() -> None:
+    controller = GradientNormRatioController(target_ratio=0.1)
+    for penalty in (2.0, 200.0):
+        for _ in range(100):
+            controller.update(
+                raw_penalty_gradient_norm=penalty,
+                task_gradient_norm=4.0,
+            )
+        assert controller.lambda_value * penalty / 4.0 == pytest.approx(0.1, rel=1.0e-4)
+
+
+def test_ratio_controller_reports_saturation_through_achieved_ratio() -> None:
+    controller = GradientNormRatioController(target_ratio=0.1, maximum_lambda=10.0)
+    for _ in range(200):
+        controller.update(raw_penalty_gradient_norm=0.02, task_gradient_norm=4.0)
+
+    assert controller.lambda_value == pytest.approx(10.0)
+    assert controller.lambda_value * 0.02 / 4.0 == pytest.approx(0.05)
+
+
+def test_ratio_controller_hamming_filter_has_finite_history() -> None:
+    controller = GradientNormRatioController(target_ratio=0.1, history_length=64)
+    controller.update(raw_penalty_gradient_norm=1000.0, task_gradient_norm=1.0)
+    for _ in range(64):
+        controller.update(raw_penalty_gradient_norm=1.0, task_gradient_norm=1.0)
+
+    assert controller.filtered_log_scale_ratio == pytest.approx(0.0, abs=1.0e-12)
