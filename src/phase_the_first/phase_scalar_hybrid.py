@@ -39,7 +39,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.utils.tensorboard import SummaryWriter
 
-from .corpus_sampling import DocumentSampler, Segment, exposure_budget, pack_corpus
+from .corpus_sampling import DocumentSampler, Segment, exposure_budget, map_corpus
 from .geometry import (
     Coherence,
     DecoderLogits,
@@ -63,8 +63,8 @@ from .geometry import (
     retract_phase,
 )
 from .packing import (
-    centered_arc_maximin_codebook,
     centered_modular_arc,
+    centered_radix_document_codebook,
     gauge_hemisphere_maximin_codebook,
     minimum_off_diagonal_distance,
     tensor_content_hash,
@@ -159,11 +159,9 @@ class PhaseInputEmbedding(nn.Module):
         self.provenance_position_dimensions = (
             banks.provenance - self.provenance_document_dimensions
         )
-        document_codebook = centered_arc_maximin_codebook(
+        document_codebook = centered_radix_document_codebook(
             document_count,
             self.provenance_document_dimensions,
-            config.seed + 211,
-            max(4, config.packing_candidate_factor),
             config.coordinate_arc_width,
         )
         self.register_buffer("document_codebook", document_codebook)
@@ -752,9 +750,15 @@ def partition_corpus(
             holdout_length + 2 * guard
         )
         if document_length <= minimum_required:
-            raise ValueError(
-                f"training document {span.document_id} is too short for guarded holdouts"
+            if document_length <= sequence_length + 1:
+                raise ValueError(
+                    f"training document {span.document_id} has only "
+                    f"{document_length} bytes"
+                )
+            train.append(
+                whole_document_segment(span, document_index)
             )
+            continue
 
         holdouts: list[tuple[int, int]] = []
         for index in range(validation_segments_per_document):
@@ -976,8 +980,7 @@ def run(
     torch.manual_seed(config.seed)
     torch.cuda.manual_seed_all(config.seed)
 
-    corpus = corpus_path.read_bytes()
-    packed_corpus = pack_corpus(corpus, device)
+    packed_corpus = map_corpus(corpus_path, device)
     spans = parse_spans(spans_path)
     partitions = partition_corpus(
         spans,
@@ -1106,7 +1109,7 @@ def run(
         "estimated_flops_note": "linear 2 FLOP/MAC plus explicit attention terms; trig omitted",
         **provenance.payload(),
         "source_content_hash": file_sha3_256(source_path),
-        "corpus_content_hash": file_sha3_256(corpus_path),
+        "corpus_content_hash": packed_corpus.sha3_256,
         "split_content_hash": file_sha3_256(spans_path),
         "optimizer_and_schedule": {
             "optimizer": "AdamW",

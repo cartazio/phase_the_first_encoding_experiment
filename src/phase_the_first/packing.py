@@ -100,6 +100,43 @@ def centered_arc_maximin_codebook(
     return greedy_farthest_code(candidates, code_count, first)
 
 
+def centered_radix_document_codebook(
+    code_count: int,
+    dimensions: int,
+    arc_width: float,
+    *,
+    radix: int = 4,
+) -> Tensor:
+    """Encode exact document IDs as compact phase digits plus parity lanes."""
+    if code_count < 1 or dimensions < 1:
+        raise ValueError("document codebook needs positive counts and dimensions")
+    if radix < 2:
+        raise ValueError("document codebook radix must be at least two")
+    if not 0.0 < arc_width <= math.tau:
+        raise ValueError("arc width must lie in (0, 2 pi]")
+    information_dimensions = 0
+    capacity = 1
+    while capacity < code_count:
+        capacity *= radix
+        information_dimensions += 1
+    if information_dimensions > dimensions:
+        raise ValueError(
+            f"{dimensions} base-{radix} lanes cannot encode {code_count} documents"
+        )
+    index = torch.arange(code_count, dtype=torch.int64)
+    powers = radix ** torch.arange(information_dimensions, dtype=torch.int64)
+    digits = index[:, None].floor_divide(powers[None, :]).remainder(radix)
+    if information_dimensions < dimensions:
+        parity_lanes: list[Tensor] = []
+        digit_index = torch.arange(information_dimensions, dtype=torch.int64)
+        for lane in range(dimensions - information_dimensions):
+            coefficients = (digit_index + 2 * lane + 1).remainder(radix - 1) + 1
+            parity_lanes.append((digits * coefficients).sum(dim=-1).remainder(radix))
+        digits = torch.cat((digits, torch.stack(parity_lanes, dim=-1)), dim=-1)
+    phase_cell = (digits.to(torch.float32) + 0.5) / radix
+    return (phase_cell - 0.5) * arc_width
+
+
 def tensor_content_hash(tensor: Tensor) -> str:
     octets = cast(
         list[int],

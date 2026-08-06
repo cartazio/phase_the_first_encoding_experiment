@@ -32,8 +32,8 @@ from .geometry import (
     retract_phase,
 )
 from .packing import (
-    centered_arc_maximin_codebook,
     centered_modular_arc,
+    centered_radix_document_codebook,
     gauge_hemisphere_maximin_codebook,
     minimum_off_diagonal_distance,
     tensor_content_hash,
@@ -146,11 +146,9 @@ class TypedPhaseByteEmbedding(nn.Module):
         self.provenance_position_dimensions = (
             self.dimensions.provenance - document_dimensions
         )
-        document_codebook = centered_arc_maximin_codebook(
+        document_codebook = centered_radix_document_codebook(
             document_count,
             document_dimensions,
-            config.seed + 211,
-            max(4, config.packing_candidate_factor),
             config.coordinate_arc_width,
         )
         self.register_buffer("document_codebook", document_codebook)

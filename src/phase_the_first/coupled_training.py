@@ -35,7 +35,7 @@ from .corpus_sampling import (
     DocumentSampler,
     Segment,
     exposure_budget,
-    pack_corpus,
+    map_corpus,
 )
 from .coupled_language_model import (
     ARCHITECTURE_KEY,
@@ -199,8 +199,7 @@ def run(
     torch.manual_seed(config.seed)
     torch.cuda.manual_seed_all(config.seed)
 
-    corpus = corpus_path.read_bytes()
-    packed_corpus = pack_corpus(corpus, device)
+    packed_corpus = map_corpus(corpus_path, device)
     spans = parse_spans(spans_path)
     partitions = partition_corpus(
         spans,
@@ -313,7 +312,7 @@ def run(
             raw_model, config.weight_decay
         ),
         **provenance.payload(),
-        "corpus_content_hash": file_sha3_256(corpus_path),
+        "corpus_content_hash": packed_corpus.sha3_256,
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,

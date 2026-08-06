@@ -5,7 +5,11 @@ Author: Carter Schonwald
 
 from __future__ import annotations
 
-from typing import NamedTuple
+import hashlib
+import mmap
+from dataclasses import dataclass
+from pathlib import Path
+from typing import NamedTuple, cast
 
 import torch
 from torch import Tensor
@@ -18,8 +22,11 @@ class Segment(NamedTuple):
     document_offset: int
 
 
-class PackedByteCorpus(NamedTuple):
+@dataclass(frozen=True)
+class PackedByteCorpus:
     values: Tensor
+    sha3_256: str
+    mapping: mmap.mmap | None = None
 
 
 class ExposureBudget(NamedTuple):
@@ -49,7 +56,24 @@ def exposure_budget(segments: list[Segment], sequence_length: int) -> ExposureBu
 
 def pack_corpus(corpus: bytes, device: torch.device) -> PackedByteCorpus:
     values = torch.frombuffer(bytearray(corpus), dtype=torch.uint8).to(device)
-    return PackedByteCorpus(values)
+    return PackedByteCorpus(values, hashlib.sha3_256(corpus).hexdigest())
+
+
+def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
+    """Map a corpus once; retain small corpora on-device and large ones on-host."""
+    with corpus_path.open("rb") as stream:
+        mapping = mmap.mmap(stream.fileno(), length=0, access=mmap.ACCESS_COPY)
+    values = torch.frombuffer(mapping, dtype=torch.uint8)
+    digest = hashlib.sha3_256(mapping).hexdigest()
+    maximum_device_bytes = (
+        cast(int, torch.cuda.get_device_properties(device).total_memory) // 4
+    )
+    if values.numel() <= maximum_device_bytes:
+        device_values = values.to(device)
+        del values
+        mapping.close()
+        return PackedByteCorpus(device_values, digest)
+    return PackedByteCorpus(values, digest, mapping)
 
 
 class DocumentSampler:
@@ -69,27 +93,32 @@ class DocumentSampler:
         packed = pack_corpus(corpus, device) if isinstance(corpus, bytes) else corpus
         if packed.values.ndim != 1 or packed.values.dtype is not torch.uint8:
             raise ValueError("packed corpus must be a one-dimensional uint8 tensor")
+        sampling_device = packed.values.device
         lengths = [segment.end - segment.start for segment in segments]
         minimum = min(lengths)
         if minimum <= sequence_length:
             raise ValueError(f"shortest {label} segment has only {minimum} bytes")
         self.corpus = packed.values
         self.segment_start = torch.tensor(
-            [segment.start for segment in segments], device=device
+            [segment.start for segment in segments], device=sampling_device
         )
-        self.lengths = torch.tensor(lengths, device=device)
+        self.lengths = torch.tensor(lengths, device=sampling_device)
         self.global_document = torch.tensor(
-            [segment.document_index for segment in segments], device=device
+            [segment.document_index for segment in segments], device=sampling_device
         )
         self.document_offset = torch.tensor(
-            [segment.document_offset for segment in segments], device=device
+            [segment.document_offset for segment in segments], device=sampling_device
         )
         available = self.lengths - sequence_length - 1
         self.segment_probability = available / available.sum()
         self.sequence_length = sequence_length
         self.device = device
+        self.sampling_device = sampling_device
         self.seed = seed
-        self.generator = torch.Generator(device=device).manual_seed(seed)
+        self.generator = torch.Generator(device=sampling_device).manual_seed(seed)
+
+    def _for_model(self, value: Tensor) -> Tensor:
+        return value if value.device == self.device else value.to(self.device)
 
     def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         segment = torch.multinomial(
@@ -99,18 +128,20 @@ class DocumentSampler:
             generator=self.generator,
         )
         available = self.lengths[segment] - self.sequence_length - 1
-        unit = torch.rand(batch_size, generator=self.generator, device=self.device)
+        unit = torch.rand(
+            batch_size, generator=self.generator, device=self.sampling_device
+        )
         start = torch.floor(unit * available).to(torch.long)
-        offsets = torch.arange(self.sequence_length + 1, device=self.device)
+        offsets = torch.arange(self.sequence_length + 1, device=self.sampling_device)
         segment_position = start[:, None] + offsets[None, :]
         corpus_position = self.segment_start[segment, None] + segment_position
         tokens = self.corpus[corpus_position].to(torch.long)
         document_position = self.document_offset[segment, None] + segment_position
         return (
-            tokens[:, :-1],
-            tokens[:, 1:],
-            document_position[:, :-1],
-            self.global_document[segment],
+            self._for_model(tokens[:, :-1]),
+            self._for_model(tokens[:, 1:]),
+            self._for_model(document_position[:, :-1]),
+            self._for_model(self.global_document[segment]),
         )
 
     def state_dict(self) -> dict[str, Tensor]:
@@ -137,7 +168,7 @@ class DocumentRunSampler(DocumentSampler):
     ) -> None:
         super().__init__(corpus, segments, label, sequence_length, device, seed)
         self.permutation = torch.randperm(
-            len(segments), generator=self.generator, device=device
+            len(segments), generator=self.generator, device=self.sampling_device
         )
         self.permutation_cursor = 0
         self.epoch = 0
@@ -161,7 +192,7 @@ class DocumentRunSampler(DocumentSampler):
                 self.permutation = torch.randperm(
                     self.permutation.numel(),
                     generator=self.generator,
-                    device=self.device,
+                    device=self.sampling_device,
                 )
                 self.permutation_cursor = 0
                 self.epoch += 1
@@ -171,7 +202,7 @@ class DocumentRunSampler(DocumentSampler):
         if self.lane_segment is None or self.lane_position is None:
             self.lane_segment = self._next_segments(batch_size)
             self.lane_position = torch.zeros(
-                batch_size, dtype=torch.long, device=self.device
+                batch_size, dtype=torch.long, device=self.sampling_device
             )
         elif self.lane_segment.numel() != batch_size:
             raise ValueError(
@@ -186,7 +217,7 @@ class DocumentRunSampler(DocumentSampler):
             self.lane_segment[exhausted] = self._next_segments(replacement_count)
             self.lane_position[exhausted] = 0
 
-        offsets = torch.arange(self.sequence_length + 1, device=self.device)
+        offsets = torch.arange(self.sequence_length + 1, device=self.sampling_device)
         segment_position = self.lane_position[:, None] + offsets[None, :]
         corpus_position = self.segment_start[self.lane_segment, None] + segment_position
         tokens = self.corpus[corpus_position].to(torch.long)
@@ -195,7 +226,12 @@ class DocumentRunSampler(DocumentSampler):
         )
         document = self.global_document[self.lane_segment].clone()
         self.lane_position += self.sequence_length
-        return tokens[:, :-1], tokens[:, 1:], document_position[:, :-1], document
+        return (
+            self._for_model(tokens[:, :-1]),
+            self._for_model(tokens[:, 1:]),
+            self._for_model(document_position[:, :-1]),
+            self._for_model(document),
+        )
 
     def state_dict(self) -> dict[str, Tensor]:
         state = super().state_dict()
@@ -205,12 +241,12 @@ class DocumentRunSampler(DocumentSampler):
                 "permutation_cursor": torch.tensor(self.permutation_cursor),
                 "epoch": torch.tensor(self.epoch),
                 "lane_segment": (
-                    torch.empty(0, dtype=torch.long, device=self.device)
+                    torch.empty(0, dtype=torch.long, device=self.sampling_device)
                     if self.lane_segment is None
                     else self.lane_segment.clone()
                 ),
                 "lane_position": (
-                    torch.empty(0, dtype=torch.long, device=self.device)
+                    torch.empty(0, dtype=torch.long, device=self.sampling_device)
                     if self.lane_position is None
                     else self.lane_position.clone()
                 ),
@@ -220,18 +256,20 @@ class DocumentRunSampler(DocumentSampler):
 
     def load_state_dict(self, state: dict[str, Tensor]) -> None:
         super().load_state_dict(state)
-        self.permutation = state["permutation"].to(self.device)
+        self.permutation = state["permutation"].to(self.sampling_device)
         self.permutation_cursor = int(state["permutation_cursor"])
         self.epoch = int(state["epoch"])
-        lane_segment = state["lane_segment"].to(self.device)
-        lane_position = state["lane_position"].to(self.device)
+        lane_segment = state["lane_segment"].to(self.sampling_device)
+        lane_position = state["lane_position"].to(self.sampling_device)
         self.lane_segment = lane_segment if lane_segment.numel() else None
         self.lane_position = lane_position if lane_position.numel() else None
 
     def reset(self) -> None:
         super().reset()
         self.permutation = torch.randperm(
-            self.permutation.numel(), generator=self.generator, device=self.device
+            self.permutation.numel(),
+            generator=self.generator,
+            device=self.sampling_device,
         )
         self.permutation_cursor = 0
         self.epoch = 0

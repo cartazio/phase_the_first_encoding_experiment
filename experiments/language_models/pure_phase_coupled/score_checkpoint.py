@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from phase_the_first.corpus_sampling import DocumentSampler, Segment, pack_corpus
+from phase_the_first.corpus_sampling import DocumentSampler, Segment, map_corpus
 from phase_the_first.coupled_training import evaluate_objective
 from phase_the_first.phase_scalar_hybrid import parse_spans, partition_corpus
 from phase_the_first.pure_phase_language_model import (
@@ -51,7 +51,7 @@ def main() -> None:
         config = replace(config, eval_batches=args.eval_batches)
 
     device = torch.device("cuda")
-    corpus = pack_corpus(args.corpus.read_bytes(), device)
+    corpus = map_corpus(args.corpus, device)
     spans = parse_spans(args.spans)
     partitions = partition_corpus(
         spans,
