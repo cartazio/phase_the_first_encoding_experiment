@@ -21,6 +21,9 @@ uv run phase-the-first --self-test
 # Focused laws and tensor-contract tests
 uv run pytest -q tests/test_phase_scalar_hybrid.py
 
+# Coupled phase-steered real attention laws
+uv run pytest -q tests/test_coupled_attention.py
+
 # All live experiment laws
 uv run pytest -q
 
@@ -50,6 +53,12 @@ coordinates and 88 ordinary scalar coordinates at the default width. Token,
 sequence, provenance, and flag information enters through phase coordinates;
 the scalar input bank begins at zero. This is experimental code, not yet a
 claim of improved validation BPB.
+
+The library also contains the opt-in
+`coupled_phase_scalar_attention.v0` component.  It phase-orients real values,
+projects their routed sums into receiver-local frames, and mixes phase-routed
+and real-routed aggregates through four typed output maps.  It is intentionally
+not wired into the v0 model key or its checkpoints.
 
 Author: Carter Schonwald
 

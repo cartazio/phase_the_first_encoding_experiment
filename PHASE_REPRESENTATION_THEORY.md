@@ -204,6 +204,54 @@ Candidate native operations include:
 - periodic nonlinear tangent updates;
 - phase-to-scalar and scalar-to-phase cross-writes.
 
+### Phase-steered real attention
+
+The first explicit coupled-attention primitive orients a real payload with one
+phase and reads it from another phase's oriented frame.  For real payload
+\(r_j\), value phase \(\theta_j\), receiver frame \(\phi_i\), and routing
+weight \(a_{ij}\), its two signed aggregates are
+
+\[
+\sum_j a_{ij}r_j\cos(\theta_j-\phi_i),
+\qquad
+\sum_j a_{ij}r_j\sin(\theta_j-\phi_i).
+\]
+
+Equivalently, form \(r_j e^{i\theta_j}\), sum the routed complex values, and
+express the result in the receiver frame by multiplying by
+\(e^{-i\phi_i}\).  The real component is the signed projection along the
+frame; the imaginary component is the signed transverse coordinate.  A common
+rotation of value and frame changes neither coordinate.
+
+This is not persistent amplitude in the phase residual.  The payload and both
+projected coordinates are ordinary real intermediates; phase state remains on
+the torus.  With softmax routing the operation is a signed weighted mean.  A
+literal unnormalized sum requires a different routing normalization or an
+explicitly retained routing mass.
+
+After phase-native and real-native routing, a typed output projection mixes the
+two aggregates:
+
+\[
+\begin{pmatrix}
+\Delta\theta\\
+\Delta x
+\end{pmatrix}
+=
+\begin{pmatrix}
+W_{P\leftarrow P} & W_{P\leftarrow R}\\
+W_{R\leftarrow P} & W_{R\leftarrow R}
+\end{pmatrix}
+\begin{pmatrix}
+m_P\\
+m_R
+\end{pmatrix}.
+\]
+
+The four matrices are real-valued output mixers.  The phase row emits tangent
+angles which act multiplicatively on phase state; the real row emits ordinary
+additive residuals.
+
 Input codebooks may remain inside a restricted arc or hemisphere for separation
 and numerical margin while hidden computational phases range over the full
 torus. A distinguished all-zero-angle state can serve as a reference gauge, but
@@ -264,6 +312,11 @@ note:
   attention-coherence state.
 - Cross-writes move observed phase information into the scalar stream.
 - Phase state is stored as angles and explicitly retracted after increments.
+- `coupled_phase_scalar_attention.v0` is a reusable, causal attention component
+  with paired phase/real routers, phase-steered real values, signed local-frame
+  aggregates, and four independently learnable output paths.  It accepts the
+  current angle-backed residual type but performs its phase arithmetic through
+  sine/cosine pairs.
 - The Qwen-nano phase arm changes the input embedding but otherwise uses ordinary
   real Qwen-style blocks.
 
@@ -274,6 +327,12 @@ The repository does **not** yet contain:
 - a homomorphism or equivariance objective;
 - group-word datasets or length-extrapolation evaluation;
 - evidence that the current phase layers discover a group representation.
+
+The coupled-attention component is not yet selected by a language-model
+architecture key, does not yet transport immutable sequence/provenance frames
+across an edge, and does not yet implement the structured torus-automorphism
+bank.  Existing `phase_scalar_hybrid.v0` checkpoints therefore retain their
+original semantics.
 
 The contribution-damped-L2 optimization experiment is orthogonal to this
 thesis. Its result neither supports nor refutes phase representation learning.

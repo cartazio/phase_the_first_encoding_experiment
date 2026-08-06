@@ -9,6 +9,13 @@ can establish deterministic CUDA environment policy before PyTorch is imported.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .coupled_attention import (
+        CoupledAttentionResult,
+        CoupledAttentionTelemetry,
+        CoupledPhaseScalarAttention,
+        LocalPhaseCoordinates,
+        project_oriented_real,
+    )
     from .geometry import ResidualLayout, derive_layout
     from .phase_scalar_hybrid import (
         ARCHITECTURE_KEY,
@@ -21,13 +28,28 @@ __all__ = (
     "ARCHITECTURE_KEY",
     "ARCHITECTURE_SCHEMA_VERSION",
     "Config",
+    "CoupledAttentionResult",
+    "CoupledAttentionTelemetry",
+    "CoupledPhaseScalarAttention",
+    "LocalPhaseCoordinates",
     "PhaseScalarHybridByteLanguageModel",
     "ResidualLayout",
     "derive_layout",
+    "project_oriented_real",
 )
 
 
 def __getattr__(name: str) -> object:
+    if name in {
+        "CoupledAttentionResult",
+        "CoupledAttentionTelemetry",
+        "CoupledPhaseScalarAttention",
+        "LocalPhaseCoordinates",
+        "project_oriented_real",
+    }:
+        from . import coupled_attention
+
+        return getattr(coupled_attention, name)
     if name == "ResidualLayout":
         from .geometry import ResidualLayout
 
