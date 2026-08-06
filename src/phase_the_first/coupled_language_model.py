@@ -12,6 +12,7 @@ Architecture: ``coupled_phase_scalar_lm.v0``
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, cast
 
@@ -20,7 +21,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from .coupled_attention import (
-    AttentionPathAblation,
+    AttentionPathTreatment,
     CoupledPhaseScalarAttention,
 )
 from .geometry import (
@@ -189,13 +190,21 @@ class CoupledPhaseScalarByteLanguageModel(nn.Module):
     ) -> HybridResidual:
         return self.input_embedding(tokens, position, document)
 
-    def set_attention_path_ablation(
-        self, treatment: AttentionPathAblation
+    def set_attention_path_treatment(
+        self, treatment: AttentionPathTreatment
     ) -> None:
         """Apply one inference lesion uniformly without changing checkpoint state."""
-        for module in self.blocks:
+        self.set_attention_path_schedule((treatment,) * len(self.blocks))
+
+    def set_attention_path_schedule(
+        self, treatments: Sequence[AttentionPathTreatment]
+    ) -> None:
+        """Apply one explicitly-sized inference treatment per block."""
+        if len(treatments) != len(self.blocks):
+            raise ValueError("attention treatment count must equal block count")
+        for index, module in enumerate(self.blocks):
             block = cast(CoupledPhaseScalarBlock, module)
-            block.attention.path_ablation = treatment
+            block.attention.path_treatment = treatments[index]
 
     def forward(
         self, tokens: Tensor, position: Tensor, document: Tensor

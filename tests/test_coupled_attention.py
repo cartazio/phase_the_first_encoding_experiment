@@ -9,7 +9,7 @@ import unittest
 import torch
 
 from phase_the_first.coupled_attention import (
-    AttentionPathAblation,
+    AttentionPathTreatment,
     CoupledPhaseScalarAttention,
     project_oriented_real,
 )
@@ -229,10 +229,10 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
 
     def test_each_path_ablation_keeps_the_other_three_paths_trainable(self) -> None:
         output_paths = {
-            AttentionPathAblation.PHASE_TO_PHASE: "phase_from_phase",
-            AttentionPathAblation.PHASE_TO_SCALAR: "scalar_from_phase",
-            AttentionPathAblation.SCALAR_TO_PHASE: "phase_from_real",
-            AttentionPathAblation.SCALAR_TO_SCALAR: "scalar_from_real",
+            AttentionPathTreatment.PHASE_TO_PHASE: "phase_from_phase",
+            AttentionPathTreatment.PHASE_TO_SCALAR: "scalar_from_phase",
+            AttentionPathTreatment.SCALAR_TO_PHASE: "phase_from_real",
+            AttentionPathTreatment.SCALAR_TO_SCALAR: "scalar_from_real",
         }
         for treatment, disabled_path in output_paths.items():
             with self.subTest(treatment=treatment.value):
@@ -241,7 +241,7 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
                     self.phase_dimensions,
                     self.scalar_dimensions,
                     self.heads,
-                    path_ablation=treatment,
+                    path_treatment=treatment,
                 )
                 phase = self.phase_values.detach().clone().requires_grad_()
                 scalar = torch.randn_like(self.scalar_values).requires_grad_()
@@ -265,6 +265,61 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
                     assert gradient is not None
                     self.assertTrue(bool(torch.isfinite(gradient).all()), msg=path_name)
                     self.assertGreater(float(gradient.abs().sum()), 0.0, msg=path_name)
+
+    def test_single_path_treatments_disconnect_the_other_three_paths(self) -> None:
+        treatments = {
+            AttentionPathTreatment.PHASE_TO_SCALAR_ONLY: "scalar_from_phase",
+            AttentionPathTreatment.SCALAR_TO_SCALAR_ONLY: "scalar_from_real",
+        }
+        for treatment, enabled_path in treatments.items():
+            with self.subTest(treatment=treatment.value):
+                layer = CoupledPhaseScalarAttention(
+                    self.phase_dimensions,
+                    self.scalar_dimensions,
+                    self.heads,
+                    path_treatment=treatment,
+                )
+                phase = self.phase_values.detach().clone().requires_grad_()
+                scalar = torch.randn_like(self.scalar_values).requires_grad_()
+                result = layer(HybridResidual(Phase(phase), Scalar(scalar)))
+                loss = result.increment.phase.radians.square().mean()
+                loss = loss + result.increment.scalar.values.square().mean()
+                loss.backward()
+
+                gradients = {
+                    name: path.weight.grad
+                    for name, path in (
+                        ("phase_from_phase", layer.phase_from_phase),
+                        ("phase_from_real", layer.phase_from_real),
+                        ("scalar_from_phase", layer.scalar_from_phase),
+                        ("scalar_from_real", layer.scalar_from_real),
+                    )
+                }
+                enabled_gradient = gradients.pop(enabled_path)
+                self.assertIsNotNone(enabled_gradient)
+                assert enabled_gradient is not None
+                self.assertTrue(bool(torch.isfinite(enabled_gradient).all()))
+                self.assertGreater(float(enabled_gradient.abs().sum()), 0.0)
+                self.assertTrue(all(gradient is None for gradient in gradients.values()))
+
+    def test_diagonal_only_disconnects_both_cross_paths(self) -> None:
+        layer = CoupledPhaseScalarAttention(
+            self.phase_dimensions,
+            self.scalar_dimensions,
+            self.heads,
+            path_treatment=AttentionPathTreatment.DIAGONAL_ONLY,
+        )
+        phase = self.phase_values.detach().clone().requires_grad_()
+        scalar = torch.randn_like(self.scalar_values).requires_grad_()
+        result = layer(HybridResidual(Phase(phase), Scalar(scalar)))
+        loss = result.increment.phase.radians.square().mean()
+        loss = loss + result.increment.scalar.values.square().mean()
+        loss.backward()
+
+        self.assertIsNotNone(layer.phase_from_phase.weight.grad)
+        self.assertIsNotNone(layer.scalar_from_real.weight.grad)
+        self.assertIsNone(layer.phase_from_real.weight.grad)
+        self.assertIsNone(layer.scalar_from_phase.weight.grad)
 
     def test_dynamo_eager_fullgraph_trace_is_viable(self) -> None:
         compiled = torch.compile(

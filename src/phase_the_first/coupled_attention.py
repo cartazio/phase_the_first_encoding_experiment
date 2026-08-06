@@ -34,14 +34,17 @@ from .geometry import (
 )
 
 
-class AttentionPathAblation(str, Enum):
-    """Select one learned attention output path to remove."""
+class AttentionPathTreatment(str, Enum):
+    """Select a controlled subset of learned attention output paths."""
 
     NONE = "none"
+    DIAGONAL_ONLY = "diagonal_only"
     PHASE_TO_PHASE = "phase_to_phase"
     PHASE_TO_SCALAR = "phase_to_scalar"
+    PHASE_TO_SCALAR_ONLY = "phase_to_scalar_only"
     SCALAR_TO_PHASE = "scalar_to_phase"
     SCALAR_TO_SCALAR = "scalar_to_scalar"
+    SCALAR_TO_SCALAR_ONLY = "scalar_to_scalar_only"
 
 
 class LocalPhaseCoordinates(NamedTuple):
@@ -113,7 +116,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         *,
         causal: bool = True,
         max_phase_step: float = 0.125 * math.pi,
-        path_ablation: AttentionPathAblation = AttentionPathAblation.NONE,
+        path_treatment: AttentionPathTreatment = AttentionPathTreatment.NONE,
     ) -> None:
         super().__init__()
         if phase_dimensions < 1 or scalar_dimensions < 1:
@@ -132,7 +135,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         self.scalar_head_dimensions = scalar_dimensions // heads
         self.causal = causal
         self.max_phase_step = max_phase_step
-        self.path_ablation = path_ablation
+        self.path_treatment = path_treatment
 
         joint_dimensions = 2 * phase_dimensions + scalar_dimensions
         self.scalar_input_norm = nn.RMSNorm(scalar_dimensions)
@@ -314,18 +317,33 @@ class CoupledPhaseScalarAttention(nn.Module):
             batch, length, self.scalar_dimensions
         )
 
-        if self.path_ablation is AttentionPathAblation.PHASE_TO_PHASE:
+        if self.path_treatment in (
+            AttentionPathTreatment.PHASE_TO_SCALAR_ONLY,
+            AttentionPathTreatment.SCALAR_TO_SCALAR_ONLY,
+        ):
+            phase_increment = torch.zeros_like(base_angles)
+        elif self.path_treatment is AttentionPathTreatment.PHASE_TO_PHASE:
             phase_increment = self.phase_from_real(real_source)
-        elif self.path_ablation is AttentionPathAblation.SCALAR_TO_PHASE:
+        elif self.path_treatment in (
+            AttentionPathTreatment.SCALAR_TO_PHASE,
+            AttentionPathTreatment.DIAGONAL_ONLY,
+        ):
             phase_increment = self.phase_from_phase(phase_source)
         else:
             phase_increment = self.phase_from_phase(phase_source)
             phase_increment = phase_increment + self.phase_from_real(real_source)
         phase_increment = self.max_phase_step * torch.tanh(phase_increment.float())
-        if self.path_ablation is AttentionPathAblation.PHASE_TO_SCALAR:
-            scalar_increment = self.scalar_from_real(real_source)
-        elif self.path_ablation is AttentionPathAblation.SCALAR_TO_SCALAR:
+        if self.path_treatment is AttentionPathTreatment.PHASE_TO_SCALAR_ONLY:
             scalar_increment = self.scalar_from_phase(phase_source)
+        elif self.path_treatment is AttentionPathTreatment.PHASE_TO_SCALAR:
+            scalar_increment = self.scalar_from_real(real_source)
+        elif self.path_treatment is AttentionPathTreatment.SCALAR_TO_SCALAR:
+            scalar_increment = self.scalar_from_phase(phase_source)
+        elif self.path_treatment in (
+            AttentionPathTreatment.SCALAR_TO_SCALAR_ONLY,
+            AttentionPathTreatment.DIAGONAL_ONLY,
+        ):
+            scalar_increment = self.scalar_from_real(real_source)
         else:
             scalar_increment = self.scalar_from_phase(phase_source)
             scalar_increment = scalar_increment + self.scalar_from_real(real_source)
