@@ -19,7 +19,10 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from .coupled_attention import CoupledPhaseScalarAttention
+from .coupled_attention import (
+    AttentionDiagonalAblation,
+    CoupledPhaseScalarAttention,
+)
 from .geometry import (
     DecoderLogits,
     HybridIncrement,
@@ -185,6 +188,14 @@ class CoupledPhaseScalarByteLanguageModel(nn.Module):
         self, tokens: Tensor, position: Tensor, document: Tensor
     ) -> HybridResidual:
         return self.input_embedding(tokens, position, document)
+
+    def set_attention_diagonal_ablation(
+        self, treatment: AttentionDiagonalAblation
+    ) -> None:
+        """Apply one inference lesion uniformly without changing checkpoint state."""
+        for module in self.blocks:
+            block = cast(CoupledPhaseScalarBlock, module)
+            block.attention.diagonal_ablation = treatment
 
     def forward(
         self, tokens: Tensor, position: Tensor, document: Tensor

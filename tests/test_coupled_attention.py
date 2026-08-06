@@ -9,6 +9,7 @@ import unittest
 import torch
 
 from phase_the_first.coupled_attention import (
+    AttentionDiagonalAblation,
     CoupledPhaseScalarAttention,
     project_oriented_real,
 )
@@ -225,6 +226,43 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
         self.assertGreater(
             float(scalar_row_removed.phase.radians.detach().abs().sum()), 0.0
         )
+
+    def test_each_diagonal_ablation_keeps_both_cross_writes_trainable(self) -> None:
+        diagonal_paths = {
+            AttentionDiagonalAblation.PHASE_TO_PHASE: "phase_from_phase",
+            AttentionDiagonalAblation.SCALAR_TO_SCALAR: "scalar_from_real",
+        }
+        for treatment, disabled_path in diagonal_paths.items():
+            with self.subTest(treatment=treatment.value):
+                torch.manual_seed(43)
+                layer = CoupledPhaseScalarAttention(
+                    self.phase_dimensions,
+                    self.scalar_dimensions,
+                    self.heads,
+                    diagonal_ablation=treatment,
+                )
+                phase = self.phase_values.detach().clone().requires_grad_()
+                scalar = torch.randn_like(self.scalar_values).requires_grad_()
+                result = layer(HybridResidual(Phase(phase), Scalar(scalar)))
+                loss = result.increment.phase.radians.square().mean()
+                loss = loss + result.increment.scalar.values.square().mean()
+                loss.backward()
+
+                gradients = {
+                    name: path.weight.grad
+                    for name, path in (
+                        ("phase_from_phase", layer.phase_from_phase),
+                        ("phase_from_real", layer.phase_from_real),
+                        ("scalar_from_phase", layer.scalar_from_phase),
+                        ("scalar_from_real", layer.scalar_from_real),
+                    )
+                }
+                self.assertIsNone(gradients.pop(disabled_path))
+                for path_name, gradient in gradients.items():
+                    self.assertIsNotNone(gradient, msg=path_name)
+                    assert gradient is not None
+                    self.assertTrue(bool(torch.isfinite(gradient).all()), msg=path_name)
+                    self.assertGreater(float(gradient.abs().sum()), 0.0, msg=path_name)
 
     def test_dynamo_eager_fullgraph_trace_is_viable(self) -> None:
         compiled = torch.compile(

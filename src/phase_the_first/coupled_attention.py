@@ -18,6 +18,7 @@ Architecture: ``coupled_phase_scalar_attention.v0``
 from __future__ import annotations
 
 import math
+from enum import Enum
 from typing import NamedTuple
 
 import torch
@@ -31,6 +32,14 @@ from .geometry import (
     ScalarIncrement,
     observe_phase,
 )
+
+
+class AttentionDiagonalAblation(str, Enum):
+    """Select one learned same-geometry attention write to remove."""
+
+    NONE = "none"
+    PHASE_TO_PHASE = "phase_to_phase"
+    SCALAR_TO_SCALAR = "scalar_to_scalar"
 
 
 class LocalPhaseCoordinates(NamedTuple):
@@ -102,6 +111,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         *,
         causal: bool = True,
         max_phase_step: float = 0.125 * math.pi,
+        diagonal_ablation: AttentionDiagonalAblation = AttentionDiagonalAblation.NONE,
     ) -> None:
         super().__init__()
         if phase_dimensions < 1 or scalar_dimensions < 1:
@@ -120,6 +130,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         self.scalar_head_dimensions = scalar_dimensions // heads
         self.causal = causal
         self.max_phase_step = max_phase_step
+        self.diagonal_ablation = diagonal_ablation
 
         joint_dimensions = 2 * phase_dimensions + scalar_dimensions
         self.scalar_input_norm = nn.RMSNorm(scalar_dimensions)
@@ -301,11 +312,13 @@ class CoupledPhaseScalarAttention(nn.Module):
             batch, length, self.scalar_dimensions
         )
 
-        phase_increment = self.phase_from_phase(phase_source)
-        phase_increment = phase_increment + self.phase_from_real(real_source)
+        phase_increment = self.phase_from_real(real_source)
+        if self.diagonal_ablation is not AttentionDiagonalAblation.PHASE_TO_PHASE:
+            phase_increment = phase_increment + self.phase_from_phase(phase_source)
         phase_increment = self.max_phase_step * torch.tanh(phase_increment.float())
         scalar_increment = self.scalar_from_phase(phase_source)
-        scalar_increment = scalar_increment + self.scalar_from_real(real_source)
+        if self.diagonal_ablation is not AttentionDiagonalAblation.SCALAR_TO_SCALAR:
+            scalar_increment = scalar_increment + self.scalar_from_real(real_source)
 
         increment = HybridIncrement(
             PhaseIncrement(phase_increment.float()),
