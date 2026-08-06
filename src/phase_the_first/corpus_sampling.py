@@ -22,6 +22,31 @@ class PackedByteCorpus(NamedTuple):
     values: Tensor
 
 
+class ExposureBudget(NamedTuple):
+    document_count: int
+    segment_count: int
+    segment_bytes: int
+    sampleable_targets_per_pass: int
+
+
+def exposure_budget(segments: list[Segment], sequence_length: int) -> ExposureBudget:
+    """Describe one expected pass through the sampler's available target windows."""
+    if sequence_length < 1:
+        raise ValueError("sequence length must be positive")
+    lengths = [segment.end - segment.start for segment in segments]
+    if not lengths:
+        raise ValueError("exposure accounting requires at least one segment")
+    return ExposureBudget(
+        document_count=len({segment.document_index for segment in segments}),
+        segment_count=len(segments),
+        segment_bytes=sum(lengths),
+        sampleable_targets_per_pass=sum(
+            max(0, (length - 1) // sequence_length) * sequence_length
+            for length in lengths
+        ),
+    )
+
+
 def pack_corpus(corpus: bytes, device: torch.device) -> PackedByteCorpus:
     values = torch.frombuffer(bytearray(corpus), dtype=torch.uint8).to(device)
     return PackedByteCorpus(values)
@@ -149,11 +174,12 @@ class DocumentRunSampler(DocumentSampler):
                 batch_size, dtype=torch.long, device=self.device
             )
         elif self.lane_segment.numel() != batch_size:
-            raise ValueError("document-run batch size cannot change after initialization")
+            raise ValueError(
+                "document-run batch size cannot change after initialization"
+            )
 
         exhausted = (
-            self.lane_position + self.sequence_length
-            >= self.lengths[self.lane_segment]
+            self.lane_position + self.sequence_length >= self.lengths[self.lane_segment]
         )
         replacement_count = int(exhausted.sum())
         if replacement_count:

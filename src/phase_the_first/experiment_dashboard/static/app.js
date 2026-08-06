@@ -39,6 +39,9 @@ const metricTitles = new Map([
   ["performance/targets_per_training_second", "Throughput · targets/s"],
   ["optimization/gradient_norm", "Gradient norm"],
   ["optimization/learning_rate", "Learning rate"],
+  ["data/effective_passes", "Effective training-corpus passes"],
+  ["data/target_bytes_per_parameter", "Target bytes / parameter"],
+  ["data/targets_seen", "Target bytes seen"],
   ["distance/soft_hamming/train", "Soft Hamming · train"],
   ["distance/soft_hamming/validation_iid", "Soft Hamming · IID"],
   ["distance/soft_hamming/validation_ood", "Soft Hamming · OOD"],
@@ -88,7 +91,8 @@ function groupRuns(runs) {
 }
 
 function objectiveFamily(run) {
-  return run.metrics?.includes("distance/soft_hamming/train") ? "distance" : "bpb";
+  if (run.metrics?.includes("bpb/train")) return "bpb";
+  return run.metrics?.includes("distance/soft_hamming/train") ? "distance" : "other";
 }
 
 function currentRun() {
@@ -207,6 +211,16 @@ function latestStep(series) {
   return series?.steps?.at(-1) ?? 0;
 }
 
+function latestCommonDifference(left, right) {
+  if (!left?.steps?.length || !right?.steps?.length) return Number.NaN;
+  const rightByStep = new Map(right.steps.map((step, index) => [step, right.values[index]]));
+  for (let index = left.steps.length - 1; index >= 0; index -= 1) {
+    const step = left.steps[index];
+    if (rightByStep.has(step)) return left.values[index] - rightByStep.get(step);
+  }
+  return Number.NaN;
+}
+
 function metricTitle(metric) {
   return metricTitles.get(metric) ?? metric.replaceAll("_", " ");
 }
@@ -229,26 +243,23 @@ function visibleMetrics(runs) {
   if (elements.metricPreset.value === "all") return available;
   if (elements.metricPreset.value === "optimization") {
     return available.filter(
-      (metric) => metric.startsWith("optimization/") || metric.startsWith("performance/"),
+      (metric) => metric.startsWith("optimization/")
+        || metric.startsWith("performance/")
+        || metric.startsWith("data/"),
     );
   }
-  const distance = runs.some((run) => run.series?.["distance/soft_hamming/train"]);
-  const core = distance
+  const hasBpb = runs.some((run) => run.series?.["bpb/train"]);
+  const core = hasBpb
     ? [
-        "distance/soft_hamming/train",
-        "distance/soft_hamming/validation_iid",
-        "distance/soft_hamming/validation_ood",
-        "distance/bit_error_rate/validation_iid",
-        "distance/exact_byte_accuracy/validation_iid",
-        "optimization/gradient_norm",
-        "performance/targets_per_training_second",
-      ]
-    : [
         "bpb/train",
         "bpb/validation_iid",
         "bpb/validation_ood",
-        "optimization/gradient_norm",
-        "performance/targets_per_training_second",
+        "distance/exact_byte_accuracy/validation_iid",
+      ]
+    : [
+        "distance/soft_hamming/train",
+        "distance/soft_hamming/validation_iid",
+        "distance/soft_hamming/validation_ood",
       ];
   return core.filter((metric) => available.includes(metric));
 }
@@ -264,35 +275,42 @@ function renderComparison(runs) {
     elements.comparisonNote.textContent = "Select runs to compare";
     return;
   }
-  const distance = Boolean(runs[0].series?.["distance/soft_hamming/train"]);
-  const columns = distance
+  const hasBpb = runs.some((run) => run.series?.["bpb/train"]);
+  const columns = hasBpb
     ? [
-        ["IID soft H", "distance/soft_hamming/validation_iid"],
-        ["IID bit err", "distance/bit_error_rate/validation_iid"],
-        ["IID exact", "distance/exact_byte_accuracy/validation_iid"],
-      ]
-    : [
+        ["Train BPB", "bpb/train"],
         ["IID BPB", "bpb/validation_iid"],
         ["OOD BPB", "bpb/validation_ood"],
+        ["IID exact", "distance/exact_byte_accuracy/validation_iid"],
+        ["Passes", "data/effective_passes"],
+        ["B / param", "data/target_bytes_per_parameter"],
+      ]
+    : [
+        ["Train soft H", "distance/soft_hamming/train"],
+        ["IID soft H", "distance/soft_hamming/validation_iid"],
+        ["OOD soft H", "distance/soft_hamming/validation_ood"],
       ];
   elements.comparisonHead.innerHTML = `<tr><th>Treatment</th><th>Step</th>${columns
     .map(([label]) => `<th>${escapeHtml(label)}</th>`)
-    .join("")}<th>Gradient</th><th>targets/s</th></tr>`;
+    .join("")}${hasBpb ? "<th>IID − train</th>" : ""}</tr>`;
   elements.comparisonBody.innerHTML = runs.map((run) => {
     const summary = selectedSummary(run.id);
     const planned = summary?.config?.steps ?? run.last_step;
     const values = columns.map(([, metric]) => `<td>${compactNumber(latestValue(run.series?.[metric]))}</td>`).join("");
+    const generalizationGap = latestCommonDifference(
+      run.series?.["bpb/validation_iid"],
+      run.series?.["bpb/train"],
+    );
     return `<tr>
       <th title="${escapeHtml(run.id)}"><i style="--run-color:${colorForRun(run.id)}"></i>${escapeHtml(run.name)} <span class="state ${escapeHtml(run.state)}">${escapeHtml(run.state)}</span></th>
       <td>${run.last_step.toLocaleString()} / ${Number(planned).toLocaleString()}</td>
       ${values}
-      <td>${compactNumber(latestValue(run.series?.["optimization/gradient_norm"]))}</td>
-      <td>${compactNumber(latestValue(run.series?.["performance/targets_per_training_second"]))}</td>
+      ${hasBpb ? `<td>${compactNumber(generalizationGap)}</td>` : ""}
     </tr>`;
   }).join("");
-  elements.comparisonNote.textContent = distance
-    ? "lower is better except exact accuracy and throughput"
-    : "lower BPB is better";
+  elements.comparisonNote.textContent = hasBpb
+    ? "lower BPB is better; exact accuracy is secondary"
+    : "lower distance is better";
 }
 
 function nearestIndex(steps, target) {
@@ -528,21 +546,31 @@ function renderPayload() {
     return;
   }
   const primary = runs[0];
-  const isDistanceObjective = primary?.series?.["distance/soft_hamming/train"];
-  const headlineMetrics = isDistanceObjective
+  const hasBpb = Boolean(primary?.series?.["bpb/train"]);
+  const headlineMetrics = hasBpb
     ? [
-        ["step", primary?.last_step],
-        ["soft Hamming", latestValue(primary?.series?.["distance/soft_hamming/train"])],
-        ["IID soft H", latestValue(primary?.series?.["distance/soft_hamming/validation_iid"])],
-        ["IID bit error", latestValue(primary?.series?.["distance/bit_error_rate/validation_iid"])],
-        ["IID exact byte", latestValue(primary?.series?.["distance/exact_byte_accuracy/validation_iid"])],
-      ]
-    : [
         ["step", primary?.last_step],
         ["train BPB", latestValue(primary?.series?.["bpb/train"])],
         ["IID BPB", latestValue(primary?.series?.["bpb/validation_iid"])],
         ["OOD BPB", latestValue(primary?.series?.["bpb/validation_ood"])],
-        ["targets/s", latestValue(primary?.series?.["performance/targets_per_training_second"])],
+        [
+          "IID − train",
+          latestCommonDifference(
+            primary?.series?.["bpb/validation_iid"],
+            primary?.series?.["bpb/train"],
+          ),
+        ],
+        ["effective passes", latestValue(primary?.series?.["data/effective_passes"])],
+        [
+          "bytes / parameter",
+          latestValue(primary?.series?.["data/target_bytes_per_parameter"]),
+        ],
+      ]
+    : [
+        ["step", primary?.last_step],
+        ["train distance", latestValue(primary?.series?.["distance/soft_hamming/train"])],
+        ["IID distance", latestValue(primary?.series?.["distance/soft_hamming/validation_iid"])],
+        ["OOD distance", latestValue(primary?.series?.["distance/soft_hamming/validation_ood"])],
       ];
   elements.headline.innerHTML = headlineMetrics
     .map(([name, value]) => `<article><span>${name}</span><strong>${compactNumber(value)}</strong></article>`)

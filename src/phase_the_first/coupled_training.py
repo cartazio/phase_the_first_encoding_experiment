@@ -34,6 +34,7 @@ from .corpus_sampling import (
     DocumentRunSampler,
     DocumentSampler,
     Segment,
+    exposure_budget,
     pack_corpus,
 )
 from .coupled_language_model import (
@@ -207,6 +208,7 @@ def run(
         config.iid_validation_fraction,
         config.iid_validation_segments_per_document,
     )
+    training_exposure = exposure_budget(partitions.train, config.sequence_length)
 
     def sampler(
         segments: list[Segment], label: str, seed_offset: int
@@ -315,6 +317,7 @@ def run(
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,
+        "training_exposure": training_exposure._asdict(),
         "checkpoint_steps": logarithmic_event_steps(
             config.steps, config.intermediates_per_doubling
         ),
@@ -404,13 +407,20 @@ def run(
                 targets_per_training_second = (
                     completed * config.targets_per_update / training_seconds
                 )
+                targets_seen = completed * config.targets_per_update
                 training_record = {
                     "event": "training",
                     "step": completed,
-                    "gradient_norm": float(gradient_norm),
-                    "learning_rate": rate,
-                    "targets_seen": completed * config.targets_per_update,
-                    "targets_per_training_second": targets_per_training_second,
+                    "optimization/gradient_norm": float(gradient_norm),
+                    "optimization/learning_rate": rate,
+                    "data/targets_seen": targets_seen,
+                    "data/effective_passes": (
+                        targets_seen / training_exposure.sampleable_targets_per_pass
+                    ),
+                    "data/target_bytes_per_parameter": (targets_seen / parameter_count),
+                    "performance/targets_per_training_second": (
+                        targets_per_training_second
+                    ),
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
                 }
@@ -421,16 +431,6 @@ def run(
                     }
                 )
                 training_record.update(raw_model.diagnostic_metrics())
-                if "bpb" in objective_metrics:
-                    training_record["train_bpb"] = objective_metrics["bpb"]
-                if "logits/phase_rms" in objective_metrics:
-                    training_record["phase_logit_rms"] = objective_metrics[
-                        "logits/phase_rms"
-                    ]
-                if "logits/scalar_rms" in objective_metrics:
-                    training_record["scalar_logit_rms"] = objective_metrics[
-                        "logits/scalar_rms"
-                    ]
                 log.write(json.dumps(training_record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(training_record, sort_keys=True), flush=True)
@@ -447,6 +447,13 @@ def run(
                         "performance/targets_per_training_second": (
                             targets_per_training_second
                         ),
+                        "data/targets_seen": float(targets_seen),
+                        "data/effective_passes": (
+                            targets_seen / training_exposure.sampleable_targets_per_pass
+                        ),
+                        "data/target_bytes_per_parameter": (
+                            targets_seen / parameter_count
+                        ),
                     }.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
@@ -457,10 +464,18 @@ def run(
                 record = {
                     "event": "validation",
                     "step": completed,
-                    "targets_seen": completed * config.targets_per_update,
+                    "data/targets_seen": completed * config.targets_per_update,
+                    "data/effective_passes": (
+                        completed
+                        * config.targets_per_update
+                        / training_exposure.sampleable_targets_per_pass
+                    ),
+                    "data/target_bytes_per_parameter": (
+                        completed * config.targets_per_update / parameter_count
+                    ),
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
-                    "peak_memory_bytes": peak_memory_bytes,
+                    "performance/peak_memory_gib": peak_memory_bytes / (1024**3),
                 }
                 record.update(
                     {
@@ -474,9 +489,6 @@ def run(
                         for name, value in ood_metrics.items()
                     }
                 )
-                if "bpb" in iid_metrics:
-                    record["validation_bpb"] = iid_metrics["bpb"]
-                    record["ood_validation_bpb"] = ood_metrics["bpb"]
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)

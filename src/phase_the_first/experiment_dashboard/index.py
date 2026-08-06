@@ -11,17 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-METRIC_ALIASES = {
-    "train_bpb": "bpb/train",
-    "validation_bpb": "bpb/validation_iid",
-    "ood_validation_bpb": "bpb/validation_ood",
-    "phase_logit_rms": "logits/phase_rms",
-    "scalar_logit_rms": "logits/scalar_rms",
-    "gradient_norm": "optimization/gradient_norm",
-    "learning_rate": "optimization/learning_rate",
-    "targets_per_training_second": "performance/targets_per_training_second",
-}
-
 NON_METRICS = frozenset(
     {
         "event",
@@ -29,9 +18,24 @@ NON_METRICS = frozenset(
         "targets_seen",
         "training_seconds",
         "experiment_seconds",
+        "train_bpb",
+        "validation_bpb",
+        "ood_validation_bpb",
+        "phase_logit_rms",
+        "scalar_logit_rms",
+        "gradient_norm",
+        "learning_rate",
+        "targets_per_training_second",
+        "peak_memory_bytes",
     }
 )
 ACTIVE_WINDOW_NS = 30_000_000_000
+
+
+def _integer_list(value: object) -> list[int]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in cast(list[object], value) if isinstance(item, int)]
 
 
 @dataclass
@@ -52,9 +56,7 @@ class RunLog:
     path: Path
     offset: int = 0
     metadata: dict[str, object] = field(default_factory=dict[str, object])
-    metrics: dict[str, ScalarSeries] = field(
-        default_factory=dict[str, ScalarSeries]
-    )
+    metrics: dict[str, ScalarSeries] = field(default_factory=dict[str, ScalarSeries])
     raw_tail: deque[str] = field(default_factory=lambda: deque[str](maxlen=30))
     last_step: int = 0
     revision: int = 0
@@ -121,20 +123,15 @@ class RunLog:
         if not isinstance(step_value, int) or isinstance(step_value, bool):
             return
         self.last_step = max(self.last_step, step_value)
-        event_name = event if isinstance(event, str) else "metric"
         for key, raw_value in record.items():
             if key in NON_METRICS:
+                continue
+            if "/" not in key:
                 continue
             value = _finite_number(raw_value)
             if value is None:
                 continue
-            if key == "peak_memory_bytes":
-                self._append("performance/peak_memory_gib", step_value, value / 1024**3)
-                continue
-            name = METRIC_ALIASES.get(key)
-            if name is None:
-                name = key if "/" in key else f"{event_name}/{key}"
-            self._append(name, step_value, value)
+            self._append(key, step_value, value)
 
     def _append(self, name: str, step: int, value: float) -> None:
         self.metrics.setdefault(name, ScalarSeries()).append(step, value)
@@ -152,16 +149,24 @@ class RunLog:
         encoding = config.get("token_encoding")
         readout = config.get("readout_flavor")
         if architecture.startswith("pure_phase"):
+            if "sequence_harmonic_spectral" in architecture:
+                harmonics = config.get("attention_score_harmonics")
+                modes = _integer_list(harmonics)
+                mode_name = ",".join(str(mode) for mode in modes) or "?"
+                return f"SeqH m{mode_name} · compact amp+phase · L{layers or '?'}"
             encoding_name = {
                 "binary_bits": "binary bits",
                 "prime_binary_bits": "prime binary bits",
                 "coprime_residues": "coprime residues",
             }.get(str(encoding), str(encoding or "phase"))
-            readout_name = (
-                "fixed arc"
-                if readout == "fixed_bit_coordinates"
-                else "learned head"
-            )
+            if readout == "fixed_bit_coordinates":
+                readout_name = (
+                    "orthogonal ray"
+                    if encoding == "centered_orthogonal_bits"
+                    else "fixed arc"
+                )
+            else:
+                readout_name = "learned head"
             residual_initialization = config.get("residual_output_initialization")
             scale_name = (
                 "depth-scaled"
@@ -215,9 +220,7 @@ class RunLog:
             "revision": self.revision,
             "parse_errors": self.parse_errors,
             "metrics": sorted(self.metrics),
-            "config": {
-                key: config[key] for key in useful_config_keys if key in config
-            },
+            "config": {key: config[key] for key in useful_config_keys if key in config},
             "architecture": self.metadata.get("architecture_key"),
             "attention": self.metadata.get("attention"),
             "git_commit": self.metadata.get("git_commit"),

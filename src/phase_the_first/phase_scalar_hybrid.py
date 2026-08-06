@@ -39,7 +39,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.utils.tensorboard import SummaryWriter
 
-from .corpus_sampling import DocumentSampler, Segment, pack_corpus
+from .corpus_sampling import DocumentSampler, Segment, exposure_budget, pack_corpus
 from .geometry import (
     Coherence,
     DecoderLogits,
@@ -985,6 +985,7 @@ def run(
         config.iid_validation_fraction,
         config.iid_validation_segments_per_document,
     )
+    training_exposure = exposure_budget(partitions.train, config.sequence_length)
     train = DocumentSampler(
         packed_corpus,
         partitions.train,
@@ -1114,6 +1115,7 @@ def run(
         },
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,
+        "training_exposure": training_exposure._asdict(),
         "timing_warmup_seconds": timing_warmup_seconds,
         "train_documents": [
             span.document_id for span in spans if span.split == "train"
@@ -1215,21 +1217,27 @@ def run(
                 record = {
                     "event": "measurement",
                     "step": completed,
-                    "train_bpb": train_bpb,
-                    "validation_bpb": validation_bpb,
-                    "ood_validation_bpb": ood_validation_bpb,
-                    "phase_logit_rms": phase_logit_rms,
-                    "scalar_logit_rms": scalar_logit_rms,
-                    "gradient_norm": float(gradient_norm),
-                    "learning_rate": rate,
+                    "bpb/train": train_bpb,
+                    "bpb/validation_iid": validation_bpb,
+                    "bpb/validation_ood": ood_validation_bpb,
+                    "logits/phase_rms": phase_logit_rms,
+                    "logits/scalar_rms": scalar_logit_rms,
+                    "optimization/gradient_norm": float(gradient_norm),
+                    "optimization/learning_rate": rate,
                     "training_seconds": training_seconds,
                     "experiment_seconds": experiment_seconds,
-                    "targets_seen": targets_seen,
-                    "targets_per_training_second": targets_per_training_second,
-                    "peak_memory_bytes": peak_memory_bytes,
+                    "data/targets_seen": targets_seen,
+                    "data/effective_passes": (
+                        targets_seen / training_exposure.sampleable_targets_per_pass
+                    ),
+                    "data/target_bytes_per_parameter": (targets_seen / parameter_count),
+                    "performance/targets_per_training_second": (
+                        targets_per_training_second
+                    ),
+                    "performance/peak_memory_gib": peak_memory_bytes / (1024**3),
                 }
                 if completed == config.steps and config.score_test:
-                    record["test_bpb"] = evaluate(model, test, config, device)
+                    record["bpb/test"] = evaluate(model, test, config, device)
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 if dashboard is not None:
@@ -1245,12 +1253,18 @@ def run(
                             targets_per_training_second
                         ),
                         "performance/peak_memory_gib": (peak_memory_bytes / (1024**3)),
-                        "progress/targets_seen": float(targets_seen),
+                        "data/targets_seen": float(targets_seen),
+                        "data/effective_passes": (
+                            targets_seen / training_exposure.sampleable_targets_per_pass
+                        ),
+                        "data/target_bytes_per_parameter": (
+                            targets_seen / parameter_count
+                        ),
                         "time/training_seconds": training_seconds,
                         "time/experiment_seconds": experiment_seconds,
                     }
-                    if "test_bpb" in record:
-                        dashboard_scalars["bpb/test"] = float(record["test_bpb"])
+                    if "bpb/test" in record:
+                        dashboard_scalars["bpb/test"] = float(record["bpb/test"])
                     for tag, value in dashboard_scalars.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
