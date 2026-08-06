@@ -464,9 +464,16 @@ def canonical_text_path(paths: Sequence[Path], ebook_id: int) -> Path | None:
         for path in paths
         if path.suffix.casefold() == ".txt"
         and "old" not in {part.casefold() for part in path.parts}
+        and not any(part.startswith(".") for part in path.parts)
         and path.name.casefold() not in {"readme.txt", "license.txt"}
     ]
-    preferred_names = (f"{ebook_id}-0.txt", f"{ebook_id}.txt", f"pg{ebook_id}.txt")
+    preferred_names = (
+        f"{ebook_id}-0.txt",
+        f"{ebook_id}.txt",
+        f"pg{ebook_id}.txt",
+        f"{ebook_id}-8.txt",
+        f"{ebook_id}-body.txt",
+    )
     for name in preferred_names:
         exact = [path for path in text_paths if path.name.casefold() == name]
         if exact:

@@ -407,6 +407,41 @@ def index_existing(output_root: Path) -> dict[str, object]:
         }
 
 
+def repair_harvested_source(
+    catalog_root: Path, output_root: Path, *, ebook_id: int
+) -> dict[str, object]:
+    """Replace one harvested source after a selection-law correction."""
+    books, repositories, _, _ = selected_books_and_repositories(catalog_root)
+    matching_books = [book for book in books if book.ebook_id == ebook_id]
+    if len(matching_books) != 1:
+        raise ValueError(f"ebook {ebook_id} is not uniquely eligible")
+    repository = repositories[ebook_id]
+    material = harvest_one(catalog_root, matching_books[0], repository)
+    _persist_material(output_root, material)
+
+    ledger_path = output_root / "harvest.jsonl"
+    sources = load_harvested_sources(ledger_path)
+    previous = [source for source in sources if source.ebook_id == ebook_id]
+    if len(previous) != 1:
+        raise ValueError(f"ebook {ebook_id} does not have one harvested source")
+    replacement = material.source
+    revised = [replacement if source.ebook_id == ebook_id else source for source in sources]
+    ledger_payload = b"".join(
+        (json.dumps(asdict(source), ensure_ascii=False, sort_keys=True) + "\n").encode()
+        for source in revised
+    )
+    write_atomic(ledger_path, ledger_payload)
+    index_result = index_existing(output_root)
+    return {
+        "event": "harvest_repaired",
+        "ebook_id": ebook_id,
+        "previous_document_key": previous[0].document_key,
+        "replacement_document_key": replacement.document_key,
+        "replacement_body_bytes": replacement.body_bytes,
+        "overlap_indexed_documents": index_result["documents"],
+    }
+
+
 def _split_for_component(component: str, seed: int) -> str:
     bucket = (
         int.from_bytes(
@@ -632,6 +667,8 @@ def main() -> None:
     harvest_parser.add_argument("--workers", type=int, default=16)
     harvest_parser.add_argument("--limit", type=int)
     commands.add_parser("index")
+    repair_parser = commands.add_parser("repair")
+    repair_parser.add_argument("--ebook-id", type=int, required=True)
     assemble_parser = commands.add_parser("assemble")
     assemble_parser.add_argument("--seed", type=int, default=1_847_293_651)
     arguments = parser.parse_args()
@@ -648,6 +685,10 @@ def main() -> None:
         )
     elif arguments.command == "index":
         result = index_existing(output_root)
+    elif arguments.command == "repair":
+        result = repair_harvested_source(
+            catalog_root, output_root, ebook_id=int(arguments.ebook_id)
+        )
     elif arguments.command == "assemble":
         result = assemble(catalog_root, output_root, seed=int(arguments.seed))
     else:
