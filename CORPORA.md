@@ -61,7 +61,7 @@ ten content-addressed documents, no acquisition failures, no overlap edges, and
 an 8/1/1 split. Repeating the harvest performed zero new work.
 
 The frozen full-English snapshot contains 32,100 unique documents and
-11,447,864,629 bytes. Its source harvest reached 32,101 of 36,140 eligible
+11,448,248,923 bytes. Its source harvest reached 32,101 of 36,140 eligible
 books (88.824%); exact-body deduplication removed one record. The deterministic
 overlap-component split contains 28,969 train, 1,578 validation, and 1,553 test
 documents. The manifest records all 4,039 missing IDs, including 106 IDs with
@@ -174,5 +174,5 @@ dimensions and every coordinate remains inside the configured compact arc.
 
 Training documents too short to donate four guard-separated IID holdouts remain
 whole training documents. They are neither dropped nor relabeled OOD. In this
-snapshot that rule affects 94 documents totaling 192,735 bytes; no training
+snapshot that rule affects 93 documents totaling 192,050 bytes; no training
 document is too short to supply a 256-byte sequence.
