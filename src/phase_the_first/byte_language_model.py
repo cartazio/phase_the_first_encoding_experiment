@@ -188,3 +188,12 @@ class ByteLanguageModel(nn.Module, ABC):
     @abstractmethod
     def retract_phase_parameters_(self) -> None:
         raise NotImplementedError
+
+    @torch.no_grad()
+    def project_parameters_(self) -> None:
+        """Return constrained parameters to their declared manifolds/supports."""
+        self.retract_phase_parameters_()
+
+    def diagnostic_metrics(self) -> dict[str, float]:
+        """Optional cheap model-native measurements recorded at heartbeats."""
+        return {}

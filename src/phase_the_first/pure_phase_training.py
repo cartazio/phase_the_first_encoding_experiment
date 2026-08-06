@@ -15,6 +15,8 @@ from .pure_phase_language_model import (
     FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION,
     ORTHOGONAL_RAY_ARCHITECTURE_KEY,
     ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION,
+    SEQUENCE_HARMONIC_ARCHITECTURE_KEY,
+    SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION,
     PhaseReadoutFlavor,
     PurePhaseByteLanguageModel,
     PurePhaseConfig,
@@ -61,6 +63,16 @@ ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )
 
+SEQUENCE_HARMONIC_ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
+    SEQUENCE_HARMONIC_ARCHITECTURE_KEY,
+    SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "full_circle_coprime_sequence_and_relative_harmonic_spectral_atoms",
+    "phase_observation_typed_swiglu_uncapped_rotations",
+    "centered_orthogonal_ray_squared_projection_byte_nll",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
 # Backward-compatible import name for the already-recorded learned-head runs.
 ARCHITECTURE = LEARNED_PROTOTYPE_ARCHITECTURE
 
@@ -79,6 +91,17 @@ def arguments() -> argparse.Namespace:
     )
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--per-layer-sequence-phase", action="store_true")
+    parser.add_argument(
+        "--sequence-phase-periods",
+        default="17,67,257,1021",
+        help="comma-separated full-circle sequence periods",
+    )
+    parser.add_argument(
+        "--attention-score-harmonics",
+        default="",
+        help="comma-separated additional relative-angle harmonics above m=1",
+    )
     parser.add_argument(
         "--residual-output-initialization",
         choices=tuple(flavor.value for flavor in ResidualOutputInitialization),
@@ -106,9 +129,28 @@ def arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _integer_tuple(raw: str, label: str) -> tuple[int, ...]:
+    stripped = raw.strip()
+    if not stripped:
+        return ()
+    try:
+        values = tuple(int(value.strip()) for value in stripped.split(","))
+    except ValueError as error:
+        raise ValueError(f"{label} must be comma-separated integers") from error
+    if any(value <= 0 for value in values):
+        raise ValueError(f"{label} values must be positive")
+    return values
+
+
 def main() -> None:
     args = arguments()
     root = Path(__file__).resolve().parents[2]
+    sequence_phase_periods = _integer_tuple(
+        args.sequence_phase_periods, "sequence phase periods"
+    )
+    attention_score_harmonics = _integer_tuple(
+        args.attention_score_harmonics, "attention score harmonics"
+    )
     config = PurePhaseConfig(
         token_encoding=args.token_encoding,
         readout_flavor=args.readout,
@@ -123,6 +165,9 @@ def main() -> None:
         intermediates_per_doubling=args.intermediates_per_doubling,
         compile_model=not args.no_compile,
         initialization=args.initialization,
+        per_layer_sequence_phase=args.per_layer_sequence_phase,
+        sequence_phase_periods=sequence_phase_periods,
+        attention_score_harmonics=attention_score_harmonics,
     )
     corpus = args.corpus or (
         root / "data" / "training_corpora" / "gitenberg_math_scifi_v1.bin"
@@ -136,7 +181,20 @@ def main() -> None:
         / f"pure_phase_l{args.layers}_{args.token_encoding}_{args.readout}_10k.jsonl"
     )
     tensorboard = args.tensorboard_dir or root / "runs" / output.stem
-    if args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
+    sequence_harmonic_treatment = args.per_layer_sequence_phase or bool(
+        attention_score_harmonics
+    )
+    if sequence_harmonic_treatment:
+        if args.readout != PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
+            raise ValueError(
+                "the first sequence-harmonic treatment requires fixed bit readout"
+            )
+        if args.token_encoding != TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS.value:
+            raise ValueError(
+                "the first sequence-harmonic treatment requires centered orthogonal bits"
+            )
+        architecture = SEQUENCE_HARMONIC_ORTHOGONAL_RAY_ARCHITECTURE
+    elif args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
         architecture = (
             ORTHOGONAL_RAY_ARCHITECTURE
             if args.token_encoding == TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS.value

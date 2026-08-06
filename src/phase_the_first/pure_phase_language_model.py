@@ -1,4 +1,4 @@
-"""Four-layer pure-phase treatment of the coupled phase-router design.
+"""Pure-phase treatments of the coupled phase-router design.
 
 The persistent residual is ``S1^256``. Real tensors occur only as transient
 coordinates used to evaluate phase observations, routing, and tangent writes.
@@ -32,14 +32,17 @@ from .geometry import (
     HybridResidual,
     InputBankLayout,
     Phase,
+    PhaseObservation,
     ResidualLayout,
     Scalar,
     observe_phase,
     retract_phase,
 )
 from .phase_scalar_hybrid import (
+    CompactIntervalParameterModule,
     InitializationFlavor,
     MixedPhaseScalarDecoder,
+    PhaseAngleParameterModule,
     PhaseInputEmbedding,
 )
 
@@ -49,6 +52,10 @@ FIXED_BIT_ARCHITECTURE_KEY = "pure_phase_coupled_fixed_bit_coordinates.v0"
 FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION = 1
 ORTHOGONAL_RAY_ARCHITECTURE_KEY = "pure_phase_coupled_orthogonal_ray_bits.v0"
 ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION = 1
+SEQUENCE_HARMONIC_ARCHITECTURE_KEY = (
+    "pure_phase_per_layer_sequence_harmonic_spectral_orthogonal_ray_bits.v0"
+)
+SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION = 1
 
 
 class TokenPhaseEncoding(str, Enum):
@@ -93,6 +100,10 @@ class PurePhaseConfig(CoupledConfig):
         ResidualOutputInitialization.UNSCALED_XAVIER.value
     )
     orthogonal_output_neutral_initialization: bool = True
+    per_layer_sequence_phase: bool = False
+    sequence_phase_periods: tuple[int, ...] = (17, 67, 257, 1021)
+    sequence_phase_max_adjustment: float = 0.5 * math.pi
+    attention_score_harmonics: tuple[int, ...] = ()
 
 
 PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
@@ -159,6 +170,92 @@ class PurePhaseAttentionResult(NamedTuple):
     telemetry: PurePhaseAttentionTelemetry
 
 
+class CircularPhaseOffsets(PhaseAngleParameterModule):
+    """A tensor of learned offsets on a product of circles."""
+
+    values: nn.Parameter
+
+    def __init__(self, shape: tuple[int, ...]) -> None:
+        super().__init__()
+        if not shape or any(dimension < 1 for dimension in shape):
+            raise ValueError("circular phase offsets need nonempty axes")
+        self.values = nn.Parameter(torch.empty(shape).uniform_(-math.pi, math.pi))
+
+    @torch.no_grad()
+    def retract_parameters_(self) -> None:
+        self.values.copy_(
+            torch.remainder(self.values.float() + math.pi, math.tau) - math.pi
+        )
+
+
+class CompactSignedAmplitudes(CompactIntervalParameterModule):
+    """Learned signed amplitudes with literal closed-interval support."""
+
+    values: nn.Parameter
+
+    def __init__(self, shape: tuple[int, ...], initial: float = 0.0) -> None:
+        super().__init__()
+        if not shape or any(dimension < 1 for dimension in shape):
+            raise ValueError("compact amplitudes need nonempty axes")
+        if not -1.0 <= initial <= 1.0:
+            raise ValueError("initial compact amplitude must be in [-1, 1]")
+        self.values = nn.Parameter(torch.full(shape, initial, dtype=torch.float32))
+
+    @torch.no_grad()
+    def project_parameters_(self) -> None:
+        self.values.clamp_(-1.0, 1.0)
+
+
+class PhaseWeightedSequenceAdjustment(nn.Module):
+    """Finite spectral synthesis over fixed sequence characters."""
+
+    def __init__(
+        self,
+        sequence_phase_dimensions: int,
+        output_dimensions: int,
+        max_adjustment: float,
+    ) -> None:
+        super().__init__()
+        if sequence_phase_dimensions < 1 or output_dimensions < 1:
+            raise ValueError("phase-weighted sequence adjustment needs nonempty axes")
+        if not 0.0 < max_adjustment <= math.pi:
+            raise ValueError("maximum sequence adjustment must be in (0, pi]")
+        shape = (output_dimensions, sequence_phase_dimensions)
+        self.phase_offsets = CircularPhaseOffsets(shape)
+        self.amplitudes = CompactSignedAmplitudes(shape, initial=1.0)
+        self.max_adjustment = max_adjustment
+        self.sequence_phase_dimensions = sequence_phase_dimensions
+
+    def forward(self, observation: PhaseObservation) -> Tensor:
+        phase_offset = self.phase_offsets.values.float()
+        amplitude = self.amplitudes.values.float()
+        sine_weight = amplitude * torch.cos(phase_offset)
+        cosine_weight = amplitude * torch.sin(phase_offset)
+        synthesis = torch.matmul(observation.sine, sine_weight.T)
+        synthesis = synthesis + torch.matmul(observation.cosine, cosine_weight.T)
+        return self.max_adjustment * synthesis / self.sequence_phase_dimensions
+
+    @torch.no_grad()
+    def project_parameters_(self) -> None:
+        self.phase_offsets.retract_parameters_()
+        self.amplitudes.project_parameters_()
+
+
+class HarmonicScoreAtoms(nn.Module):
+    """Per-head compact amplitudes and circular offsets for fixed modes."""
+
+    def __init__(self, heads: int, modes: tuple[int, ...]) -> None:
+        super().__init__()
+        shape = (heads, len(modes))
+        self.amplitudes = CompactSignedAmplitudes(shape)
+        self.phase_offsets = CircularPhaseOffsets(shape)
+
+    @torch.no_grad()
+    def project_parameters_(self) -> None:
+        self.amplitudes.project_parameters_()
+        self.phase_offsets.retract_parameters_()
+
+
 class PurePhaseAttention(nn.Module):
     """The current phase router with no persistent scalar input or output."""
 
@@ -166,6 +263,9 @@ class PurePhaseAttention(nn.Module):
         self,
         phase_dimensions: int,
         heads: int,
+        sequence_phase_dimensions: int = 0,
+        score_harmonics: tuple[int, ...] = (),
+        sequence_phase_max_adjustment: float = 0.5 * math.pi,
     ) -> None:
         super().__init__()
         if phase_dimensions < 1 or phase_dimensions % heads:
@@ -179,6 +279,19 @@ class PurePhaseAttention(nn.Module):
             observation_dimensions, phase_dimensions, bias=False
         )
         self.output = nn.Linear(2 * phase_dimensions, phase_dimensions, bias=False)
+        self.sequence_phase_adapter = (
+            PhaseWeightedSequenceAdjustment(
+                sequence_phase_dimensions,
+                phase_dimensions,
+                sequence_phase_max_adjustment,
+            )
+            if sequence_phase_dimensions
+            else None
+        )
+        self.score_harmonics = score_harmonics
+        self.harmonic_score_atoms = (
+            HarmonicScoreAtoms(heads, score_harmonics) if score_harmonics else None
+        )
 
     def _heads(self, values: Tensor) -> Tensor:
         batch, length, _ = values.shape
@@ -195,16 +308,28 @@ class PurePhaseAttention(nn.Module):
         ).tril()
         return torch.softmax(scores.masked_fill(~mask, float("-inf")).float(), dim=-1)
 
-    def forward(self, phase: Phase) -> PurePhaseAttentionResult:
+    def forward(
+        self,
+        phase: Phase,
+        sequence_observation: PhaseObservation | None = None,
+    ) -> PurePhaseAttentionResult:
         observation = observe_phase(phase)
         features = observation.features()
         q_turn, k_turn, v_turn = self.qkv_turn(features).chunk(3, dim=-1)
+        if self.sequence_phase_adapter is None:
+            if sequence_observation is not None:
+                raise ValueError("sequence observation supplied without an adapter")
+            sequence_turn: Tensor | float = 0.0
+        else:
+            if sequence_observation is None:
+                raise ValueError("per-layer sequence adapter requires sequence phases")
+            sequence_turn = self.sequence_phase_adapter(sequence_observation).float()
         base = phase.radians.float()
         # These are angles, not Euclidean residual coordinates. Their sine/cosine
         # observations already quotient by full turns, so no interval cap belongs
         # in the learned layer law.
-        query = base + q_turn.float()
-        key = base + k_turn.float()
+        query = base + q_turn.float() + sequence_turn
+        key = base + k_turn.float() + sequence_turn
         value = base + v_turn.float()
 
         query_cosine = self._heads(torch.cos(query))
@@ -214,10 +339,46 @@ class PurePhaseAttention(nn.Module):
         value_cosine = self._heads(torch.cos(value))
         value_sine = self._heads(torch.sin(value))
         payload = self._heads(self.oriented_real_value(features))
-        scores = (
+        first_harmonic_score = (
             torch.matmul(query_cosine, key_cosine.transpose(-2, -1))
             + torch.matmul(query_sine, key_sine.transpose(-2, -1))
         ) / math.sqrt(self.head_dimensions)
+        scores = first_harmonic_score
+        if self.harmonic_score_atoms is not None:
+            amplitudes = self.harmonic_score_atoms.amplitudes.values.float()
+            phase_offsets = self.harmonic_score_atoms.phase_offsets.values.float()
+            coefficient_norm = torch.sqrt(1.0 + amplitudes.square().sum(dim=-1))[
+                None, :, None, None
+            ]
+            for harmonic_index, harmonic in enumerate(self.score_harmonics):
+                query_harmonic = harmonic * query
+                key_harmonic = harmonic * key
+                cosine_difference = (
+                    torch.matmul(
+                        self._heads(torch.cos(query_harmonic)),
+                        self._heads(torch.cos(key_harmonic)).transpose(-2, -1),
+                    )
+                    + torch.matmul(
+                        self._heads(torch.sin(query_harmonic)),
+                        self._heads(torch.sin(key_harmonic)).transpose(-2, -1),
+                    )
+                ) / math.sqrt(self.head_dimensions)
+                sine_difference = (
+                    torch.matmul(
+                        self._heads(torch.sin(query_harmonic)),
+                        self._heads(torch.cos(key_harmonic)).transpose(-2, -1),
+                    )
+                    - torch.matmul(
+                        self._heads(torch.cos(query_harmonic)),
+                        self._heads(torch.sin(key_harmonic)).transpose(-2, -1),
+                    )
+                ) / math.sqrt(self.head_dimensions)
+                amplitude = amplitudes[:, harmonic_index][None, :, None, None]
+                offset = phase_offsets[:, harmonic_index][None, :, None, None]
+                shifted_score = cosine_difference * torch.cos(offset)
+                shifted_score = shifted_score + sine_difference * torch.sin(offset)
+                scores = scores + amplitude * shifted_score
+            scores = scores / coefficient_norm
         weights = self._weights(scores)
         attended_real = torch.matmul(weights, payload * value_cosine)
         attended_imaginary = torch.matmul(weights, payload * value_sine)
@@ -270,14 +431,25 @@ class PurePhaseBlock(nn.Module):
         self.attention = PurePhaseAttention(
             phase_dimensions,
             config.heads,
+            (
+                len(config.sequence_phase_periods)
+                if config.per_layer_sequence_phase
+                else 0
+            ),
+            config.attention_score_harmonics,
+            config.sequence_phase_max_adjustment,
         )
         features = 2 * phase_dimensions + config.heads * LEDGER_VALUES_PER_HEAD
         self.mlp = TypedSwiGLU(
             features, config.phase_hidden_dimensions, phase_dimensions
         )
 
-    def forward(self, phase: Phase) -> Phase:
-        attended = self.attention(phase)
+    def forward(
+        self,
+        phase: Phase,
+        sequence_observation: PhaseObservation | None = None,
+    ) -> Phase:
+        attended = self.attention(phase, sequence_observation)
         phase = retract_phase(Phase(phase.radians + attended.increment))
         observation = observe_phase(phase)
         ledger = attended.telemetry.interference_ledger.flatten(start_dim=-2)
@@ -391,6 +563,25 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         super().__init__()
         if config.layers < 1:
             raise ValueError("pure-phase models require at least one layer")
+        if config.per_layer_sequence_phase:
+            if not config.sequence_phase_periods:
+                raise ValueError(
+                    "per-layer sequence phase requires at least one period"
+                )
+            if any(period <= 1 for period in config.sequence_phase_periods):
+                raise ValueError("sequence phase periods must exceed one")
+            for index, period in enumerate(config.sequence_phase_periods):
+                for earlier in config.sequence_phase_periods[:index]:
+                    if math.gcd(period, earlier) != 1:
+                        raise ValueError(
+                            "per-layer sequence phase periods must be pairwise coprime"
+                        )
+        if any(harmonic <= 1 for harmonic in config.attention_score_harmonics):
+            raise ValueError("additional score harmonics must exceed one")
+        if tuple(sorted(set(config.attention_score_harmonics))) != (
+            config.attention_score_harmonics
+        ):
+            raise ValueError("score harmonics must be sorted and unique")
         self.config = config
         banks = InputBankLayout(config.token_input_dimensions, 24, 24, 8)
         self.layout = ResidualLayout(config.model_width, 0, banks)
@@ -429,6 +620,12 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         self.blocks = nn.ModuleList(
             PurePhaseBlock(config) for _ in range(config.layers)
         )
+        self.sequence_phase_periods: Tensor
+        self.register_buffer(
+            "sequence_phase_periods",
+            torch.tensor(config.sequence_phase_periods, dtype=torch.float32),
+            persistent=config.per_layer_sequence_phase,
+        )
         readout_flavor = PhaseReadoutFlavor(config.readout_flavor)
         if readout_flavor is PhaseReadoutFlavor.FIXED_BIT_COORDINATES:
             if orthogonal_ray_phases is not None:
@@ -446,6 +643,7 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
                 config, self.layout, self.input_embedding.token_codebook
             )
         self.apply(self._initialize_euclidean)
+        self._zero_initialize_new_attention_paths()
         residual_initialization = ResidualOutputInitialization(
             config.residual_output_initialization
         )
@@ -473,6 +671,28 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
             nn.init.zeros_(bias)
 
     @torch.no_grad()
+    def _zero_initialize_new_attention_paths(self) -> None:
+        """Start the treatment at the established first-harmonic attention law."""
+        for module in self.blocks:
+            block = cast(PurePhaseBlock, module)
+            atoms = block.attention.harmonic_score_atoms
+            if atoms is not None:
+                atoms.amplitudes.values.zero_()
+
+    def _sequence_observation(self, tokens: Tensor) -> PhaseObservation | None:
+        if not self.config.per_layer_sequence_phase:
+            return None
+        local_position = torch.arange(
+            tokens.shape[1], device=tokens.device, dtype=torch.float32
+        )
+        phase = math.tau * (
+            local_position[:, None].remainder(self.sequence_phase_periods)
+            / self.sequence_phase_periods
+        )
+        expanded = phase[None, :, :].expand(tokens.shape[0], -1, -1)
+        return observe_phase(Phase(expanded))
+
+    @torch.no_grad()
     def _scale_residual_output_initialization(self, scale: float) -> None:
         if not math.isfinite(scale) or scale <= 0.0:
             raise ValueError("residual output initialization scale must be positive")
@@ -494,6 +714,7 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         self, tokens: Tensor, position: Tensor, document: Tensor
     ) -> BytePrediction:
         phase = self.input_embedding(tokens, position, document).phase
+        sequence_observation = self._sequence_observation(tokens)
         if self.latent_phase_dimensions:
             latent = torch.zeros(
                 (*tokens.shape, self.latent_phase_dimensions),
@@ -503,13 +724,58 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
             phase = Phase(torch.cat((phase.radians, latent), dim=-1))
         for module in self.blocks:
             block = cast(PurePhaseBlock, module)
-            phase = block(phase)
+            phase = block(phase, sequence_observation)
         empty_scalar = Scalar(
             torch.empty((*tokens.shape, 0), device=tokens.device, dtype=torch.float32)
         )
         return self.decoder(HybridResidual(phase, empty_scalar))
 
     @torch.no_grad()
-    def retract_phase_parameters_(self) -> None:
+    def project_parameters_(self) -> None:
+        for module in self.blocks:
+            block = cast(PurePhaseBlock, module)
+            adapter = block.attention.sequence_phase_adapter
+            if adapter is not None:
+                adapter.project_parameters_()
+            atoms = block.attention.harmonic_score_atoms
+            if atoms is not None:
+                atoms.project_parameters_()
         if isinstance(self.decoder, PurePhaseDecoder):
             self.decoder.retract_parameters_()
+
+    @torch.no_grad()
+    def retract_phase_parameters_(self) -> None:
+        """Compatibility alias for callers predating compact amplitudes."""
+        self.project_parameters_()
+
+    @torch.no_grad()
+    def diagnostic_metrics(self) -> dict[str, float]:
+        metrics: dict[str, float] = {}
+        for layer, module in enumerate(self.blocks):
+            block = cast(PurePhaseBlock, module)
+            adapter = block.attention.sequence_phase_adapter
+            if adapter is not None:
+                phase_offset = adapter.phase_offsets.values.float()
+                cosine_mean = torch.cos(phase_offset).mean()
+                sine_mean = torch.sin(phase_offset).mean()
+                metrics[f"mechanism/sequence_phase_offset_resultant/layer_{layer}"] = (
+                    torch.sqrt(cosine_mean.square() + sine_mean.square()).item()
+                )
+                metrics[f"mechanism/sequence_amplitude_rms/layer_{layer}"] = (
+                    adapter.amplitudes.values.float().square().mean().sqrt().item()
+                )
+            atoms = block.attention.harmonic_score_atoms
+            if atoms is not None:
+                for head in range(self.config.heads):
+                    for harmonic_index, harmonic in enumerate(
+                        self.config.attention_score_harmonics
+                    ):
+                        metrics[
+                            f"mechanism/harmonic_m{harmonic}_amplitude/"
+                            f"layer_{layer}_head_{head}"
+                        ] = atoms.amplitudes.values[head, harmonic_index].item()
+                        metrics[
+                            f"mechanism/harmonic_m{harmonic}_phase_offset/"
+                            f"layer_{layer}_head_{head}"
+                        ] = atoms.phase_offsets.values[head, harmonic_index].item()
+        return metrics

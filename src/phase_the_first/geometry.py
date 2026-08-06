@@ -181,6 +181,32 @@ def retract_phase(phase: Phase) -> Phase:
     return Phase(torch.remainder(radians + math.pi, math.tau) - math.pi)
 
 
+def apply_integer_character_map(
+    phase: Phase,
+    integer_modes: Tensor,
+    offset: Phase | None = None,
+) -> Phase:
+    """Apply an intrinsic torus character map ``A theta + offset``.
+
+    Integer entries are required: only integer winding numbers make the result
+    independent of which full-turn representative was supplied for an input.
+    The final two axes are ``output_character x input_character``.
+    """
+    if integer_modes.ndim != 2:
+        raise ValueError("integer character modes must be a matrix")
+    if integer_modes.shape[-1] != phase.radians.shape[-1]:
+        raise ValueError("character map input dimension differs from phase state")
+    if integer_modes.is_floating_point() or integer_modes.is_complex():
+        raise TypeError("character winding numbers must use an integer dtype")
+    radians = torch.matmul(
+        phase.radians.float(),
+        integer_modes.to(device=phase.radians.device, dtype=torch.float32).T,
+    )
+    if offset is not None:
+        radians = radians + offset.radians.float()
+    return retract_phase(Phase(radians))
+
+
 def apply_hybrid_increment(
     state: HybridResidual,
     increment: HybridIncrement,

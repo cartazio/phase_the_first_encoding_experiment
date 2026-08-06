@@ -12,6 +12,8 @@ uv run python experiments/language_models/projective_phase_readout/run.py --help
 uv run python experiments/language_models/complex_polar_transport/run.py --help
 uv run python experiments/language_models/hierarchical_phase_token/run.py --help
 uv run python experiments/language_models/polar_cone_and_angle/run.py --help
+fish experiments/language_models/pure_phase_coupled/run_sequence_harmonic.fish 10000
+uv run python experiments/packing/search_additive_mode_bases.py
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
 uv run python experiments/provenance/hierarchical_residual_forecaster/run.py --help
 uv run python experiments/provenance/transition_oracle/run.py --help
@@ -22,6 +24,7 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | Path | Experimental question |
 | --- | --- |
 | `language_models/phase_scalar_hybrid/` | Can an amplitude-free phase stream plus a smaller scalar stream form a useful language model? |
+| `language_models/pure_phase_coupled/` | Can a pure-phase residual use immutable per-layer sequence characters and compact/circular harmonic score atoms? |
 | `language_models/polar_cone_and_angle/` | How do paired-real controls, an apex-safe polar cone, and literal scalar angles compare at matched language-model scale? |
 | `language_models/hierarchical_phase_token/` | Do typed token, sequence-arrival, and nested source-provenance phase coordinates help under a deterministic score-once protocol? |
 | `retrieval/synthetic_coordinate/` | Which relation law generalizes over held-out synthetic coordinate offsets? |
@@ -30,6 +33,7 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | `language_models/projective_phase_readout/` | Does gauge-invariant Fubini--Study token readout improve over the ordinary readout path? |
 | `language_models/complex_polar_transport/` | Do native complex-polar blocks survive tensor and parameter-budget controls? |
 | `packing/polar_surface_byte_codebook/` | How far apart can 256 byte codes be packed when surface and phase-equivalence metric are independent choices? |
+| `packing/search_additive_mode_bases.py` | Which pairwise-coprime primitive modes maximize finite signed-sum coverage at a fixed circuit depth? |
 | `provenance/hierarchical_residual_forecaster/` | Can an explicit bounded path mixture predict multi-step nested provenance transitions coherently? |
 | `provenance/transition_oracle/` | Does an independent byte parser agree with the model's hierarchical provenance transition support? |
 | `corpora/phase_prose/` | How is the 27-writing provenance-bound corpus built and content-verified? |

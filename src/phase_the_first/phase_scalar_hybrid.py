@@ -566,10 +566,19 @@ class PhaseScalarHybridByteLanguageModel(nn.Module):
 
 class ParameterGeometry(str, Enum):
     EUCLIDEAN_WEIGHT = "euclidean_weight"
+    COMPACT_INTERVAL = "compact_interval"
     SCALAR_BIAS = "scalar_bias"
     NORMALIZATION_GAIN = "normalization_gain"
     PHASE_ANGLE = "phase_angle"
     SCALAR_GAIN = "scalar_gain"
+
+
+class PhaseAngleParameterModule(nn.Module):
+    """Marker for modules whose direct parameters are angles on the circle."""
+
+
+class CompactIntervalParameterModule(nn.Module):
+    """Marker for modules whose direct parameters live in a closed interval."""
 
 
 class ClassifiedParameter(NamedTuple):
@@ -602,6 +611,10 @@ def classify_parameters(model: nn.Module) -> list[ClassifiedParameter]:
                 )
             elif isinstance(module, nn.RMSNorm):
                 geometry = ParameterGeometry.NORMALIZATION_GAIN
+            elif isinstance(module, PhaseAngleParameterModule):
+                geometry = ParameterGeometry.PHASE_ANGLE
+            elif isinstance(module, CompactIntervalParameterModule):
+                geometry = ParameterGeometry.COMPACT_INTERVAL
             elif isinstance(module, MixedPhaseScalarDecoder):
                 if local_name == "phase_prototypes":
                     geometry = ParameterGeometry.PHASE_ANGLE
@@ -628,7 +641,15 @@ def optimizer_parameter_groups(
         members = [item.parameter for item in classified if item.geometry is geometry]
         if not members:
             continue
-        decay = weight_decay if geometry is ParameterGeometry.EUCLIDEAN_WEIGHT else 0.0
+        decay = (
+            weight_decay
+            if geometry
+            in {
+                ParameterGeometry.EUCLIDEAN_WEIGHT,
+                ParameterGeometry.COMPACT_INTERVAL,
+            }
+            else 0.0
+        )
         groups.append(
             {
                 "params": members,
@@ -655,7 +676,11 @@ def parameter_group_record(
                 "parameters": sum(item.parameter.numel() for item in members),
                 "weight_decay": (
                     weight_decay
-                    if geometry is ParameterGeometry.EUCLIDEAN_WEIGHT
+                    if geometry
+                    in {
+                        ParameterGeometry.EUCLIDEAN_WEIGHT,
+                        ParameterGeometry.COMPACT_INTERVAL,
+                    }
                     else 0.0
                 ),
             }

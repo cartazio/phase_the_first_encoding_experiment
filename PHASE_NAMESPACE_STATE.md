@@ -2,9 +2,10 @@
 
 Author: Carter Schonwald
 
-Status: challenged design note. Current-code claims were verified against commit
-`110ca1f6fd349fe77533c2405b96012a5a0b852d`; proposed types and operators are
-not yet implemented. Git history is authoritative for versions of this note.
+Status: challenged design note. Current-code claims were checked against the
+source and executable smokes on 2026-08-06. Proposed types remain proposals
+unless a concrete source path is named. Git history is authoritative for
+versions of this note.
 
 ## Claim
 
@@ -62,6 +63,14 @@ The last eight coordinates are likewise not a universal output bank:
 An output bank is therefore a treatment-specific field or readout binding, not
 an unconditional property of every pure-phase residual.
 
+The sequence-harmonic treatment adds a second, distinct sequence path. Four
+immutable full-circle characters with pairwise-coprime periods
+`(17, 67, 257, 1021)` are recomputed from local sequence position and supplied
+to every attention layer. Learned circular offsets and compact signed
+amplitudes synthesize bounded query/key adjustments. This does not preserve the
+mutable layer-zero sequence lanes; it reintroduces the sequence fact beside the
+mutable residual at every layer.
+
 ## Mathematical shape
 
 For schema `Gamma`, the state is a heterogeneous finite product:
@@ -81,6 +90,39 @@ T PhaseState(Gamma) = direct sum over b of T M_b
 
 Calling the residual itself a direct sum would overstate linearity and invariant
 subspaces. Dense nonlinear phase updates do not preserve such subspaces.
+
+## Spectral parameter geometry
+
+Three parameter sorts must not be collapsed:
+
+```text
+circular offset:       phi in S1
+compact amplitude:     a in [-A, A]
+character mode:        m in Z
+```
+
+A spectral atom is `a cos(m theta + phi)`. Circular offsets are wrapped after
+optimizer steps. Compact amplitudes are projected onto their closed interval.
+Modes acting intrinsically on a circle are integers: a continuous multiplier
+would distinguish two representatives `theta` and `theta + 2 pi` of the same
+phase.
+
+The sequence-harmonic treatment implements this split for its new mechanisms:
+fixed integer attention modes, circular phase offsets, and compact amplitudes.
+Its older dense linear maps remain Euclidean parameters; this treatment must
+not be described as an all-compact model.
+
+`geometry.apply_integer_character_map` implements the intrinsic torus law
+
+```text
+theta' = A theta + phi mod 2 pi,  A integer.
+```
+
+The executable sequence-harmonic smoke verifies 3-, 4-, and 5-term additive
+character decompositions at depths one through four and checks invariance under
+adding full turns to the inputs. The primitive is not yet wired as a trainable
+residual branch. Current long runs therefore test spectral routing, not learned
+exact character-circuit discovery.
 
 Each field needs a contract richer than a name and width:
 

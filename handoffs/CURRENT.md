@@ -23,6 +23,12 @@ Current implementation commits:
 - `d89d542`: true rolling-content overlap index;
 - `7d57f95`: resumable full-English GITenberg pipeline.
 
+The sequence-harmonic implementation is present on the working branch but must
+be located by Git rather than trusting this sentence. Its source paths are
+`src/phase_the_first/pure_phase_language_model.py`,
+`src/phase_the_first/geometry.py`, and
+`experiments/language_models/pure_phase_coupled/`.
+
 Do not delete or clean ignored `logs/`, `runs/`, checkpoints, corpus bodies, or
 Git clone caches. They are local experimental evidence.
 
@@ -68,6 +74,25 @@ bit-error metrics add nonredundant information.
 
 The mechanism ledger is the compact cross-run index:
 `experiments/COMBINATION_LEDGER.toml`.
+
+## Sequence-harmonic preflight
+
+The 2026-08-06 corpus-backed ten-step preflight used eight layers, immutable
+per-layer sequence periods `(17, 67, 257, 1021)`, an additional fixed `m=2`
+attention mode, learned circular offsets, and compact signed amplitudes.
+Verified observations from its JSONL:
+
+- 11,615,360 parameters;
+- 51,490 target bytes/second after compilation;
+- 4.73 GB peak CUDA memory;
+- step-10 train/IID/OOD BPB: 7.280 / 7.173 / 7.127;
+- model source SHA3, Git state, seed, complete config, and parameter geometry
+  groups were recorded.
+
+This is a wiring/throughput result, not a quality ranking at ten updates.
+`geometry.apply_integer_character_map` separately passes exact-up-to-float32
+3--5-term, depth-1--4 character-composition laws. That primitive is not yet a
+trainable model branch.
 
 ## Established corpus
 
@@ -169,6 +194,9 @@ Executable evidence:
    that only if an A/B profile shows no exposed stall or throughput difference.
 5. Continue architecture search from the centered-orthogonal-ray model and
    record every mechanism/result in the combination ledger.
+6. Treat primitive-mode selection as a finite additive-basis search: maximize
+   signed depth-1--4 coverage and decomposition diversity while measuring
+   collisions. Pairwise coprimeness and additive coverage are separate axes.
 
 Before a full-corpus model starts, replace the quadratic greedy maximin packing
 of the twelve document-identity phase coordinates. This issue does not concern

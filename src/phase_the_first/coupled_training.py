@@ -250,7 +250,7 @@ def run(
         if checkpoint.get("config") != asdict(config):
             raise ValueError("resume config differs from checkpoint config")
         raw_model.load_state_dict(checkpoint["model"])
-        raw_model.retract_phase_parameters_()
+        raw_model.project_parameters_()
         optimizer.load_state_dict(checkpoint["optimizer"])
         first_step = int(checkpoint["step"])
         torch.set_rng_state(checkpoint["torch_rng"])
@@ -392,7 +392,7 @@ def run(
                 error_if_nonfinite=True,
             )
             optimizer.step()
-            raw_model.retract_phase_parameters_()
+            raw_model.project_parameters_()
             torch.cuda.synchronize()
             training_seconds += time.perf_counter() - update_started
 
@@ -420,6 +420,7 @@ def run(
                         for name, value in objective_metrics.items()
                     }
                 )
+                training_record.update(raw_model.diagnostic_metrics())
                 if "bpb" in objective_metrics:
                     training_record["train_bpb"] = objective_metrics["bpb"]
                 if "logits/phase_rms" in objective_metrics:
@@ -438,6 +439,7 @@ def run(
                         _metric_tag(name, "train"): value
                         for name, value in objective_metrics.items()
                     }
+                    dashboard_metrics.update(raw_model.diagnostic_metrics())
                     for tag, value in {
                         **dashboard_metrics,
                         "optimization/gradient_norm": float(gradient_norm),
