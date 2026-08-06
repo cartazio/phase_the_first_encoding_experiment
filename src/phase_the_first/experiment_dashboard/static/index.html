@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Phase experiment dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <aside>
+      <header>
+        <div class="mark">φ</div>
+        <div>
+          <h1>Phase experiment lab</h1>
+          <p>Live from canonical JSONL journals</p>
+        </div>
+      </header>
+      <section id="current-run" class="current-run" aria-label="Current run"></section>
+      <label class="search">
+        <span>Find a run</span>
+        <input id="run-filter" type="search" placeholder="prime, L8, active…">
+      </label>
+      <div class="run-actions">
+        <button id="select-peers" type="button">Current + controls</button>
+        <button id="select-active" type="button">Current only</button>
+        <button id="select-none" type="button">Clear</button>
+      </div>
+      <details class="run-browser">
+        <summary><span>Run archive</span><small id="run-count"></small></summary>
+        <div id="run-list" aria-live="polite"></div>
+      </details>
+    </aside>
+    <main>
+      <nav>
+        <div>
+          <span id="live-dot" class="live-dot"></span>
+          <strong id="connection-state">Connecting</strong>
+          <span id="last-refresh"></span>
+        </div>
+        <label>
+          Curve set
+          <select id="metric-preset">
+            <option value="core">Core evidence</option>
+            <option value="optimization">Optimization</option>
+            <option value="all">Everything</option>
+          </select>
+        </label>
+      </nav>
+      <section id="headline" class="headline"></section>
+      <section class="comparison-panel">
+        <div class="section-title">
+          <h2>Selected treatments</h2>
+          <span id="comparison-note"></span>
+        </div>
+        <div class="comparison-scroll">
+          <table>
+            <thead id="comparison-head"></thead>
+            <tbody id="comparison-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="chart-panel">
+        <div class="section-title">
+          <h2>Trajectories</h2>
+          <span id="chart-count"></span>
+        </div>
+        <div id="chart-grid" class="chart-grid"></div>
+      </section>
+      <details class="metric-panel">
+        <summary class="section-title">
+          <h2>Latest scalar values</h2>
+          <span id="metric-count"></span>
+        </summary>
+        <div id="metric-grid" class="metric-grid"></div>
+      </details>
+      <details class="raw-panel">
+        <summary class="section-title">
+          <h2>Live journal</h2>
+          <span>unmodified NDJSON tail</span>
+        </summary>
+        <pre id="raw-tail">Waiting for a run…</pre>
+      </details>
+    </main>
+    <script defer src="/app.js"></script>
+  </body>
+</html>
