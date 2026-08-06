@@ -100,7 +100,12 @@ def json_lines(records: Iterable[object]) -> bytes:
 
 
 def fetch(url: str) -> tuple[bytes, dict[str, str]]:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    headers = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and urllib.parse.urlsplit(url).hostname == "api.github.com":
+        headers["Authorization"] = f"Bearer {token}"
+        headers["X-GitHub-Api-Version"] = "2022-11-28"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=90) as response:
         headers = {key.casefold(): value for key, value in response.headers.items()}
         return response.read(), headers
@@ -164,7 +169,7 @@ def search_repository(ebook_id: int) -> Repository | None:
         reset = int(headers["x-ratelimit-reset"])
         time.sleep(max(1.0, reset - time.time() + 1.0))
     else:
-        time.sleep(6.2)
+        time.sleep(2.1 if os.environ.get("GITHUB_TOKEN") else 6.2)
     return repository
 
 
