@@ -164,9 +164,16 @@ Executable evidence:
 3. Rebuild/check the overlap index, assemble, and record the real size and
    overlap-component distribution.
 4. Feed the expanded corpus through the existing span-aware sampler only after
-   its manifest and hashes are fixed.
+   its manifest and hashes are fixed. If it is not wholly VRAM-resident, use a
+   pinned host ring and dedicated-stream lookahead prefetch by default; remove
+   that only if an A/B profile shows no exposed stall or throughput difference.
 5. Continue architecture search from the centered-orthogonal-ray model and
    record every mechanism/result in the combination ledger.
+
+Before a full-corpus model starts, replace the quadratic greedy maximin packing
+of the twelve document-identity phase coordinates. This issue does not concern
+the other twelve within-document provenance clocks, sequence coordinates, token
+coordinates, flags, or overlap fingerprints.
 
 The representation-theory program remains in
 `PHASE_REPRESENTATION_THEORY.md`; its proposals are not claims about implemented

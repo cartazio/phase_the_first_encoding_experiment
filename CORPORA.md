@@ -132,3 +132,30 @@ Under `data/gitenberg_full/`:
 
 The Git clone cache remains under `data/gitenberg_shelves/repositories/` so the
 historical shelf corpus and the full-English pipeline share source objects.
+
+## Training-feed requirement
+
+The present 102 MB corpus is copied into VRAM once and sampled there. That fact
+does not authorize synchronous feeding when the expanded corpus is too large to
+remain resident.
+
+The nonresident path must prefetch before demand:
+
+1. keep the assembled corpus in host RAM or an OS-cached memory map;
+2. gather future raw-byte batches into a small pinned host ring;
+3. copy two to four slots ahead with `non_blocking=True` on a dedicated CUDA
+   transfer stream;
+4. use ready and consumed events so compute waits only for the required slot and
+   producers never overwrite live storage;
+5. retain `uint8` through transfer and expand only the active batch on device.
+
+This pipeline may be simplified only after an A/B profile on the real corpus
+shows no exposed input gap and no end-to-end throughput loss. A fully resident
+102 MB run is not that evidence. Use Nsight Systems for H2D/D2D stream timing
+and warmed multi-update CUDA events plus an end-to-end wall clock for throughput.
+
+Separately, the current model assigns each document a fixed vector of twelve
+phase angles inside the 24-slot provenance bank; the other twelve provenance
+slots are within-document position clocks. The present greedy maximin document
+codebook is quadratic in document count and must be replaced by a deterministic
+hashed or algebraic construction before initializing a 36,140-document model.
