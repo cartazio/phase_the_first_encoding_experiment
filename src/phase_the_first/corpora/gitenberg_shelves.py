@@ -210,10 +210,15 @@ def fetch_org_page(page: int) -> list[dict[str, object]]:
         }
     )
     payload, _ = fetch(f"{GITENBERG_ORG_URL}/repos?{query}")
-    result = json.loads(payload)
+    result = cast(object, json.loads(payload))
     if not isinstance(result, list):
         raise TypeError(f"unexpected GITenberg repository page {page}")
-    return [cast(dict[str, object], item) for item in result]
+    typed_items: list[dict[str, object]] = []
+    for item in cast(list[object], result):
+        if not isinstance(item, dict):
+            raise TypeError(f"non-object item on GITenberg repository page {page}")
+        typed_items.append(cast(dict[str, object], item))
+    return typed_items
 
 
 def build_org_index(root: Path, *, workers: int = 8) -> dict[int, Repository]:
