@@ -157,8 +157,11 @@ historical shelf corpus and the full-English pipeline share source objects.
 Corpora up to one quarter of physical VRAM remain GPU-resident. Larger corpora
 use one private read-only memory map, which the 128 GiB host can retain in its OS
 page cache; each active `uint8` batch is gathered on the host and transferred to
-CUDA. The mapping is also the single source for the startup SHA3 pass, avoiding
-a second full-file read and an 11.4 GB Python `bytes` allocation.
+CUDA. Assembler-produced corpora use the adjacent manifest's corpus SHA3 only
+when its filename and exact byte count match; run metadata also records the
+manifest's own SHA3. Arbitrary corpora still hash the memory map byte for byte.
+This removes a redundant 11.4 GB launch scan without allocating an 11.4 GB
+Python `bytes` object.
 
 The first full-corpus smoke must compare warmed targets/second against the
 61k-target/second resident-corpus reference. Add a pinned multi-slot prefetch

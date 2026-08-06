@@ -1110,6 +1110,7 @@ def run(
         **provenance.payload(),
         "source_content_hash": file_sha3_256(source_path),
         "corpus_content_hash": packed_corpus.sha3_256,
+        "corpus_content_hash_source": packed_corpus.sha3_256_source,
         "split_content_hash": file_sha3_256(spans_path),
         "optimizer_and_schedule": {
             "optimizer": "AdamW",

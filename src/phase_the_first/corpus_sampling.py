@@ -6,7 +6,9 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import hashlib
+import json
 import mmap
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple, cast
@@ -26,6 +28,7 @@ class Segment(NamedTuple):
 class PackedByteCorpus:
     values: Tensor
     sha3_256: str
+    sha3_256_source: str
     mapping: mmap.mmap | None = None
 
 
@@ -56,7 +59,33 @@ def exposure_budget(segments: list[Segment], sequence_length: int) -> ExposureBu
 
 def pack_corpus(corpus: bytes, device: torch.device) -> PackedByteCorpus:
     values = torch.frombuffer(bytearray(corpus), dtype=torch.uint8).to(device)
-    return PackedByteCorpus(values, hashlib.sha3_256(corpus).hexdigest())
+    return PackedByteCorpus(
+        values,
+        hashlib.sha3_256(corpus).hexdigest(),
+        "computed_from_bytes",
+    )
+
+
+def _manifest_corpus_digest(corpus_path: Path) -> tuple[str, str] | None:
+    """Return an assembler-bound digest when the adjacent manifest matches."""
+    manifest_path = corpus_path.with_name(f"{corpus_path.stem}_manifest.json")
+    if not manifest_path.is_file():
+        return None
+    manifest_bytes = manifest_path.read_bytes()
+    parsed: object = json.loads(manifest_bytes)
+    if not isinstance(parsed, dict):
+        return None
+    manifest = cast(dict[str, object], parsed)
+    digest_value = manifest.get("corpus_sha3_256")
+    if (
+        manifest.get("corpus_file") != corpus_path.name
+        or manifest.get("bytes") != corpus_path.stat().st_size
+        or not isinstance(digest_value, str)
+        or re.fullmatch(r"[0-9a-f]{64}", digest_value) is None
+    ):
+        return None
+    manifest_digest = hashlib.sha3_256(manifest_bytes).hexdigest()
+    return digest_value, f"manifest:{manifest_path.name}:sha3_256:{manifest_digest}"
 
 
 def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
@@ -64,7 +93,12 @@ def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
     with corpus_path.open("rb") as stream:
         mapping = mmap.mmap(stream.fileno(), length=0, access=mmap.ACCESS_COPY)
     values = torch.frombuffer(mapping, dtype=torch.uint8)
-    digest = hashlib.sha3_256(mapping).hexdigest()
+    manifest_digest = _manifest_corpus_digest(corpus_path)
+    if manifest_digest is None:
+        digest = hashlib.sha3_256(mapping).hexdigest()
+        digest_source = "computed_from_mmap"
+    else:
+        digest, digest_source = manifest_digest
     maximum_device_bytes = (
         cast(int, torch.cuda.get_device_properties(device).total_memory) // 4
     )
@@ -72,8 +106,8 @@ def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
         device_values = values.to(device)
         del values
         mapping.close()
-        return PackedByteCorpus(device_values, digest)
-    return PackedByteCorpus(values, digest, mapping)
+        return PackedByteCorpus(device_values, digest, digest_source)
+    return PackedByteCorpus(values, digest, digest_source, mapping)
 
 
 class DocumentSampler:

@@ -313,6 +313,7 @@ def run(
         ),
         **provenance.payload(),
         "corpus_content_hash": packed_corpus.sha3_256,
+        "corpus_content_hash_source": packed_corpus.sha3_256_source,
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,
