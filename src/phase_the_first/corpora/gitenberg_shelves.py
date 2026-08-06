@@ -22,14 +22,17 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from math import ceil
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 from zoneinfo import ZoneInfo
 
 CATALOG_URL: Final = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
 GITHUB_SEARCH_URL: Final = "https://api.github.com/search/repositories"
+GITENBERG_ORG_URL: Final = "https://api.github.com/orgs/GITenberg"
 USER_AGENT: Final = "phase-the-first/0.1 (GITenberg corpus research)"
 SHELVES: Final = ("Mathematics", "Science Fiction")
 TEXT_SUFFIXES: Final = frozenset(
@@ -173,6 +176,94 @@ def search_repository(ebook_id: int) -> Repository | None:
     return repository
 
 
+def repository_from_api(item: dict[str, object]) -> Repository | None:
+    name = str(item["name"])
+    match = REPO_ID.search(name)
+    if match is None or str(item["full_name"]).split("/", 1)[0] != "GITenberg":
+        return None
+    return Repository(
+        int(match.group(1)),
+        str(item["full_name"]),
+        str(item["clone_url"]),
+        str(item["html_url"]),
+    )
+
+
+def load_org_index(path: Path) -> dict[int, Repository]:
+    if not path.exists():
+        return {}
+    repositories = [
+        Repository(**json.loads(line))
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    return {repository.ebook_id: repository for repository in repositories}
+
+
+def fetch_org_page(page: int) -> list[dict[str, object]]:
+    query = urllib.parse.urlencode(
+        {
+            "type": "public",
+            "sort": "full_name",
+            "direction": "asc",
+            "per_page": "100",
+            "page": str(page),
+        }
+    )
+    payload, _ = fetch(f"{GITENBERG_ORG_URL}/repos?{query}")
+    result = json.loads(payload)
+    if not isinstance(result, list):
+        raise TypeError(f"unexpected GITenberg repository page {page}")
+    return [cast(dict[str, object], item) for item in result]
+
+
+def build_org_index(root: Path, *, workers: int = 8) -> dict[int, Repository]:
+    path = root / "gitenberg_repository_index.jsonl"
+    cached = load_org_index(path)
+    if cached:
+        return cached
+    payload, _ = fetch(GITENBERG_ORG_URL)
+    public_repository_count = int(json.loads(payload)["public_repos"])
+    page_count = ceil(public_repository_count / 100)
+    pages: dict[int, list[dict[str, object]]] = {}
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {
+            executor.submit(fetch_org_page, page): page
+            for page in range(1, page_count + 1)
+        }
+        for future in as_completed(futures):
+            page = futures[future]
+            pages[page] = future.result()
+            print(
+                json.dumps(
+                    {
+                        "event": "indexed_org_page",
+                        "page": page,
+                        "pages": page_count,
+                    }
+                ),
+                flush=True,
+            )
+    raw_items = [item for page in sorted(pages) for item in pages[page]]
+    if len(raw_items) != public_repository_count:
+        raise ValueError(
+            f"GITenberg index expected {public_repository_count} repositories, "
+            f"received {len(raw_items)}"
+        )
+    repositories: dict[int, Repository] = {}
+    for item in raw_items:
+        repository = repository_from_api(item)
+        if repository is None:
+            continue
+        if repository.ebook_id in repositories:
+            raise ValueError(f"duplicate GITenberg repository ID {repository.ebook_id}")
+        repositories[repository.ebook_id] = repository
+    write_atomic(
+        path,
+        json_lines(asdict(repositories[key]) for key in sorted(repositories)),
+    )
+    return repositories
+
+
 def load_repository_map(path: Path) -> dict[int, Repository | None]:
     if not path.exists():
         return {}
@@ -191,6 +282,22 @@ def resolve_repositories(
 ) -> dict[int, Repository | None]:
     path = root / "repositories.jsonl"
     repositories = load_repository_map(path)
+    if os.environ.get("GITHUB_TOKEN"):
+        org_index = build_org_index(root)
+        with path.open("ab") as stream:
+            for book in books:
+                if book.ebook_id in repositories:
+                    continue
+                repository = org_index.get(book.ebook_id)
+                repositories[book.ebook_id] = repository
+                record = {
+                    "ebook_id": book.ebook_id,
+                    "repository": None if repository is None else asdict(repository),
+                }
+                stream.write(json_lines([record]))
+            stream.flush()
+            os.fsync(stream.fileno())
+        return repositories
     for index, book in enumerate(books, start=1):
         if book.ebook_id in repositories:
             continue
@@ -254,6 +361,37 @@ def clone_repository(root: Path, repository: Repository) -> tuple[Path, str]:
     return clone, commit
 
 
+def clone_repositories(
+    root: Path, repositories: Sequence[Repository], *, workers: int = 8
+) -> tuple[dict[int, tuple[Path, str]], dict[int, str]]:
+    clones: dict[int, tuple[Path, str]] = {}
+    failures: dict[int, str] = {}
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {
+            executor.submit(clone_repository, root, repository): repository
+            for repository in repositories
+        }
+        for future in as_completed(futures):
+            repository = futures[future]
+            try:
+                clones[repository.ebook_id] = future.result()
+                event = "cloned"
+            except (OSError, subprocess.CalledProcessError, ValueError) as error:
+                failures[repository.ebook_id] = str(error)
+                event = "clone_failure"
+            print(
+                json.dumps(
+                    {
+                        "event": event,
+                        "ebook_id": repository.ebook_id,
+                        "repository": repository.full_name,
+                    }
+                ),
+                flush=True,
+            )
+    return clones, failures
+
+
 def canonical_text_path(paths: Sequence[Path], ebook_id: int) -> Path | None:
     text_paths = [
         path
@@ -312,6 +450,14 @@ def build(
         shelf: ["# body_start\tbody_end\tebook_id\tgit_path\tsha256\n"]
         for shelf in SHELVES
     }
+    unique_repositories = {
+        repository.ebook_id: repository
+        for book in books
+        if (repository := repositories.get(book.ebook_id)) is not None
+    }
+    clones, clone_failures = clone_repositories(
+        root, list(unique_repositories.values())
+    )
     for book in books:
         repository = repositories.get(book.ebook_id)
         if repository is None:
@@ -322,8 +468,16 @@ def build(
                 }
             )
             continue
+        if book.ebook_id in clone_failures:
+            failures.append(
+                {
+                    "ebook_id": book.ebook_id,
+                    "reason": clone_failures[book.ebook_id],
+                }
+            )
+            continue
         try:
-            clone, commit = clone_repository(root, repository)
+            clone, commit = clones[book.ebook_id]
             requested_shelves = [
                 shelf_for(book, shelf) for shelf in SHELVES if shelf in book.shelves
             ]
