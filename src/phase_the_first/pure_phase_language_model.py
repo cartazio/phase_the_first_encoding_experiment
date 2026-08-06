@@ -17,7 +17,13 @@ from typing import NamedTuple, cast
 import torch
 from torch import Tensor, nn
 
-from .byte_language_model import ByteLanguageModel
+from .byte_language_model import (
+    ByteLanguageModel,
+    BytePrediction,
+    FixedBitPhaseCoordinates,
+    fixed_bit_targets,
+    shortest_arc_distance,
+)
 from .coupled_language_model import LEDGER_VALUES_PER_HEAD, CoupledConfig, TypedSwiGLU
 from .geometry import (
     DecoderLogits,
@@ -37,11 +43,29 @@ from .phase_scalar_hybrid import (
 
 ARCHITECTURE_KEY = "pure_phase_coupled_lm.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
+FIXED_BIT_ARCHITECTURE_KEY = "pure_phase_coupled_fixed_bit_coordinates.v0"
+FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION = 1
 
 
 class TokenPhaseEncoding(str, Enum):
+    BINARY_BITS = "binary_bits"
+    PRIME_BINARY_BITS = "prime_binary_bits"
     MAXIMIN = "maximin"
     COPRIME_RESIDUES = "coprime_residues"
+
+
+class PhaseReadoutFlavor(str, Enum):
+    """Output laws kept explicit because they answer different questions."""
+
+    LEARNED_PROTOTYPES = "learned_prototypes"
+    FIXED_BIT_COORDINATES = "fixed_bit_coordinates"
+
+
+class ResidualOutputInitialization(str, Enum):
+    """Initialization law for the two phase-residual writes in every block."""
+
+    UNSCALED_XAVIER = "unscaled_xavier"
+    DEPTH_SCALED_XAVIER = "depth_scaled_xavier"
 
 
 @dataclass(frozen=True)
@@ -59,6 +83,43 @@ class PurePhaseConfig(CoupledConfig):
     initialization: str = InitializationFlavor.WILD.value
     token_encoding: str = TokenPhaseEncoding.MAXIMIN.value
     token_input_dimensions: int = 8
+    readout_flavor: str = PhaseReadoutFlavor.LEARNED_PROTOTYPES.value
+    residual_output_initialization: str = (
+        ResidualOutputInitialization.UNSCALED_XAVIER.value
+    )
+
+
+PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
+
+
+def quarter_turn_set_bit_phases() -> Tensor:
+    """The homogeneous quarter-turn representative for all eight set bits."""
+    return torch.full((8,), 0.5 * math.pi, dtype=torch.float32)
+
+
+def prime_binary_set_bit_phases() -> Tensor:
+    """A different prime fraction of one turn for each binary-bit slot."""
+    orders = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
+    return math.tau / orders
+
+
+def bit_phase_byte_codebook(set_bit_radians: Tensor) -> Tensor:
+    """Construct all 256 vectors from one independently encoded slot per bit."""
+    return fixed_bit_targets(torch.arange(256, dtype=torch.int64), set_bit_radians)
+
+
+def binary_bit_byte_codebook() -> Tensor:
+    """Encode one byte bit per phase slot as orthogonal real-plane directions.
+
+    Lane zero is the least-significant bit.  A zero bit is angle zero and a
+    one bit is the quarter turn, pi/2.
+    """
+    return bit_phase_byte_codebook(quarter_turn_set_bit_phases())
+
+
+def prime_binary_bit_byte_codebook() -> Tensor:
+    """Encode each byte bit in its own slot using a distinct prime fraction."""
+    return bit_phase_byte_codebook(prime_binary_set_bit_phases())
 
 
 def coprime_residue_byte_codebook() -> Tensor:
@@ -242,9 +303,33 @@ class PurePhaseDecoder(MixedPhaseScalarDecoder):
         return DecoderLogits(phase_logits, phase_logits, scalar_logits)
 
 
+class FixedBitPhaseReadout(nn.Module):
+    """Expose the eight token lanes directly, without learned parameters."""
+
+    def __init__(self, set_bit_radians: Tensor) -> None:
+        super().__init__()
+        phases = set_bit_radians.detach().clone().float()
+        if phases.shape != (8,):
+            raise ValueError("fixed bit readout requires exactly eight phase slots")
+        if not bool(torch.isfinite(phases).all()):
+            raise ValueError("fixed bit readout phases must be finite")
+        separation = shortest_arc_distance(torch.zeros_like(phases), phases)
+        if not bool((separation > 0.0).all()):
+            raise ValueError("zero and set-bit phases must be distinct in every slot")
+        self.set_bit_radians: Tensor
+        self.register_buffer("set_bit_radians", phases, persistent=False)
+
+    def forward(self, state: HybridResidual) -> FixedBitPhaseCoordinates:
+        return FixedBitPhaseCoordinates(
+            state.phase.radians[..., :8].float(), self.set_bit_radians
+        )
+
+
 class PurePhaseByteLanguageModel(ByteLanguageModel):
     def __init__(self, config: PurePhaseConfig, document_count: int) -> None:
         super().__init__()
+        if config.layers < 1:
+            raise ValueError("pure-phase models require at least one layer")
         self.config = config
         banks = InputBankLayout(config.token_input_dimensions, 24, 24, 8)
         self.layout = ResidualLayout(config.model_width, 0, banks)
@@ -252,22 +337,46 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
             raise ValueError("pure-phase input banks exceed the hidden residual")
         self.latent_phase_dimensions = config.model_width - banks.phase_dimensions
         encoding = TokenPhaseEncoding(config.token_encoding)
-        supplied_codebook = (
-            coprime_residue_byte_codebook()
-            if encoding is TokenPhaseEncoding.COPRIME_RESIDUES
-            else None
-        )
+        if encoding is TokenPhaseEncoding.BINARY_BITS:
+            set_bit_radians: Tensor | None = quarter_turn_set_bit_phases()
+            supplied_codebook = bit_phase_byte_codebook(set_bit_radians)
+        elif encoding is TokenPhaseEncoding.PRIME_BINARY_BITS:
+            set_bit_radians = prime_binary_set_bit_phases()
+            supplied_codebook = bit_phase_byte_codebook(set_bit_radians)
+        elif encoding is TokenPhaseEncoding.COPRIME_RESIDUES:
+            set_bit_radians = None
+            supplied_codebook = coprime_residue_byte_codebook()
+        else:
+            set_bit_radians = None
+            supplied_codebook = None
         self.input_embedding = PhaseInputEmbedding(
             config,
             self.layout,
             document_count,
             token_codebook=supplied_codebook,
         )
-        self.blocks = nn.ModuleList(PurePhaseBlock(config) for _ in range(config.layers))
-        self.decoder = PurePhaseDecoder(
-            config, self.layout, self.input_embedding.token_codebook
+        self.blocks = nn.ModuleList(
+            PurePhaseBlock(config) for _ in range(config.layers)
         )
+        readout_flavor = PhaseReadoutFlavor(config.readout_flavor)
+        if readout_flavor is PhaseReadoutFlavor.FIXED_BIT_COORDINATES:
+            if set_bit_radians is None:
+                raise ValueError("fixed bit coordinates require a bit-slot encoding")
+            self.decoder: PurePhaseDecoder | FixedBitPhaseReadout = (
+                FixedBitPhaseReadout(set_bit_radians)
+            )
+        else:
+            self.decoder = PurePhaseDecoder(
+                config, self.layout, self.input_embedding.token_codebook
+            )
         self.apply(self._initialize_euclidean)
+        residual_initialization = ResidualOutputInitialization(
+            config.residual_output_initialization
+        )
+        if residual_initialization is ResidualOutputInitialization.DEPTH_SCALED_XAVIER:
+            self._scale_residual_output_initialization(
+                1.0 / math.sqrt(2 * config.layers)
+            )
 
     def _initialize_euclidean(self, module: nn.Module) -> None:
         if not isinstance(module, nn.Linear):
@@ -282,7 +391,18 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         if bias is not None:
             nn.init.zeros_(bias)
 
-    def forward(self, tokens: Tensor, position: Tensor, document: Tensor) -> DecoderLogits:
+    @torch.no_grad()
+    def _scale_residual_output_initialization(self, scale: float) -> None:
+        if not math.isfinite(scale) or scale <= 0.0:
+            raise ValueError("residual output initialization scale must be positive")
+        for module in self.blocks:
+            block = cast(PurePhaseBlock, module)
+            block.attention.output.weight.mul_(scale)
+            block.mlp.output.weight.mul_(scale)
+
+    def forward(
+        self, tokens: Tensor, position: Tensor, document: Tensor
+    ) -> BytePrediction:
         phase = self.input_embedding(tokens, position, document).phase
         if self.latent_phase_dimensions:
             latent = torch.zeros(
@@ -301,4 +421,5 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
 
     @torch.no_grad()
     def retract_phase_parameters_(self) -> None:
-        self.decoder.retract_parameters_()
+        if isinstance(self.decoder, PurePhaseDecoder):
+            self.decoder.retract_parameters_()

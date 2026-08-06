@@ -11,8 +11,12 @@ from .phase_scalar_hybrid import InitializationFlavor
 from .pure_phase_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
+    FIXED_BIT_ARCHITECTURE_KEY,
+    FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION,
+    PhaseReadoutFlavor,
     PurePhaseByteLanguageModel,
     PurePhaseConfig,
+    ResidualOutputInitialization,
     TokenPhaseEncoding,
 )
 
@@ -25,7 +29,7 @@ def build_model(
     return PurePhaseByteLanguageModel(config, document_count)
 
 
-ARCHITECTURE = TrainingArchitecture(
+LEARNED_PROTOTYPE_ARCHITECTURE = TrainingArchitecture(
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
     build_model,
@@ -35,6 +39,19 @@ ARCHITECTURE = TrainingArchitecture(
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )
 
+FIXED_BIT_ARCHITECTURE = TrainingArchitecture(
+    FIXED_BIT_ARCHITECTURE_KEY,
+    FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "phase_router_oriented_payload_uncapped_rotations",
+    "phase_observation_typed_swiglu_uncapped_rotations",
+    "fixed_bit_phase_coordinates_short_arc_l1",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
+# Backward-compatible import name for the already-recorded learned-head runs.
+ARCHITECTURE = LEARNED_PROTOTYPE_ARCHITECTURE
+
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -43,7 +60,18 @@ def arguments() -> argparse.Namespace:
         choices=tuple(encoding.value for encoding in TokenPhaseEncoding),
         required=True,
     )
+    parser.add_argument(
+        "--readout",
+        choices=tuple(flavor.value for flavor in PhaseReadoutFlavor),
+        default=PhaseReadoutFlavor.LEARNED_PROTOTYPES.value,
+    )
     parser.add_argument("--steps", type=int, default=10_000)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument(
+        "--residual-output-initialization",
+        choices=tuple(flavor.value for flavor in ResidualOutputInitialization),
+        default=ResidualOutputInitialization.UNSCALED_XAVIER.value,
+    )
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--sequence-length", type=int, default=256)
     parser.add_argument("--seed", type=int, default=1_847_293_651)
@@ -71,7 +99,10 @@ def main() -> None:
     root = Path(__file__).resolve().parents[2]
     config = PurePhaseConfig(
         token_encoding=args.token_encoding,
+        readout_flavor=args.readout,
         steps=args.steps,
+        layers=args.layers,
+        residual_output_initialization=args.residual_output_initialization,
         batch_size=args.batch_size,
         sequence_length=args.sequence_length,
         seed=args.seed,
@@ -85,15 +116,19 @@ def main() -> None:
         root / "data" / "training_corpora" / "gitenberg_math_scifi_v1.bin"
     )
     spans = args.spans or (
-        root
-        / "data"
-        / "training_corpora"
-        / "gitenberg_math_scifi_v1_spans.tsv"
+        root / "data" / "training_corpora" / "gitenberg_math_scifi_v1_spans.tsv"
     )
     output = args.output or (
-        root / "logs" / f"pure_phase_l4_{args.token_encoding}_10k.jsonl"
+        root
+        / "logs"
+        / f"pure_phase_l{args.layers}_{args.token_encoding}_{args.readout}_10k.jsonl"
     )
     tensorboard = args.tensorboard_dir or root / "runs" / output.stem
+    architecture = (
+        FIXED_BIT_ARCHITECTURE
+        if args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value
+        else LEARNED_PROTOTYPE_ARCHITECTURE
+    )
     run(
         config,
         corpus,
@@ -103,7 +138,7 @@ def main() -> None:
         args.resume,
         training_heartbeat_interval=args.training_heartbeat_interval,
         validation_interval=args.validation_interval,
-        architecture=ARCHITECTURE,
+        architecture=architecture,
     )
 
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import random
 import time
@@ -22,11 +21,15 @@ from pathlib import Path
 from typing import cast
 
 import torch
-import torch.nn.functional as F
-from torch import nn
+from torch import Tensor, nn
 from torch.utils.tensorboard import SummaryWriter
 
-from .byte_language_model import ByteLanguageModel
+from .byte_language_model import (
+    ByteLanguageModel,
+    BytePrediction,
+    ObjectiveMeasurement,
+    measure_prediction,
+)
 from .corpus_sampling import (
     DocumentRunSampler,
     DocumentSampler,
@@ -42,7 +45,6 @@ from .coupled_language_model import (
 from .phase_scalar_hybrid import (
     InitializationFlavor,
     autocast_dtype,
-    evaluate,
     file_sha3_256,
     git_identity,
     learning_rate,
@@ -80,6 +82,54 @@ COUPLED_ARCHITECTURE = TrainingArchitecture(
     "phase_prototype_plus_scalar_linear",
     Path(__file__).resolve().with_name("coupled_language_model.py"),
 )
+
+
+def _metric_tag(name: str, split: str) -> str:
+    if name == "bpb":
+        return f"bpb/{split}"
+    if name.startswith("logits/") and split == "train":
+        return name
+    return f"{name}/{split}"
+
+
+def _scalar_metrics(measurement: ObjectiveMeasurement) -> dict[str, float]:
+    return {
+        name: value.detach().float().item()
+        for name, value in measurement.metrics.items()
+    }
+
+
+@torch.no_grad()
+def evaluate_objective(
+    model: nn.Module,
+    sampler: DocumentSampler,
+    config: CoupledConfig,
+    device: torch.device,
+) -> dict[str, float]:
+    """Average every objective-native validation measurement."""
+    model.eval()
+    sampler_state = sampler.state_dict()
+    sampler.reset()
+    totals: dict[str, Tensor] = {}
+    for _ in range(config.eval_batches):
+        x, y, position, document = sampler.sample(config.batch_size)
+        with torch.autocast(
+            device.type,
+            dtype=autocast_dtype(config.dtype),
+            enabled=config.dtype != "float32",
+        ):
+            prediction = cast(BytePrediction, model(x, position, document))
+            measurement = measure_prediction(prediction, y)
+        for name, value in measurement.metrics.items():
+            if name.startswith("logits/"):
+                continue
+            totals[name] = totals.get(name, torch.zeros((), device=device)) + value.float()
+    sampler.load_state_dict(sampler_state)
+    model.train()
+    return {
+        name: (total / config.eval_batches).item()
+        for name, total in totals.items()
+    }
 
 
 def save_checkpoint(
@@ -221,10 +271,8 @@ def run(
             dtype=autocast_dtype(config.dtype),
             enabled=config.dtype != "float32",
         ):
-            decoded = model(x, position, document)
-            warmup_loss = F.cross_entropy(
-                decoded.total.flatten(0, 1), y.flatten()
-            )
+            prediction = cast(BytePrediction, model(x, position, document))
+            warmup_loss = measure_prediction(prediction, y).loss
         warmup_loss.backward()
         optimizer.zero_grad(set_to_none=True)
     torch.cuda.synchronize()
@@ -329,8 +377,9 @@ def run(
                 dtype=autocast_dtype(config.dtype),
                 enabled=config.dtype != "float32",
             ):
-                decoded = model(x, position, document)
-                loss = F.cross_entropy(decoded.total.flatten(0, 1), y.flatten())
+                prediction = cast(BytePrediction, model(x, position, document))
+                measurement = measure_prediction(prediction, y)
+                loss = measurement.loss
             loss.backward()
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 raw_model.parameters(),
@@ -346,18 +395,13 @@ def run(
             training_heartbeat = completed % training_heartbeat_interval == 0
             validation_due = completed in validation_steps
             if training_heartbeat or validation_due:
-                train_bpb = loss.float().item() / math.log(2.0)
-                phase_logit_rms = decoded.phase.float().square().mean().sqrt().item()
-                scalar_logit_rms = decoded.scalar.float().square().mean().sqrt().item()
+                objective_metrics = _scalar_metrics(measurement)
                 targets_per_training_second = (
                     completed * config.targets_per_update / training_seconds
                 )
                 training_record = {
                     "event": "training",
                     "step": completed,
-                    "train_bpb": train_bpb,
-                    "phase_logit_rms": phase_logit_rms,
-                    "scalar_logit_rms": scalar_logit_rms,
                     "gradient_norm": float(gradient_norm),
                     "learning_rate": rate,
                     "targets_seen": completed * config.targets_per_update,
@@ -365,14 +409,31 @@ def run(
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
                 }
+                if "bpb" in objective_metrics:
+                    training_record["train_bpb"] = objective_metrics["bpb"]
+                    training_record["phase_logit_rms"] = objective_metrics[
+                        "logits/phase_rms"
+                    ]
+                    training_record["scalar_logit_rms"] = objective_metrics[
+                        "logits/scalar_rms"
+                    ]
+                else:
+                    training_record.update(
+                        {
+                            _metric_tag(name, "train"): value
+                            for name, value in objective_metrics.items()
+                        }
+                    )
                 log.write(json.dumps(training_record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(training_record, sort_keys=True), flush=True)
                 if dashboard is not None:
+                    dashboard_metrics = {
+                        _metric_tag(name, "train"): value
+                        for name, value in objective_metrics.items()
+                    }
                     for tag, value in {
-                        "bpb/train": train_bpb,
-                        "logits/phase_rms": phase_logit_rms,
-                        "logits/scalar_rms": scalar_logit_rms,
+                        **dashboard_metrics,
                         "optimization/gradient_norm": float(gradient_norm),
                         "optimization/learning_rate": rate,
                         "performance/targets_per_training_second": (
@@ -382,28 +443,53 @@ def run(
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
             if validation_due:
-                iid_bpb = evaluate(model, iid_validation, config, device)
-                ood_bpb = evaluate(model, ood_validation, config, device)
+                iid_metrics = evaluate_objective(
+                    model, iid_validation, config, device
+                )
+                ood_metrics = evaluate_objective(
+                    model, ood_validation, config, device
+                )
                 peak_memory_bytes = torch.cuda.max_memory_allocated()
                 record = {
                     "event": "validation",
                     "step": completed,
-                    "validation_bpb": iid_bpb,
-                    "ood_validation_bpb": ood_bpb,
                     "targets_seen": completed * config.targets_per_update,
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
                     "peak_memory_bytes": peak_memory_bytes,
                 }
+                if "bpb" in iid_metrics:
+                    record["validation_bpb"] = iid_metrics["bpb"]
+                    record["ood_validation_bpb"] = ood_metrics["bpb"]
+                else:
+                    record.update(
+                        {
+                            _metric_tag(name, "validation_iid"): value
+                            for name, value in iid_metrics.items()
+                        }
+                    )
+                    record.update(
+                        {
+                            _metric_tag(name, "validation_ood"): value
+                            for name, value in ood_metrics.items()
+                        }
+                    )
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)
                 if dashboard is not None:
-                    for tag, value in {
-                        "bpb/validation_iid": iid_bpb,
-                        "bpb/validation_ood": ood_bpb,
+                    validation_dashboard_metrics = {
+                        **{
+                            _metric_tag(name, "validation_iid"): value
+                            for name, value in iid_metrics.items()
+                        },
+                        **{
+                            _metric_tag(name, "validation_ood"): value
+                            for name, value in ood_metrics.items()
+                        },
                         "performance/peak_memory_gib": peak_memory_bytes / (1024**3),
-                    }.items():
+                    }
+                    for tag, value in validation_dashboard_metrics.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
             if completed in checkpoint_steps:
