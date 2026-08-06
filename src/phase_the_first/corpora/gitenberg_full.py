@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+"""Resumable, commit-pinned full-English GITenberg corpus pipeline.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+from collections.abc import Buffer, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import BinaryIO, Final, Protocol, cast
+
+from phase_the_first.corpora.content_overlap import ContentOverlapIndex
+from phase_the_first.corpora.gitenberg_shelves import (
+    CatalogBook,
+    Repository,
+    build_org_index,
+    clone_repository,
+    load_catalog_selection,
+    load_collision_ids,
+    sha256,
+    source_paths,
+    write_atomic,
+)
+
+START_MARKER: Final = re.compile(
+    r"^\*\*\*\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+END_MARKER: Final = re.compile(
+    r"^\*\*\*\s*END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+READ_BLOCK_BYTES: Final = 1 << 20
+
+
+@dataclass(frozen=True)
+class HarvestedSource:
+    document_key: str
+    ebook_id: int
+    title: str
+    language: str
+    shelves: tuple[str, ...]
+    repository: str
+    clone_url: str
+    commit: str
+    git_path: str
+    source_encoding: str
+    body_extraction: str
+    source_bytes: int
+    source_sha256: str
+    body_bytes: int
+    body_sha256: str
+    body_sha3_256: str
+    body_path: str
+
+
+@dataclass(frozen=True)
+class HarvestMaterial:
+    source: HarvestedSource
+    body: bytes
+
+
+class IncrementalDigest(Protocol):
+    def update(self, data: Buffer, /) -> None: ...
+
+
+class DisjointSet:
+    """Lexicographically rooted union-find for stable overlap components."""
+
+    def __init__(self, keys: Sequence[str]) -> None:
+        self.parents = {key: key for key in keys}
+
+    def find(self, key: str) -> str:
+        parent = self.parents[key]
+        if parent != key:
+            self.parents[key] = self.find(parent)
+        return self.parents[key]
+
+    def union(self, left: str, right: str) -> None:
+        left_root = self.find(left)
+        right_root = self.find(right)
+        if left_root == right_root:
+            return
+        root, child = sorted((left_root, right_root))
+        self.parents[child] = root
+
+    def components(self) -> dict[str, list[str]]:
+        result: dict[str, list[str]] = {}
+        for key in sorted(self.parents):
+            result.setdefault(self.find(key), []).append(key)
+        return result
+
+
+def _json_object(line: str) -> dict[str, object]:
+    value: object = json.loads(line)
+    if not isinstance(value, dict):
+        raise TypeError("JSONL record is not an object")
+    return cast(dict[str, object], value)
+
+
+def _required_string(record: dict[str, object], key: str) -> str:
+    value = record.get(key)
+    if not isinstance(value, str):
+        raise TypeError(f"harvest record {key!r} is not a string")
+    return value
+
+
+def _required_integer(record: dict[str, object], key: str) -> int:
+    value = record.get(key)
+    if not isinstance(value, int):
+        raise TypeError(f"harvest record {key!r} is not an integer")
+    return value
+
+
+def harvested_source_from_json(line: str) -> HarvestedSource:
+    record = _json_object(line)
+    shelf_value = record.get("shelves")
+    if not isinstance(shelf_value, list):
+        raise TypeError("harvest record 'shelves' is not a string list")
+    shelf_values = cast(list[object], shelf_value)
+    if not all(isinstance(value, str) for value in shelf_values):
+        raise TypeError("harvest record 'shelves' is not a string list")
+    shelves = tuple(cast(list[str], shelf_values))
+    return HarvestedSource(
+        document_key=_required_string(record, "document_key"),
+        ebook_id=_required_integer(record, "ebook_id"),
+        title=_required_string(record, "title"),
+        language=_required_string(record, "language"),
+        shelves=shelves,
+        repository=_required_string(record, "repository"),
+        clone_url=_required_string(record, "clone_url"),
+        commit=_required_string(record, "commit"),
+        git_path=_required_string(record, "git_path"),
+        source_encoding=_required_string(record, "source_encoding"),
+        body_extraction=_required_string(record, "body_extraction"),
+        source_bytes=_required_integer(record, "source_bytes"),
+        source_sha256=_required_string(record, "source_sha256"),
+        body_bytes=_required_integer(record, "body_bytes"),
+        body_sha256=_required_string(record, "body_sha256"),
+        body_sha3_256=_required_string(record, "body_sha3_256"),
+        body_path=_required_string(record, "body_path"),
+    )
+
+
+def load_harvested_sources(path: Path) -> list[HarvestedSource]:
+    if not path.exists():
+        return []
+    return [
+        harvested_source_from_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line
+    ]
+
+
+def append_json_line(stream: BinaryIO, record: object) -> None:
+    payload = (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode()
+    stream.write(payload)
+
+
+def decode_source(payload: bytes) -> tuple[str, str]:
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return payload.decode(encoding), encoding
+        except UnicodeDecodeError:
+            continue
+    raise AssertionError("latin-1 must decode every byte string")
+
+
+def normalized_body(payload: bytes) -> tuple[bytes, str, str]:
+    text, encoding = decode_source(payload)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    start = START_MARKER.search(text)
+    end = END_MARKER.search(text, start.end() if start else 0)
+    if start is not None and end is not None and end.start() > start.end():
+        text = text[start.end() : end.start()]
+        extraction = "project_gutenberg_markers_v1"
+    else:
+        extraction = "full_tracked_text_v1"
+    body = text.strip().encode("utf-8") + b"\n"
+    if len(body) < 512:
+        raise ValueError(f"normalized body is implausibly short: {len(body)} bytes")
+    return body, encoding, extraction
+
+
+def selected_books_and_repositories(
+    catalog_root: Path,
+) -> tuple[list[CatalogBook], dict[int, Repository], str, int]:
+    books, catalog_digest = load_catalog_selection(
+        catalog_root,
+        shelves=None,
+        languages=frozenset({"en"}),
+    )
+    repositories = build_org_index(catalog_root)
+    collision_ids = load_collision_ids(
+        catalog_root / "gitenberg_repository_collisions.jsonl"
+    )
+    excluded_collision_count = sum(book.ebook_id in collision_ids for book in books)
+    selected = [
+        book
+        for book in books
+        if book.ebook_id in repositories and book.ebook_id not in collision_ids
+    ]
+    return selected, repositories, catalog_digest, excluded_collision_count
+
+
+def corpus_census(catalog_root: Path) -> dict[str, object]:
+    books, repositories, catalog_digest, collision_count = (
+        selected_books_and_repositories(catalog_root)
+    )
+    return {
+        "catalog_sha256": catalog_digest,
+        "english_texts_with_unique_gitenberg_repository": len(books),
+        "gitenberg_repositories": len(repositories),
+        "ambiguous_repository_ids_excluded": collision_count,
+    }
+
+
+def harvest_one(
+    repository_root: Path,
+    book: CatalogBook,
+    repository: Repository,
+) -> HarvestMaterial:
+    clone, commit = clone_repository(repository_root, repository)
+    paths = source_paths(clone, "Canonical Text", book.ebook_id)
+    if not paths:
+        raise ValueError("no tracked canonical text file")
+    path = paths[0]
+    source_payload = (clone / path).read_bytes()
+    body, encoding, extraction = normalized_body(source_payload)
+    body_sha3 = hashlib.sha3_256(body).hexdigest()
+    relative_body_path = Path("documents") / body_sha3[:2] / f"{body_sha3}.txt"
+    source = HarvestedSource(
+        document_key=f"gitenberg:{book.ebook_id}:{path.as_posix()}",
+        ebook_id=book.ebook_id,
+        title=book.title,
+        language=book.language,
+        shelves=book.shelves,
+        repository=repository.full_name,
+        clone_url=repository.clone_url,
+        commit=commit,
+        git_path=path.as_posix(),
+        source_encoding=encoding,
+        body_extraction=extraction,
+        source_bytes=len(source_payload),
+        source_sha256=sha256(source_payload),
+        body_bytes=len(body),
+        body_sha256=sha256(body),
+        body_sha3_256=body_sha3,
+        body_path=relative_body_path.as_posix(),
+    )
+    return HarvestMaterial(source, body)
+
+
+def _batches[T](items: Sequence[T], size: int) -> Iterator[Sequence[T]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def _persist_material(output_root: Path, material: HarvestMaterial) -> Path:
+    path = output_root / material.source.body_path
+    if path.exists():
+        existing = path.read_bytes()
+        if hashlib.sha3_256(existing).hexdigest() != material.source.body_sha3_256:
+            raise ValueError(f"content-address collision at {path}")
+        return path
+    write_atomic(path, material.body)
+    return path
+
+
+def harvest(
+    catalog_root: Path,
+    output_root: Path,
+    *,
+    workers: int,
+    limit: int | None,
+) -> dict[str, object]:
+    books, repositories, catalog_digest, collision_count = (
+        selected_books_and_repositories(catalog_root)
+    )
+    if limit is not None:
+        books = books[:limit]
+    output_root.mkdir(parents=True, exist_ok=True)
+    ledger_path = output_root / "harvest.jsonl"
+    failures_path = output_root / "failures.jsonl"
+    completed = {
+        source.ebook_id: source for source in load_harvested_sources(ledger_path)
+    }
+    pending = [book for book in books if book.ebook_id not in completed]
+    succeeded = 0
+    failed = 0
+    overlap_document_count = 0
+    overlap_path = output_root / "content_overlap.sqlite3"
+    with (
+        ledger_path.open("ab") as ledger,
+        failures_path.open("ab") as failures,
+        ContentOverlapIndex(overlap_path) as overlap,
+        ThreadPoolExecutor(max_workers=workers) as executor,
+    ):
+        for batch in _batches(pending, max(workers * 4, 1)):
+            futures: dict[Future[HarvestMaterial], CatalogBook] = {
+                executor.submit(
+                    harvest_one,
+                    catalog_root,
+                    book,
+                    repositories[book.ebook_id],
+                ): book
+                for book in batch
+            }
+            for future in as_completed(futures):
+                book = futures[future]
+                try:
+                    material = future.result()
+                    body_path = _persist_material(output_root, material)
+                    overlap.index_document(material.source.document_key, material.body)
+                    append_json_line(ledger, asdict(material.source))
+                    succeeded += 1
+                    event: dict[str, object] = {
+                        "event": "harvested",
+                        "ebook_id": book.ebook_id,
+                        "body_bytes": material.source.body_bytes,
+                        "body_path": body_path.relative_to(output_root).as_posix(),
+                    }
+                except (
+                    OSError,
+                    RuntimeError,
+                    subprocess.CalledProcessError,
+                    ValueError,
+                ) as error:
+                    append_json_line(
+                        failures,
+                        {"ebook_id": book.ebook_id, "error": str(error)},
+                    )
+                    failed += 1
+                    event = {
+                        "event": "harvest_failure",
+                        "ebook_id": book.ebook_id,
+                        "error": str(error),
+                    }
+                print(json.dumps(event, ensure_ascii=False, sort_keys=True), flush=True)
+            ledger.flush()
+            failures.flush()
+            os.fsync(ledger.fileno())
+            os.fsync(failures.fileno())
+        overlap_document_count = overlap.document_count()
+    state: dict[str, object] = {
+        "schema": "gitenberg_english_harvest.v1",
+        "catalog_sha256": catalog_digest,
+        "eligible_books": len(books),
+        "already_complete": len(books) - len(pending),
+        "completed_this_invocation": succeeded,
+        "failed_this_invocation": failed,
+        "ambiguous_repository_ids_excluded": collision_count,
+        "overlap_indexed_documents": overlap_document_count,
+    }
+    write_atomic(
+        output_root / "harvest_state.json",
+        (json.dumps(state, indent=2, sort_keys=True) + "\n").encode(),
+    )
+    return state
+
+
+def index_existing(output_root: Path) -> dict[str, object]:
+    sources = load_harvested_sources(output_root / "harvest.jsonl")
+    with ContentOverlapIndex(output_root / "content_overlap.sqlite3") as overlap:
+        for ordinal, source in enumerate(sources, start=1):
+            path = output_root / source.body_path
+            overlap.index_document(source.document_key, path.read_bytes())
+            if ordinal % 100 == 0 or ordinal == len(sources):
+                print(
+                    json.dumps(
+                        {"event": "overlap_index_progress", "indexed": ordinal},
+                        sort_keys=True,
+                    ),
+                    flush=True,
+                )
+        return {"documents": overlap.document_count()}
+
+
+def _split_for_component(component: str, seed: int) -> str:
+    bucket = (
+        int.from_bytes(
+            hashlib.sha3_256(f"{seed}:{component}".encode()).digest()[:8], "big"
+        )
+        % 20
+    )
+    if bucket == 18:
+        return "val"
+    if bucket == 19:
+        return "test"
+    return "train"
+
+
+def _copy_body(
+    source: Path, destination: BinaryIO, digest: IncrementalDigest
+) -> tuple[int, str]:
+    copied = 0
+    body_digest = hashlib.sha3_256()
+    with source.open("rb") as stream:
+        while block := stream.read(READ_BLOCK_BYTES):
+            destination.write(block)
+            digest.update(block)
+            body_digest.update(block)
+            copied += len(block)
+    return copied, body_digest.hexdigest()
+
+
+def assemble(output_root: Path, *, seed: int) -> dict[str, object]:
+    sources = load_harvested_sources(output_root / "harvest.jsonl")
+    if not sources:
+        raise ValueError("harvest ledger is empty")
+    by_key = {source.document_key: source for source in sources}
+    if len(by_key) != len(sources):
+        raise ValueError("harvest ledger contains duplicate document keys")
+    disjoint_set = DisjointSet(tuple(by_key))
+    overlap_edge_count = 0
+    with ContentOverlapIndex(output_root / "content_overlap.sqlite3") as overlap:
+        if overlap.document_count() != len(sources):
+            raise ValueError(
+                "overlap index and harvest ledger differ; run the index stage first"
+            )
+        for edge in overlap.overlap_edges():
+            disjoint_set.union(edge.left_document_key, edge.right_document_key)
+            overlap_edge_count += 1
+
+    canonical_by_body: dict[str, HarvestedSource] = {}
+    for source in sorted(sources, key=lambda item: (item.ebook_id, item.git_path)):
+        canonical_by_body.setdefault(source.body_sha3_256, source)
+    documents = sorted(
+        canonical_by_body.values(), key=lambda item: (item.ebook_id, item.git_path)
+    )
+    components = disjoint_set.components()
+    component_for = {
+        key: component for component, members in components.items() for key in members
+    }
+
+    corpus_path = output_root / "gitenberg_english_v1.bin"
+    spans_path = output_root / "gitenberg_english_v1_spans.tsv"
+    manifest_path = output_root / "gitenberg_english_v1_manifest.json"
+    corpus_temporary = corpus_path.with_suffix(".bin.tmp")
+    spans_temporary = spans_path.with_suffix(".tsv.tmp")
+    corpus_digest = hashlib.sha3_256()
+    offset = 0
+    split_counts = {"train": 0, "val": 0, "test": 0}
+    with (
+        corpus_temporary.open("wb") as corpus,
+        spans_temporary.open("w", encoding="utf-8", newline="") as spans,
+    ):
+        spans.write(
+            "# split\tstart\tend\tdocument_id\toverlap_component\t"
+            "ebook_id\tbody_sha3_256\n"
+        )
+        for source in documents:
+            if offset:
+                separator = b"\n"
+                corpus.write(separator)
+                corpus_digest.update(separator)
+                offset += len(separator)
+            start = offset
+            body_path = output_root / source.body_path
+            copied, body_sha3 = _copy_body(body_path, corpus, corpus_digest)
+            if copied != source.body_bytes:
+                raise ValueError(f"body length mismatch for {source.document_key}")
+            if body_sha3 != source.body_sha3_256:
+                raise ValueError(f"body digest mismatch for {source.document_key}")
+            offset += copied
+            component = component_for[source.document_key]
+            split = _split_for_component(component, seed)
+            split_counts[split] += 1
+            spans.write(
+                f"{split}\t{start}\t{offset}\t{source.document_key}\t"
+                f"{component}\t{source.ebook_id}\t{source.body_sha3_256}\n"
+            )
+    os.replace(corpus_temporary, corpus_path)
+    os.replace(spans_temporary, spans_path)
+    manifest: dict[str, object] = {
+        "schema": "gitenberg_english_training_corpus.v1",
+        "seed": seed,
+        "harvest_records": len(sources),
+        "exact_duplicate_records_removed": len(sources) - len(documents),
+        "documents": len(documents),
+        "bytes": offset,
+        "overlap_edges": overlap_edge_count,
+        "overlap_components": len(components),
+        "split_counts": split_counts,
+        "corpus_sha3_256": corpus_digest.hexdigest(),
+        "spans_sha3_256": hashlib.sha3_256(spans_path.read_bytes()).hexdigest(),
+    }
+    write_atomic(
+        manifest_path,
+        (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(),
+    )
+    return manifest
+
+
+def _default_roots() -> tuple[Path, Path]:
+    repository_root = Path(__file__).resolve().parents[3]
+    return (
+        repository_root / "data" / "gitenberg_shelves",
+        repository_root / "data" / "gitenberg_full",
+    )
+
+
+def main() -> None:
+    default_catalog_root, default_output_root = _default_roots()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalog-root", type=Path, default=default_catalog_root)
+    parser.add_argument("--output-root", type=Path, default=default_output_root)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("census")
+    harvest_parser = commands.add_parser("harvest")
+    harvest_parser.add_argument("--workers", type=int, default=16)
+    harvest_parser.add_argument("--limit", type=int)
+    commands.add_parser("index")
+    assemble_parser = commands.add_parser("assemble")
+    assemble_parser.add_argument("--seed", type=int, default=1_847_293_651)
+    arguments = parser.parse_args()
+    catalog_root = Path(arguments.catalog_root)
+    output_root = Path(arguments.output_root)
+    if arguments.command == "census":
+        result = corpus_census(catalog_root)
+    elif arguments.command == "harvest":
+        result = harvest(
+            catalog_root,
+            output_root,
+            workers=int(arguments.workers),
+            limit=None if arguments.limit is None else int(arguments.limit),
+        )
+    elif arguments.command == "index":
+        result = index_existing(output_root)
+    elif arguments.command == "assemble":
+        result = assemble(output_root, seed=int(arguments.seed))
+    else:
+        raise AssertionError(arguments.command)
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

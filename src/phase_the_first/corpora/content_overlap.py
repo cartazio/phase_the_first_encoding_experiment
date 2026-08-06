@@ -99,6 +99,15 @@ class OverlapCandidate:
     longer_document_fraction: float
 
 
+@dataclass(frozen=True)
+class OverlapEdge:
+    left_document_key: str
+    right_document_key: str
+    shared_bytes: int
+    shorter_document_fraction: float
+    longer_document_fraction: float
+
+
 def rotate_left_64(value: int, amount: int) -> int:
     shift = amount & 63
     if shift == 0:
@@ -351,6 +360,12 @@ class ContentOverlapIndex:
             int(row[5]),
         )
 
+    def document_count(self) -> int:
+        row = self.connection.execute("SELECT COUNT(*) FROM documents").fetchone()
+        if row is None:
+            raise AssertionError("SQLite did not return a document count")
+        return int(row[0])
+
     def overlap_candidates(
         self,
         document_key: str,
@@ -404,6 +419,53 @@ class ContentOverlapIndex:
                 )
             )
         return candidates
+
+    def overlap_edges(
+        self,
+        *,
+        minimum_shared_bytes: int = 8_192,
+        minimum_shorter_document_fraction: float = 0.10,
+        maximum_chunk_document_frequency: int = 64,
+    ) -> Iterator[OverlapEdge]:
+        """Yield document-pair edges suitable for overlap-component splitting."""
+        rows = self.connection.execute(
+            """
+            SELECT left_document.document_key,
+                   right_document.document_key,
+                   left_document.normalized_bytes,
+                   right_document.normalized_bytes,
+                   SUM(chunk.byte_length) AS shared_bytes
+            FROM document_chunks AS left_chunk
+            JOIN document_chunks AS right_chunk
+              ON right_chunk.chunk_sha3_256 = left_chunk.chunk_sha3_256
+             AND right_chunk.document_id > left_chunk.document_id
+            JOIN chunks AS chunk
+              ON chunk.sha3_256 = left_chunk.chunk_sha3_256
+            JOIN documents AS left_document
+              ON left_document.id = left_chunk.document_id
+            JOIN documents AS right_document
+              ON right_document.id = right_chunk.document_id
+            WHERE chunk.document_frequency <= ?
+            GROUP BY left_chunk.document_id, right_chunk.document_id
+            HAVING shared_bytes >= ?
+            ORDER BY left_chunk.document_id, right_chunk.document_id
+            """,
+            (maximum_chunk_document_frequency, minimum_shared_bytes),
+        )
+        for left_key, right_key, left_bytes, right_bytes, shared_bytes in rows:
+            shorter = min(int(left_bytes), int(right_bytes))
+            longer = max(int(left_bytes), int(right_bytes))
+            shared = int(shared_bytes)
+            shorter_fraction = shared / shorter if shorter else 0.0
+            if shorter_fraction < minimum_shorter_document_fraction:
+                continue
+            yield OverlapEdge(
+                str(left_key),
+                str(right_key),
+                shared,
+                shorter_fraction,
+                shared / longer if longer else 0.0,
+            )
 
 
 def index_manifest(

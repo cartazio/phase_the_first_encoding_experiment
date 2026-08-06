@@ -114,7 +114,13 @@ def fetch(url: str) -> tuple[bytes, dict[str, str]]:
         return response.read(), headers
 
 
-def load_catalog(root: Path) -> tuple[list[CatalogBook], str]:
+def load_catalog_selection(
+    root: Path,
+    *,
+    shelves: frozenset[str] | None,
+    languages: frozenset[str] | None = None,
+) -> tuple[list[CatalogBook], str]:
+    """Load text records selected by optional shelf and language sets."""
     catalog_path = root / "catalog" / "pg_catalog.csv.gz"
     if not catalog_path.exists():
         payload, _ = fetch(CATALOG_URL)
@@ -123,15 +129,27 @@ def load_catalog(root: Path) -> tuple[list[CatalogBook], str]:
     rows = csv.DictReader(gzip.decompress(payload).decode("utf-8-sig").splitlines())
     books: list[CatalogBook] = []
     for row in rows:
-        shelves = tuple(
+        if row["Type"] != "Text":
+            continue
+        book_shelves = tuple(
             part.strip() for part in row["Bookshelves"].split(";") if part.strip()
         )
-        if not set(shelves).intersection(SHELVES):
+        book_languages = frozenset(
+            part.strip() for part in row["Language"].split(";") if part.strip()
+        )
+        if shelves is not None and not set(book_shelves).intersection(shelves):
+            continue
+        if languages is not None and not book_languages.intersection(languages):
             continue
         books.append(
-            CatalogBook(int(row["Text#"]), row["Title"], row["Language"], shelves)
+            CatalogBook(int(row["Text#"]), row["Title"], row["Language"], book_shelves)
         )
     return books, sha256(payload)
+
+
+def load_catalog(root: Path) -> tuple[list[CatalogBook], str]:
+    """Load the historical Mathematics and Science Fiction shelf selection."""
+    return load_catalog_selection(root, shelves=frozenset(SHELVES))
 
 
 def exact_repository(

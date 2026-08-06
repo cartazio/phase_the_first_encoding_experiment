@@ -6,5 +6,6 @@ __pycache__/
 .run/
 runs/
 data/gitenberg_shelves/
+data/gitenberg_full/
 data/training_corpora/
 logs/
