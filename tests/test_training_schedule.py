@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import unittest
 
-from phase_the_first.training_schedule import logarithmic_event_steps
+from phase_the_first.training_schedule import (
+    logarithmic_event_steps,
+    periodic_event_steps,
+)
 
 
 class LogarithmicEventScheduleLaws(unittest.TestCase):
@@ -38,6 +41,23 @@ class LogarithmicEventScheduleLaws(unittest.TestCase):
         for intermediates in (0, 4):
             with self.assertRaisesRegex(ValueError, "intermediates"):
                 logarithmic_event_steps(10, intermediates)
+
+
+class PeriodicEventScheduleLaws(unittest.TestCase):
+    def test_multiples_and_terminal_are_retained(self) -> None:
+        self.assertEqual(
+            periodic_event_steps(3_500, 1_000),
+            (1_000, 2_000, 3_000, 3_500),
+        )
+
+    def test_short_smoke_still_scores_its_terminal_state(self) -> None:
+        self.assertEqual(periodic_event_steps(100, 1_000), (100,))
+
+    def test_invalid_requests_are_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "final step"):
+            periodic_event_steps(0, 1_000)
+        with self.assertRaisesRegex(ValueError, "interval"):
+            periodic_event_steps(1_000, 0)
 
 
 if __name__ == "__main__":

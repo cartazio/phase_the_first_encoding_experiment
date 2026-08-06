@@ -49,7 +49,13 @@ from .phase_scalar_hybrid import (
     parse_spans,
     partition_corpus,
 )
-from .training_schedule import logarithmic_event_steps
+from .training_schedule import (
+    logarithmic_event_steps,
+    periodic_event_steps,
+)
+
+DEFAULT_TRAINING_HEARTBEAT_INTERVAL = 100
+DEFAULT_VALIDATION_INTERVAL = 1_000
 
 
 def save_checkpoint(
@@ -87,7 +93,13 @@ def run(
     output_path: Path,
     tensorboard_dir: Path | None,
     resume_path: Path | None = None,
+    training_heartbeat_interval: int = DEFAULT_TRAINING_HEARTBEAT_INTERVAL,
+    validation_interval: int = DEFAULT_VALIDATION_INTERVAL,
 ) -> None:
+    if training_heartbeat_interval < 1:
+        raise ValueError("training heartbeat interval must be positive")
+    if validation_interval < 1:
+        raise ValueError("validation interval must be positive")
     if not torch.cuda.is_available():
         raise RuntimeError("the wall-clock experiment requires CUDA")
     if resume_path is None and output_path.exists():
@@ -227,9 +239,11 @@ def run(
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,
-        "event_steps": logarithmic_event_steps(
+        "checkpoint_steps": logarithmic_event_steps(
             config.steps, config.intermediates_per_doubling
         ),
+        "training_heartbeat_interval": training_heartbeat_interval,
+        "validation_interval": validation_interval,
         "timing_warmup_seconds": warmup_seconds,
         "device": torch.cuda.get_device_name(),
         "tensorboard_log_dir": (
@@ -249,8 +263,11 @@ def run(
     training_seconds = 0.0
     started = time.perf_counter()
     log_mode = "a" if resume_path is not None else "x"
-    event_steps = frozenset(
+    checkpoint_steps = frozenset(
         logarithmic_event_steps(config.steps, config.intermediates_per_doubling)
+    )
+    validation_steps = frozenset(
+        periodic_event_steps(config.steps, validation_interval)
     )
     with output_path.open(log_mode, encoding="utf-8") as log, dashboard_context as dashboard:
         opening_record = (
@@ -300,28 +317,54 @@ def run(
             training_seconds += time.perf_counter() - update_started
 
             completed = step + 1
-            if completed in event_steps:
+            training_heartbeat = completed % training_heartbeat_interval == 0
+            validation_due = completed in validation_steps
+            if training_heartbeat or validation_due:
                 train_bpb = loss.float().item() / math.log(2.0)
                 phase_logit_rms = decoded.phase.float().square().mean().sqrt().item()
                 scalar_logit_rms = decoded.scalar.float().square().mean().sqrt().item()
-                iid_bpb = evaluate(model, iid_validation, config, device)
-                ood_bpb = evaluate(model, ood_validation, config, device)
                 targets_per_training_second = (
                     completed * config.targets_per_update / training_seconds
                 )
-                peak_memory_bytes = torch.cuda.max_memory_allocated()
-                record = {
-                    "event": "measurement",
+                training_record = {
+                    "event": "training",
                     "step": completed,
                     "train_bpb": train_bpb,
-                    "validation_bpb": iid_bpb,
-                    "ood_validation_bpb": ood_bpb,
                     "phase_logit_rms": phase_logit_rms,
                     "scalar_logit_rms": scalar_logit_rms,
                     "gradient_norm": float(gradient_norm),
                     "learning_rate": rate,
                     "targets_seen": completed * config.targets_per_update,
                     "targets_per_training_second": targets_per_training_second,
+                    "training_seconds": training_seconds,
+                    "experiment_seconds": time.perf_counter() - started,
+                }
+                log.write(json.dumps(training_record, sort_keys=True) + "\n")
+                log.flush()
+                print(json.dumps(training_record, sort_keys=True), flush=True)
+                if dashboard is not None:
+                    for tag, value in {
+                        "bpb/train": train_bpb,
+                        "logits/phase_rms": phase_logit_rms,
+                        "logits/scalar_rms": scalar_logit_rms,
+                        "optimization/gradient_norm": float(gradient_norm),
+                        "optimization/learning_rate": rate,
+                        "performance/targets_per_training_second": (
+                            targets_per_training_second
+                        ),
+                    }.items():
+                        dashboard.add_scalar(tag, value, completed)
+                    dashboard.flush()
+            if validation_due:
+                iid_bpb = evaluate(model, iid_validation, config, device)
+                ood_bpb = evaluate(model, ood_validation, config, device)
+                peak_memory_bytes = torch.cuda.max_memory_allocated()
+                record = {
+                    "event": "validation",
+                    "step": completed,
+                    "validation_bpb": iid_bpb,
+                    "ood_validation_bpb": ood_bpb,
+                    "targets_seen": completed * config.targets_per_update,
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
                     "peak_memory_bytes": peak_memory_bytes,
@@ -331,31 +374,32 @@ def run(
                 print(json.dumps(record, sort_keys=True), flush=True)
                 if dashboard is not None:
                     for tag, value in {
-                        "bpb/train": train_bpb,
                         "bpb/validation_iid": iid_bpb,
                         "bpb/validation_ood": ood_bpb,
-                        "logits/phase_rms": phase_logit_rms,
-                        "logits/scalar_rms": scalar_logit_rms,
-                        "optimization/gradient_norm": float(gradient_norm),
-                        "optimization/learning_rate": rate,
-                        "performance/targets_per_training_second": (
-                            targets_per_training_second
-                        ),
                         "performance/peak_memory_gib": peak_memory_bytes / (1024**3),
                     }.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
-            if completed in event_steps:
+            if completed in checkpoint_steps:
+                checkpoint_path = output_path.with_name(
+                    f"{output_path.stem}.step-{completed:05d}.pt"
+                )
                 save_checkpoint(
-                    output_path.with_name(
-                        f"{output_path.stem}.step-{completed:05d}.pt"
-                    ),
+                    checkpoint_path,
                     raw_model,
                     optimizer,
                     completed,
                     config,
                     train,
                 )
+                checkpoint_record = {
+                    "event": "checkpoint",
+                    "step": completed,
+                    "path": str(checkpoint_path),
+                }
+                log.write(json.dumps(checkpoint_record, sort_keys=True) + "\n")
+                log.flush()
+                print(json.dumps(checkpoint_record, sort_keys=True), flush=True)
 
 
 def arguments() -> argparse.Namespace:
@@ -364,8 +408,17 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--sequence-length", type=int, default=256)
     parser.add_argument("--seed", type=int, default=947_381_529)
-    parser.add_argument("--eval-interval", type=int, default=25)
     parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument(
+        "--training-heartbeat-interval",
+        type=int,
+        default=DEFAULT_TRAINING_HEARTBEAT_INTERVAL,
+    )
+    parser.add_argument(
+        "--validation-interval",
+        type=int,
+        default=DEFAULT_VALIDATION_INTERVAL,
+    )
     parser.add_argument("--warmup-steps", type=int, default=500)
     parser.add_argument(
         "--intermediates-per-doubling", type=int, choices=(1, 2, 3), default=3
@@ -392,7 +445,6 @@ def main() -> None:
         steps=args.steps,
         batch_size=args.batch_size,
         sequence_length=args.sequence_length,
-        eval_interval=args.eval_interval,
         eval_batches=args.eval_batches,
         warmup_steps=args.warmup_steps,
         intermediates_per_doubling=args.intermediates_per_doubling,
@@ -407,7 +459,16 @@ def main() -> None:
     )
     output = args.output or root / "logs" / "coupled_phase_scalar_lm_v0_smoke100.jsonl"
     tensorboard_dir = args.tensorboard_dir or root / "runs" / output.stem
-    run(config, corpus, spans, output, tensorboard_dir, args.resume)
+    run(
+        config,
+        corpus,
+        spans,
+        output,
+        tensorboard_dir,
+        args.resume,
+        training_heartbeat_interval=args.training_heartbeat_interval,
+        validation_interval=args.validation_interval,
+    )
 
 
 if __name__ == "__main__":

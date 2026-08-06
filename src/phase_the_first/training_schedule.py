@@ -8,6 +8,18 @@ from __future__ import annotations
 import math
 
 
+def periodic_event_steps(final_step: int, interval: int) -> tuple[int, ...]:
+    """Return positive interval multiples and always retain the terminal step."""
+
+    if final_step < 1:
+        raise ValueError("final step must be positive")
+    if interval < 1:
+        raise ValueError("interval must be positive")
+    steps = set(range(interval, final_step + 1, interval))
+    steps.add(final_step)
+    return tuple(sorted(steps))
+
+
 def logarithmic_event_steps(
     final_step: int,
     intermediates_per_doubling: int = 3,
