@@ -9,7 +9,7 @@ import unittest
 import torch
 
 from phase_the_first.coupled_attention import (
-    AttentionDiagonalAblation,
+    AttentionPathAblation,
     CoupledPhaseScalarAttention,
     project_oriented_real,
 )
@@ -227,19 +227,21 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
             float(scalar_row_removed.phase.radians.detach().abs().sum()), 0.0
         )
 
-    def test_each_diagonal_ablation_keeps_both_cross_writes_trainable(self) -> None:
-        diagonal_paths = {
-            AttentionDiagonalAblation.PHASE_TO_PHASE: "phase_from_phase",
-            AttentionDiagonalAblation.SCALAR_TO_SCALAR: "scalar_from_real",
+    def test_each_path_ablation_keeps_the_other_three_paths_trainable(self) -> None:
+        output_paths = {
+            AttentionPathAblation.PHASE_TO_PHASE: "phase_from_phase",
+            AttentionPathAblation.PHASE_TO_SCALAR: "scalar_from_phase",
+            AttentionPathAblation.SCALAR_TO_PHASE: "phase_from_real",
+            AttentionPathAblation.SCALAR_TO_SCALAR: "scalar_from_real",
         }
-        for treatment, disabled_path in diagonal_paths.items():
+        for treatment, disabled_path in output_paths.items():
             with self.subTest(treatment=treatment.value):
                 torch.manual_seed(43)
                 layer = CoupledPhaseScalarAttention(
                     self.phase_dimensions,
                     self.scalar_dimensions,
                     self.heads,
-                    diagonal_ablation=treatment,
+                    path_ablation=treatment,
                 )
                 phase = self.phase_values.detach().clone().requires_grad_()
                 scalar = torch.randn_like(self.scalar_values).requires_grad_()

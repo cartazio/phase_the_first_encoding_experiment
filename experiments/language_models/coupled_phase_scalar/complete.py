@@ -18,7 +18,7 @@ from typing import NamedTuple
 import torch
 from torch import Tensor
 
-from phase_the_first.coupled_attention import AttentionDiagonalAblation
+from phase_the_first.coupled_attention import AttentionPathAblation
 from phase_the_first.coupled_language_model import (
     CoupledConfig,
     CoupledPhaseScalarByteLanguageModel,
@@ -101,8 +101,8 @@ def arguments() -> argparse.Namespace:
     parser.add_argument(
         "--treatments",
         nargs="+",
-        choices=tuple(treatment.value for treatment in AttentionDiagonalAblation),
-        default=tuple(treatment.value for treatment in AttentionDiagonalAblation),
+        choices=tuple(treatment.value for treatment in AttentionPathAblation),
+        default=tuple(treatment.value for treatment in AttentionPathAblation),
     )
     return parser.parse_args()
 
@@ -127,8 +127,8 @@ def main() -> None:
     model.to(device).eval()
 
     for treatment_name in args.treatments:
-        treatment = AttentionDiagonalAblation(treatment_name)
-        model.set_attention_diagonal_ablation(treatment)
+        treatment = AttentionPathAblation(treatment_name)
+        model.set_attention_path_ablation(treatment)
         for prompt_text in args.prompt:
             prompt = prompt_text.encode("utf-8")
             generated_bytes = args.generated_bytes
@@ -152,7 +152,7 @@ def main() -> None:
                     {
                         "checkpoint": str(args.checkpoint),
                         "step": checkpoint["step"],
-                        "attention_diagonal_ablation": treatment.value,
+                        "attention_path_ablation": treatment.value,
                         "document": args.document,
                         "temperature": args.temperature,
                         "top_p": args.top_p,
