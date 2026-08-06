@@ -321,6 +321,25 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
         self.assertIsNone(layer.phase_from_real.weight.grad)
         self.assertIsNone(layer.scalar_from_phase.weight.grad)
 
+    def test_cross_only_disconnects_both_self_paths(self) -> None:
+        layer = CoupledPhaseScalarAttention(
+            self.phase_dimensions,
+            self.scalar_dimensions,
+            self.heads,
+            path_treatment=AttentionPathTreatment.CROSS_ONLY,
+        )
+        phase = self.phase_values.detach().clone().requires_grad_()
+        scalar = torch.randn_like(self.scalar_values).requires_grad_()
+        result = layer(HybridResidual(Phase(phase), Scalar(scalar)))
+        loss = result.increment.phase.radians.square().mean()
+        loss = loss + result.increment.scalar.values.square().mean()
+        loss.backward()
+
+        self.assertIsNone(layer.phase_from_phase.weight.grad)
+        self.assertIsNone(layer.scalar_from_real.weight.grad)
+        self.assertIsNotNone(layer.phase_from_real.weight.grad)
+        self.assertIsNotNone(layer.scalar_from_phase.weight.grad)
+
     def test_dynamo_eager_fullgraph_trace_is_viable(self) -> None:
         compiled = torch.compile(
             self.layer,

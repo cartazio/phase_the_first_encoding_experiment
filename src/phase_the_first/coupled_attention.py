@@ -38,6 +38,7 @@ class AttentionPathTreatment(str, Enum):
     """Select a controlled subset of learned attention output paths."""
 
     NONE = "none"
+    CROSS_ONLY = "cross_only"
     DIAGONAL_ONLY = "diagonal_only"
     PHASE_TO_PHASE = "phase_to_phase"
     PHASE_TO_SCALAR = "phase_to_scalar"
@@ -322,7 +323,10 @@ class CoupledPhaseScalarAttention(nn.Module):
             AttentionPathTreatment.SCALAR_TO_SCALAR_ONLY,
         ):
             phase_increment = torch.zeros_like(base_angles)
-        elif self.path_treatment is AttentionPathTreatment.PHASE_TO_PHASE:
+        elif self.path_treatment in (
+            AttentionPathTreatment.PHASE_TO_PHASE,
+            AttentionPathTreatment.CROSS_ONLY,
+        ):
             phase_increment = self.phase_from_real(real_source)
         elif self.path_treatment in (
             AttentionPathTreatment.SCALAR_TO_PHASE,
@@ -337,7 +341,10 @@ class CoupledPhaseScalarAttention(nn.Module):
             scalar_increment = self.scalar_from_phase(phase_source)
         elif self.path_treatment is AttentionPathTreatment.PHASE_TO_SCALAR:
             scalar_increment = self.scalar_from_real(real_source)
-        elif self.path_treatment is AttentionPathTreatment.SCALAR_TO_SCALAR:
+        elif self.path_treatment in (
+            AttentionPathTreatment.SCALAR_TO_SCALAR,
+            AttentionPathTreatment.CROSS_ONLY,
+        ):
             scalar_increment = self.scalar_from_phase(phase_source)
         elif self.path_treatment in (
             AttentionPathTreatment.SCALAR_TO_SCALAR_ONLY,

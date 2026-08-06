@@ -28,6 +28,9 @@ PHASE_BOOTSTRAP_THEN_SCALAR_ONLY = "phase_to_scalar_then_scalar_to_scalar"
 FIRST_FIVE_PHASE_TO_SCALAR_THEN_DIAGONAL = (
     "first_five_phase_to_scalar_then_diagonal"
 )
+FIRST_FIVE_SCALAR_TO_PHASE_THEN_DIAGONAL = (
+    "first_five_scalar_to_phase_then_diagonal"
+)
 
 
 class Completion(NamedTuple):
@@ -110,6 +113,7 @@ def arguments() -> argparse.Namespace:
             *(treatment.value for treatment in AttentionPathTreatment),
             PHASE_BOOTSTRAP_THEN_SCALAR_ONLY,
             FIRST_FIVE_PHASE_TO_SCALAR_THEN_DIAGONAL,
+            FIRST_FIVE_SCALAR_TO_PHASE_THEN_DIAGONAL,
         ),
         default=tuple(treatment.value for treatment in AttentionPathTreatment),
     )
@@ -152,6 +156,20 @@ def main() -> None:
                 (
                     *(
                         AttentionPathTreatment.SCALAR_TO_PHASE
+                        for _ in range(crossover_layers)
+                    ),
+                    *(
+                        AttentionPathTreatment.DIAGONAL_ONLY
+                        for _ in range(len(model.blocks) - crossover_layers)
+                    ),
+                )
+            )
+        elif treatment_name == FIRST_FIVE_SCALAR_TO_PHASE_THEN_DIAGONAL:
+            crossover_layers = min(5, len(model.blocks))
+            model.set_attention_path_schedule(
+                (
+                    *(
+                        AttentionPathTreatment.PHASE_TO_SCALAR
                         for _ in range(crossover_layers)
                     ),
                     *(
