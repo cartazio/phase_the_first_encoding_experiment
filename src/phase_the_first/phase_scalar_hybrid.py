@@ -39,6 +39,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.utils.tensorboard import SummaryWriter
 
+from .corpus_sampling import DocumentSampler, Segment, pack_corpus
 from .geometry import (
     Coherence,
     DecoderLogits,
@@ -658,13 +659,6 @@ class Span(NamedTuple):
     document_id: str
 
 
-class Segment(NamedTuple):
-    start: int
-    end: int
-    document_index: int
-    document_offset: int
-
-
 class CorpusPartitions(NamedTuple):
     train: list[Segment]
     iid_validation: list[Segment]
@@ -770,70 +764,6 @@ def partition_corpus(
     if not train or not iid_validation or not ood_validation or not test:
         raise ValueError("corpus partition is missing a required component")
     return CorpusPartitions(train, iid_validation, ood_validation, test)
-
-
-class DocumentSampler:
-    """Vectorized source-aware sampler retaining exact document byte offsets."""
-
-    def __init__(
-        self,
-        corpus: bytes,
-        segments: list[Segment],
-        label: str,
-        sequence_length: int,
-        device: torch.device,
-        seed: int,
-    ) -> None:
-        if not segments:
-            raise ValueError(f"no segments for {label!r}")
-        documents = [
-            torch.tensor(list(corpus[segment.start : segment.end]), dtype=torch.uint8)
-            for segment in segments
-        ]
-        minimum = min(document.numel() for document in documents)
-        if minimum <= sequence_length:
-            raise ValueError(f"shortest {label} segment has only {minimum} bytes")
-        maximum = max(document.numel() for document in documents)
-        padded = torch.zeros((len(documents), maximum), dtype=torch.uint8)
-        for index, document_bytes in enumerate(documents):
-            padded[index, : document_bytes.numel()] = document_bytes
-        self.documents = padded.to(device)
-        self.lengths = torch.tensor(
-            [document.numel() for document in documents], device=device
-        )
-        self.global_document = torch.tensor(
-            [segment.document_index for segment in segments], device=device
-        )
-        self.document_offset = torch.tensor(
-            [segment.document_offset for segment in segments], device=device
-        )
-        available = self.lengths - sequence_length - 1
-        self.segment_probability = available / available.sum()
-        self.sequence_length = sequence_length
-        self.device = device
-        self.seed = seed
-        self.generator = torch.Generator(device=device).manual_seed(seed)
-
-    def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        segment = torch.multinomial(
-            self.segment_probability,
-            batch_size,
-            replacement=True,
-            generator=self.generator,
-        )
-        available = self.lengths[segment] - self.sequence_length - 1
-        unit = torch.rand(batch_size, generator=self.generator, device=self.device)
-        start = torch.floor(unit * available).to(torch.long)
-        offsets = torch.arange(self.sequence_length + 1, device=self.device)
-        segment_position = start[:, None] + offsets[None, :]
-        tokens = self.documents[segment[:, None], segment_position].to(torch.long)
-        document_position = self.document_offset[segment, None] + segment_position
-        return (
-            tokens[:, :-1],
-            tokens[:, 1:],
-            document_position[:, :-1],
-            self.global_document[segment],
-        )
 
 
 def learning_rate(config: Config, step: int) -> float:
@@ -980,6 +910,7 @@ def run(
     torch.cuda.manual_seed_all(config.seed)
 
     corpus = corpus_path.read_bytes()
+    packed_corpus = pack_corpus(corpus, device)
     spans = parse_spans(spans_path)
     partitions = partition_corpus(
         spans,
@@ -988,7 +919,7 @@ def run(
         config.iid_validation_segments_per_document,
     )
     train = DocumentSampler(
-        corpus,
+        packed_corpus,
         partitions.train,
         "train",
         config.sequence_length,
@@ -996,7 +927,7 @@ def run(
         config.seed + 1,
     )
     iid_validation = DocumentSampler(
-        corpus,
+        packed_corpus,
         partitions.iid_validation,
         "IID validation",
         config.sequence_length,
@@ -1004,7 +935,7 @@ def run(
         config.seed + 2,
     )
     ood_validation = DocumentSampler(
-        corpus,
+        packed_corpus,
         partitions.ood_validation,
         "OOD validation",
         config.sequence_length,
@@ -1012,7 +943,12 @@ def run(
         config.seed + 3,
     )
     test = DocumentSampler(
-        corpus, partitions.test, "test", config.sequence_length, device, config.seed + 4
+        packed_corpus,
+        partitions.test,
+        "test",
+        config.sequence_length,
+        device,
+        config.seed + 4,
     )
 
     raw_model = PhaseScalarHybridByteLanguageModel(config, len(spans)).to(device)

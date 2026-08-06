@@ -25,6 +25,7 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.tensorboard import SummaryWriter
 
+from .corpus_sampling import DocumentSampler, Segment, pack_corpus
 from .coupled_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
@@ -32,9 +33,7 @@ from .coupled_language_model import (
     CoupledPhaseScalarByteLanguageModel,
 )
 from .phase_scalar_hybrid import (
-    DocumentSampler,
     InitializationFlavor,
-    Segment,
     autocast_dtype,
     evaluate,
     file_sha3_256,
@@ -45,6 +44,7 @@ from .phase_scalar_hybrid import (
     parse_spans,
     partition_corpus,
 )
+from .training_schedule import logarithmic_event_steps
 
 
 def save_checkpoint(
@@ -81,13 +81,15 @@ def run(
     spans_path: Path,
     output_path: Path,
     tensorboard_dir: Path | None,
+    resume_path: Path | None = None,
 ) -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("the wall-clock experiment requires CUDA")
-    if output_path.exists():
+    if resume_path is None and output_path.exists():
         raise FileExistsError(f"new run requires a new JSONL path: {output_path}")
     if (
-        tensorboard_dir is not None
+        resume_path is None
+        and tensorboard_dir is not None
         and tensorboard_dir.exists()
         and any(tensorboard_dir.iterdir())
     ):
@@ -100,6 +102,7 @@ def run(
     torch.cuda.manual_seed_all(config.seed)
 
     corpus = corpus_path.read_bytes()
+    packed_corpus = pack_corpus(corpus, device)
     spans = parse_spans(spans_path)
     partitions = partition_corpus(
         spans,
@@ -114,7 +117,7 @@ def run(
         # The segment type is deliberately owned by the corpus module; this local
         # constructor keeps the four policies visibly identical.
         return DocumentSampler(
-            corpus,
+            packed_corpus,
             segments,
             label,
             config.sequence_length,
@@ -133,6 +136,23 @@ def run(
         betas=(0.9, 0.95),
         fused=True,
     )
+    first_step = 0
+    if resume_path is not None:
+        checkpoint = torch.load(resume_path, map_location="cpu", weights_only=False)
+        if checkpoint.get("architecture_key") != ARCHITECTURE_KEY:
+            raise ValueError("checkpoint belongs to a different architecture")
+        if checkpoint.get("architecture_schema_version") != ARCHITECTURE_SCHEMA_VERSION:
+            raise ValueError("checkpoint architecture schema differs")
+        if checkpoint.get("config") != asdict(config):
+            raise ValueError("resume config differs from checkpoint config")
+        raw_model.load_state_dict(checkpoint["model"])
+        raw_model.retract_phase_parameters_()
+        optimizer.load_state_dict(checkpoint["optimizer"])
+        first_step = int(checkpoint["step"])
+        torch.set_rng_state(checkpoint["torch_rng"])
+        torch.cuda.set_rng_state_all(checkpoint["cuda_rng"])
+        random.setstate(checkpoint["python_rng"])
+        train.generator.set_state(checkpoint["sampler_rng"])
     model: nn.Module = raw_model
     if config.compile_model:
         model = cast(
@@ -195,6 +215,9 @@ def run(
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
         "targets_per_update": config.targets_per_update,
+        "event_steps": logarithmic_event_steps(
+            config.steps, config.intermediates_per_doubling
+        ),
         "timing_warmup_seconds": warmup_seconds,
         "device": torch.cuda.get_device_name(),
         "tensorboard_log_dir": (
@@ -206,12 +229,28 @@ def run(
     dashboard_context = (
         nullcontext(None)
         if tensorboard_dir is None
-        else SummaryWriter(log_dir=str(tensorboard_dir))
+        else SummaryWriter(
+            log_dir=str(tensorboard_dir),
+            purge_step=first_step if first_step else None,
+        )
     )
     training_seconds = 0.0
     started = time.perf_counter()
-    with output_path.open("x", encoding="utf-8") as log, dashboard_context as dashboard:
-        log.write(json.dumps(metadata, sort_keys=True) + "\n")
+    log_mode = "a" if resume_path is not None else "x"
+    event_steps = frozenset(
+        logarithmic_event_steps(config.steps, config.intermediates_per_doubling)
+    )
+    with output_path.open(log_mode, encoding="utf-8") as log, dashboard_context as dashboard:
+        opening_record = (
+            metadata
+            if resume_path is None
+            else {
+                "event": "resume",
+                "step": first_step,
+                "checkpoint": str(resume_path),
+            }
+        )
+        log.write(json.dumps(opening_record, sort_keys=True) + "\n")
         log.flush()
         if dashboard is not None:
             dashboard.add_text(
@@ -222,7 +261,7 @@ def run(
             dashboard.add_scalar("model/parameters", parameter_count, 0)
             dashboard.flush()
 
-        for step in range(config.steps):
+        for step in range(first_step, config.steps):
             rate = learning_rate(config, step)
             for group in optimizer.param_groups:
                 group["lr"] = rate
@@ -247,11 +286,7 @@ def run(
             training_seconds += time.perf_counter() - update_started
 
             completed = step + 1
-            if (
-                completed == 1
-                or completed % config.eval_interval == 0
-                or completed == config.steps
-            ):
+            if completed in event_steps:
                 train_bpb = loss.float().item() / math.log(2.0)
                 phase_logit_rms = decoded.phase.float().square().mean().sqrt().item()
                 scalar_logit_rms = decoded.scalar.float().square().mean().sqrt().item()
@@ -296,10 +331,7 @@ def run(
                     }.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
-            if (
-                completed % config.checkpoint_interval == 0
-                or completed == config.steps
-            ):
+            if completed in event_steps:
                 save_checkpoint(
                     output_path.with_name(
                         f"{output_path.stem}.step-{completed:05d}.pt"
@@ -320,6 +352,10 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=947_381_529)
     parser.add_argument("--eval-interval", type=int, default=25)
     parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--warmup-steps", type=int, default=500)
+    parser.add_argument(
+        "--intermediates-per-doubling", type=int, choices=(1, 2, 3), default=3
+    )
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument(
         "--initialization",
@@ -330,6 +366,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--spans", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--tensorboard-dir", type=Path)
+    parser.add_argument("--resume", type=Path)
     return parser.parse_args()
 
 
@@ -343,6 +380,8 @@ def main() -> None:
         sequence_length=args.sequence_length,
         eval_interval=args.eval_interval,
         eval_batches=args.eval_batches,
+        warmup_steps=args.warmup_steps,
+        intermediates_per_doubling=args.intermediates_per_doubling,
         compile_model=not args.no_compile,
         initialization=args.initialization,
     )
@@ -354,7 +393,7 @@ def main() -> None:
     )
     output = args.output or root / "logs" / "coupled_phase_scalar_lm_v0_smoke100.jsonl"
     tensorboard_dir = args.tensorboard_dir or root / "runs" / output.stem
-    run(config, corpus, spans, output, tensorboard_dir)
+    run(config, corpus, spans, output, tensorboard_dir, args.resume)
 
 
 if __name__ == "__main__":

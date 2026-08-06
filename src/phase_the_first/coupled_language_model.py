@@ -58,6 +58,7 @@ class CoupledConfig(Config):
     eval_batches: int = 8
     checkpoint_interval: int = 100
     timing_warmup_updates: int = 1
+    intermediates_per_doubling: int = 3
     phase_hidden_dimensions: int = 576
     scalar_hidden_dimensions: int = 288
 
