@@ -1,0 +1,361 @@
+"""Experiment runner for ``coupled_phase_scalar_lm.v0``.
+
+This deliberately reuses the established corpus partition, sampler, optimizer
+geometry, evaluator, and dashboard vocabulary while giving the new model an
+independent architecture/checkpoint identity.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import time
+from contextlib import nullcontext
+from dataclasses import asdict
+from pathlib import Path
+from typing import cast
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+from torch.utils.tensorboard import SummaryWriter
+
+from .coupled_language_model import (
+    ARCHITECTURE_KEY,
+    ARCHITECTURE_SCHEMA_VERSION,
+    CoupledConfig,
+    CoupledPhaseScalarByteLanguageModel,
+)
+from .phase_scalar_hybrid import (
+    DocumentSampler,
+    InitializationFlavor,
+    Segment,
+    autocast_dtype,
+    evaluate,
+    file_sha3_256,
+    git_identity,
+    learning_rate,
+    optimizer_parameter_groups,
+    parameter_group_record,
+    parse_spans,
+    partition_corpus,
+)
+
+
+def save_checkpoint(
+    path: Path,
+    model: CoupledPhaseScalarByteLanguageModel,
+    optimizer: torch.optim.Optimizer,
+    step: int,
+    config: CoupledConfig,
+    sampler: DocumentSampler,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    torch.save(
+        {
+            "architecture_key": ARCHITECTURE_KEY,
+            "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+            "config": asdict(config),
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "step": step,
+            "torch_rng": torch.get_rng_state(),
+            "cuda_rng": torch.cuda.get_rng_state_all(),
+            "python_rng": random.getstate(),
+            "sampler_rng": sampler.generator.get_state(),
+        },
+        temporary,
+    )
+    os.replace(temporary, path)
+
+
+def run(
+    config: CoupledConfig,
+    corpus_path: Path,
+    spans_path: Path,
+    output_path: Path,
+    tensorboard_dir: Path | None,
+) -> None:
+    if not torch.cuda.is_available():
+        raise RuntimeError("the wall-clock experiment requires CUDA")
+    if output_path.exists():
+        raise FileExistsError(f"new run requires a new JSONL path: {output_path}")
+    if (
+        tensorboard_dir is not None
+        and tensorboard_dir.exists()
+        and any(tensorboard_dir.iterdir())
+    ):
+        raise FileExistsError("new run requires an empty TensorBoard directory")
+
+    device = torch.device("cuda")
+    torch.set_float32_matmul_precision("high")
+    random.seed(config.seed)
+    torch.manual_seed(config.seed)
+    torch.cuda.manual_seed_all(config.seed)
+
+    corpus = corpus_path.read_bytes()
+    spans = parse_spans(spans_path)
+    partitions = partition_corpus(
+        spans,
+        config.sequence_length,
+        config.iid_validation_fraction,
+        config.iid_validation_segments_per_document,
+    )
+
+    def sampler(
+        segments: list[Segment], label: str, seed_offset: int
+    ) -> DocumentSampler:
+        # The segment type is deliberately owned by the corpus module; this local
+        # constructor keeps the four policies visibly identical.
+        return DocumentSampler(
+            corpus,
+            segments,
+            label,
+            config.sequence_length,
+            device,
+            config.seed + seed_offset,
+        )
+
+    train = sampler(partitions.train, "train", 1)
+    iid_validation = sampler(partitions.iid_validation, "IID validation", 2)
+    ood_validation = sampler(partitions.ood_validation, "OOD validation", 3)
+
+    raw_model = CoupledPhaseScalarByteLanguageModel(config, len(spans)).to(device)
+    optimizer = torch.optim.AdamW(
+        optimizer_parameter_groups(raw_model, config.weight_decay),
+        lr=config.learning_rate,
+        betas=(0.9, 0.95),
+        fused=True,
+    )
+    model: nn.Module = raw_model
+    if config.compile_model:
+        model = cast(
+            nn.Module,
+            torch.compile(
+                raw_model, fullgraph=True, dynamic=False, mode="reduce-overhead"
+            ),
+        )
+
+    sampler_state = train.generator.get_state()
+    warmup_started = time.perf_counter()
+    for _ in range(config.timing_warmup_updates):
+        x, y, position, document = train.sample(config.batch_size)
+        with torch.autocast(
+            "cuda",
+            dtype=autocast_dtype(config.dtype),
+            enabled=config.dtype != "float32",
+        ):
+            decoded = model(x, position, document)
+            warmup_loss = F.cross_entropy(
+                decoded.total.flatten(0, 1), y.flatten()
+            )
+        warmup_loss.backward()
+        optimizer.zero_grad(set_to_none=True)
+    torch.cuda.synchronize()
+    warmup_seconds = time.perf_counter() - warmup_started
+    train.generator.set_state(sampler_state)
+    torch.cuda.reset_peak_memory_stats()
+
+    root = Path(__file__).resolve().parents[2]
+    git_commit, dirty_fingerprint = git_identity(root)
+    parameter_count = sum(parameter.numel() for parameter in raw_model.parameters())
+    metadata = {
+        "event": "start",
+        "architecture_key": ARCHITECTURE_KEY,
+        "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+        "config": asdict(config),
+        "parameters": parameter_count,
+        "phase_dimensions": raw_model.layout.phase_dimensions,
+        "scalar_dimensions": raw_model.layout.scalar_dimensions,
+        "input_bank_layout": asdict(raw_model.layout.banks),
+        "attention": "dual_router_four_typed_writes",
+        "interference_ledger": [
+            "payload_mass",
+            "resultant",
+            "canceled_mass",
+            "coherence",
+            "routing_entropy",
+            "log_mean_exp_score",
+        ],
+        "nonlinearity": "shared_observation_dual_typed_swiglu",
+        "decoder": "phase_prototype_plus_scalar_linear",
+        "parameter_groups_and_regularizers": parameter_group_record(
+            raw_model, config.weight_decay
+        ),
+        "git_commit": git_commit,
+        "dirty_worktree_fingerprint": dirty_fingerprint,
+        "source_content_hash": file_sha3_256(Path(__file__).resolve()),
+        "corpus_content_hash": file_sha3_256(corpus_path),
+        "split_content_hash": file_sha3_256(spans_path),
+        "seed": config.seed,
+        "targets_per_update": config.targets_per_update,
+        "timing_warmup_seconds": warmup_seconds,
+        "device": torch.cuda.get_device_name(),
+        "tensorboard_log_dir": (
+            None if tensorboard_dir is None else str(tensorboard_dir)
+        ),
+    }
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    dashboard_context = (
+        nullcontext(None)
+        if tensorboard_dir is None
+        else SummaryWriter(log_dir=str(tensorboard_dir))
+    )
+    training_seconds = 0.0
+    started = time.perf_counter()
+    with output_path.open("x", encoding="utf-8") as log, dashboard_context as dashboard:
+        log.write(json.dumps(metadata, sort_keys=True) + "\n")
+        log.flush()
+        if dashboard is not None:
+            dashboard.add_text(
+                "run/metadata",
+                f"```json\n{json.dumps(metadata, indent=2, sort_keys=True)}\n```",
+                0,
+            )
+            dashboard.add_scalar("model/parameters", parameter_count, 0)
+            dashboard.flush()
+
+        for step in range(config.steps):
+            rate = learning_rate(config, step)
+            for group in optimizer.param_groups:
+                group["lr"] = rate
+            x, y, position, document = train.sample(config.batch_size)
+            torch.cuda.synchronize()
+            update_started = time.perf_counter()
+            optimizer.zero_grad(set_to_none=True)
+            with torch.autocast(
+                "cuda",
+                dtype=autocast_dtype(config.dtype),
+                enabled=config.dtype != "float32",
+            ):
+                decoded = model(x, position, document)
+                loss = F.cross_entropy(decoded.total.flatten(0, 1), y.flatten())
+            loss.backward()
+            gradient_norm = torch.nn.utils.clip_grad_norm_(
+                raw_model.parameters(), config.grad_clip
+            )
+            optimizer.step()
+            raw_model.retract_phase_parameters_()
+            torch.cuda.synchronize()
+            training_seconds += time.perf_counter() - update_started
+
+            completed = step + 1
+            if (
+                completed == 1
+                or completed % config.eval_interval == 0
+                or completed == config.steps
+            ):
+                train_bpb = loss.float().item() / math.log(2.0)
+                phase_logit_rms = decoded.phase.float().square().mean().sqrt().item()
+                scalar_logit_rms = decoded.scalar.float().square().mean().sqrt().item()
+                iid_bpb = evaluate(model, iid_validation, config, device)
+                ood_bpb = evaluate(model, ood_validation, config, device)
+                targets_per_training_second = (
+                    completed * config.targets_per_update / training_seconds
+                )
+                peak_memory_bytes = torch.cuda.max_memory_allocated()
+                record = {
+                    "event": "measurement",
+                    "step": completed,
+                    "train_bpb": train_bpb,
+                    "validation_bpb": iid_bpb,
+                    "ood_validation_bpb": ood_bpb,
+                    "phase_logit_rms": phase_logit_rms,
+                    "scalar_logit_rms": scalar_logit_rms,
+                    "gradient_norm": float(gradient_norm),
+                    "learning_rate": rate,
+                    "targets_seen": completed * config.targets_per_update,
+                    "targets_per_training_second": targets_per_training_second,
+                    "training_seconds": training_seconds,
+                    "experiment_seconds": time.perf_counter() - started,
+                    "peak_memory_bytes": peak_memory_bytes,
+                }
+                log.write(json.dumps(record, sort_keys=True) + "\n")
+                log.flush()
+                print(json.dumps(record, sort_keys=True), flush=True)
+                if dashboard is not None:
+                    for tag, value in {
+                        "bpb/train": train_bpb,
+                        "bpb/validation_iid": iid_bpb,
+                        "bpb/validation_ood": ood_bpb,
+                        "logits/phase_rms": phase_logit_rms,
+                        "logits/scalar_rms": scalar_logit_rms,
+                        "optimization/gradient_norm": float(gradient_norm),
+                        "optimization/learning_rate": rate,
+                        "performance/targets_per_training_second": (
+                            targets_per_training_second
+                        ),
+                        "performance/peak_memory_gib": peak_memory_bytes / (1024**3),
+                    }.items():
+                        dashboard.add_scalar(tag, value, completed)
+                    dashboard.flush()
+            if (
+                completed % config.checkpoint_interval == 0
+                or completed == config.steps
+            ):
+                save_checkpoint(
+                    output_path.with_name(
+                        f"{output_path.stem}.step-{completed:05d}.pt"
+                    ),
+                    raw_model,
+                    optimizer,
+                    completed,
+                    config,
+                    train,
+                )
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--sequence-length", type=int, default=256)
+    parser.add_argument("--seed", type=int, default=947_381_529)
+    parser.add_argument("--eval-interval", type=int, default=25)
+    parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument(
+        "--initialization",
+        choices=tuple(flavor.value for flavor in InitializationFlavor),
+        default=InitializationFlavor.WILD.value,
+    )
+    parser.add_argument("--corpus", type=Path)
+    parser.add_argument("--spans", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--tensorboard-dir", type=Path)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = arguments()
+    root = Path(__file__).resolve().parents[2]
+    config = CoupledConfig(
+        seed=args.seed,
+        steps=args.steps,
+        batch_size=args.batch_size,
+        sequence_length=args.sequence_length,
+        eval_interval=args.eval_interval,
+        eval_batches=args.eval_batches,
+        compile_model=not args.no_compile,
+        initialization=args.initialization,
+    )
+    corpus = args.corpus or (
+        root / "data" / "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
+    )
+    spans = args.spans or (
+        root / "data" / "phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
+    )
+    output = args.output or root / "logs" / "coupled_phase_scalar_lm_v0_smoke100.jsonl"
+    tensorboard_dir = args.tensorboard_dir or root / "runs" / output.stem
+    run(config, corpus, spans, output, tensorboard_dir)
+
+
+if __name__ == "__main__":
+    main()

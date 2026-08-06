@@ -43,6 +43,7 @@ class LocalPhaseCoordinates(NamedTuple):
 class CoupledAttentionTelemetry(NamedTuple):
     phase_attention_entropy: Tensor
     real_attention_entropy: Tensor
+    interference_ledger: Tensor
 
 
 class CoupledAttentionResult(NamedTuple):
@@ -100,6 +101,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         heads: int,
         *,
         causal: bool = True,
+        max_phase_step: float = 0.125 * math.pi,
     ) -> None:
         super().__init__()
         if phase_dimensions < 1 or scalar_dimensions < 1:
@@ -117,6 +119,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         self.phase_head_dimensions = phase_dimensions // heads
         self.scalar_head_dimensions = scalar_dimensions // heads
         self.causal = causal
+        self.max_phase_step = max_phase_step
 
         joint_dimensions = 2 * phase_dimensions + scalar_dimensions
         self.scalar_input_norm = nn.RMSNorm(scalar_dimensions)
@@ -159,6 +162,58 @@ class CoupledPhaseScalarAttention(nn.Module):
     @staticmethod
     def _entropy(weights: Tensor) -> Tensor:
         return -(weights * torch.log(weights.clamp_min(1.0e-9))).sum(dim=-1).mean()
+
+    def _interference_ledger(
+        self,
+        scores: Tensor,
+        weights: Tensor,
+        oriented_payload: Tensor,
+        attended_real: Tensor,
+        attended_imaginary: Tensor,
+    ) -> Tensor:
+        """Retain what normalized complex aggregation would otherwise erase."""
+        payload_mass = torch.matmul(weights, oriented_payload.abs()).mean(dim=-1)
+        resultant = torch.sqrt(
+            attended_real.float().square() + attended_imaginary.float().square()
+        ).mean(dim=-1)
+        canceled_mass = (payload_mass - resultant).clamp_min(0.0)
+        coherence = resultant / payload_mass.clamp_min(1.0e-6)
+        entropy = -(
+            weights * torch.log(weights.clamp_min(1.0e-9))
+        ).sum(dim=-1)
+
+        key_count = scores.shape[-1]
+        if self.causal:
+            query_count = scores.shape[-2]
+            mask = torch.ones(
+                query_count,
+                key_count,
+                dtype=torch.bool,
+                device=scores.device,
+            ).tril()
+            masked_scores = scores.masked_fill(~mask, float("-inf"))
+            valid_keys = mask.sum(dim=-1).to(scores.dtype)
+        else:
+            masked_scores = scores
+            valid_keys = torch.full(
+                (scores.shape[-2],),
+                key_count,
+                dtype=scores.dtype,
+                device=scores.device,
+            )
+        log_mean_exp_score = torch.logsumexp(masked_scores.float(), dim=-1)
+        log_mean_exp_score = log_mean_exp_score - torch.log(valid_keys.float())
+        return torch.stack(
+            (
+                payload_mass,
+                resultant,
+                canceled_mass,
+                coherence,
+                entropy,
+                log_mean_exp_score,
+            ),
+            dim=-1,
+        ).transpose(1, 2)
 
     def _phase_heads(self, values: Tensor) -> Tensor:
         batch, length, _ = values.shape
@@ -203,13 +258,15 @@ class CoupledPhaseScalarAttention(nn.Module):
             + torch.matmul(query_sine, key_sine.transpose(-2, -1))
         ) / math.sqrt(self.phase_head_dimensions)
         phase_weights = self._attention_weights(phase_scores, self.causal)
-        attended_real = torch.matmul(phase_weights, oriented_real_value * value_cosine)
-        attended_imaginary = torch.matmul(
+        phase_attended_real = torch.matmul(
+            phase_weights, oriented_real_value * value_cosine
+        )
+        phase_attended_imaginary = torch.matmul(
             phase_weights, oriented_real_value * value_sine
         )
         local = _coordinates_in_phase_frame(
-            attended_real,
-            attended_imaginary,
+            phase_attended_real,
+            phase_attended_imaginary,
             query_cosine,
             query_sine,
         )
@@ -242,6 +299,7 @@ class CoupledPhaseScalarAttention(nn.Module):
 
         phase_increment = self.phase_from_phase(phase_source)
         phase_increment = phase_increment + self.phase_from_real(real_source)
+        phase_increment = self.max_phase_step * torch.tanh(phase_increment.float())
         scalar_increment = self.scalar_from_phase(phase_source)
         scalar_increment = scalar_increment + self.scalar_from_real(real_source)
 
@@ -252,5 +310,12 @@ class CoupledPhaseScalarAttention(nn.Module):
         telemetry = CoupledAttentionTelemetry(
             self._entropy(phase_weights),
             self._entropy(real_weights),
+            self._interference_ledger(
+                phase_scores,
+                phase_weights,
+                oriented_real_value,
+                phase_attended_real,
+                phase_attended_imaginary,
+            ),
         )
         return CoupledAttentionResult(increment, telemetry)

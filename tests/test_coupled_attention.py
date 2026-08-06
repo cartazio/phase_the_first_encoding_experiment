@@ -132,6 +132,15 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
         self.assertGreaterEqual(
             float(result.telemetry.real_attention_entropy.detach()), 0.0
         )
+        ledger = result.telemetry.interference_ledger
+        self.assertEqual(ledger.shape, (2, 6, self.heads, 6))
+        self.assertTrue(bool(torch.isfinite(ledger).all()))
+        self.assertTrue(bool((ledger[..., 0] >= 0.0).all()))
+        self.assertTrue(bool((ledger[..., 1] >= 0.0).all()))
+        self.assertTrue(bool((ledger[..., 2] >= 0.0).all()))
+        self.assertTrue(bool((ledger[..., 3] >= 0.0).all()))
+        self.assertTrue(bool((ledger[..., 3] <= 1.0 + 1.0e-5).all()))
+        self.assertTrue(bool((ledger[..., 4] >= 0.0).all()))
 
     def test_zero_scalar_input_is_bootstrapped_from_phase(self) -> None:
         result = self.layer(self.state)
