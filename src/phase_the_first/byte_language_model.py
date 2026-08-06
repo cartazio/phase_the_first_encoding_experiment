@@ -20,7 +20,15 @@ class FixedBitPhaseCoordinates(NamedTuple):
     set_bit_radians: Tensor
 
 
-BytePrediction = DecoderLogits | FixedBitPhaseCoordinates
+class OrthogonalRayBitCoordinates(NamedTuple):
+    """Eight phases decoded against two orthogonal rays per bit."""
+
+    radians: Tensor
+    zero_ray_radians: Tensor
+    one_ray_radians: Tensor
+
+
+BytePrediction = DecoderLogits | FixedBitPhaseCoordinates | OrthogonalRayBitCoordinates
 
 
 class ObjectiveMeasurement(NamedTuple):
@@ -36,15 +44,84 @@ def shortest_arc_distance(left: Tensor, right: Tensor) -> Tensor:
     return torch.minimum(remainder, math.tau - remainder)
 
 
-def fixed_bit_targets(targets: Tensor, set_bit_radians: Tensor) -> Tensor:
-    """Encode little-endian byte bits in eight independently specified slots."""
-    if set_bit_radians.shape != (8,):
-        raise ValueError("fixed bit phase code must specify exactly eight slots")
+def byte_bits(targets: Tensor) -> Tensor:
+    """Expand bytes into eight little-endian binary coordinates."""
     lane = torch.arange(8, device=targets.device, dtype=torch.int64)
-    bits = torch.bitwise_and(
+    return torch.bitwise_and(
         torch.bitwise_right_shift(targets.to(torch.int64)[..., None], lane), 1
     )
-    return bits.float() * set_bit_radians.to(device=targets.device, dtype=torch.float32)
+
+
+def binary_phase_targets(
+    targets: Tensor,
+    zero_bit_radians: Tensor,
+    one_bit_radians: Tensor,
+) -> Tensor:
+    """Encode byte bits using explicit zero and one representatives."""
+    if zero_bit_radians.shape != (8,) or one_bit_radians.shape != (8,):
+        raise ValueError("binary phase code must specify exactly eight slots")
+    bits = byte_bits(targets).bool()
+    zero = zero_bit_radians.to(device=targets.device, dtype=torch.float32)
+    one = one_bit_radians.to(device=targets.device, dtype=torch.float32)
+    return torch.where(bits, one, zero)
+
+
+def fixed_bit_targets(targets: Tensor, set_bit_radians: Tensor) -> Tensor:
+    """Encode bits with zero angle as zero and explicit set-bit phases."""
+    return binary_phase_targets(
+        targets, torch.zeros_like(set_bit_radians), set_bit_radians
+    )
+
+
+def projective_ray_distance(left: Tensor, right: Tensor) -> Tensor:
+    """Unoriented angular distance after identifying antipodal vectors."""
+    oriented = shortest_arc_distance(left, right)
+    return torch.minimum(oriented, math.pi - oriented)
+
+
+def measure_orthogonal_ray_prediction(
+    prediction: OrthogonalRayBitCoordinates, targets: Tensor
+) -> ObjectiveMeasurement:
+    """Measure the intrinsic Bernoulli law induced by orthogonal ray projection."""
+    predicted = prediction.radians.float()
+    zero_ray = prediction.zero_ray_radians.float()
+    one_ray = prediction.one_ray_radians.float()
+    target_bits = byte_bits(targets).to(torch.int64)
+    squared_projections = torch.stack(
+        (
+            torch.cos(predicted - zero_ray).square(),
+            torch.cos(predicted - one_ray).square(),
+        ),
+        dim=-1,
+    )
+    probabilities = squared_projections / squared_projections.sum(dim=-1, keepdim=True)
+    correct_probability = probabilities.gather(
+        dim=-1, index=target_bits[..., None]
+    ).squeeze(-1)
+    finite_probability = correct_probability.clamp_min(
+        torch.finfo(correct_probability.dtype).tiny
+    )
+    nll_per_byte = -torch.log(finite_probability).sum(dim=-1)
+    loss = nll_per_byte.mean()
+
+    target = binary_phase_targets(targets, zero_ray, one_ray)
+    distance = projective_ray_distance(predicted, target)
+    code_separation = projective_ray_distance(zero_ray, one_ray)
+    soft_hamming_per_byte = (distance / code_separation).sum(dim=-1)
+    predicted_bits = probabilities[..., 1] > probabilities[..., 0]
+    incorrect_bit = predicted_bits != target_bits.bool()
+    return ObjectiveMeasurement(
+        loss,
+        {
+            "bpb": loss / math.log(2.0),
+            "byte_perplexity": torch.exp(loss),
+            "distance/soft_hamming": soft_hamming_per_byte.mean(),
+            "distance/hard_hamming": incorrect_bit.sum(dim=-1).float().mean(),
+            "distance/bit_error_rate": incorrect_bit.float().mean(),
+            "distance/exact_byte_accuracy": (~incorrect_bit.any(dim=-1)).float().mean(),
+            "distance/mean_projective_radians": distance.mean(),
+        },
+    )
 
 
 def measure_prediction(
@@ -61,6 +138,9 @@ def measure_prediction(
                 "logits/scalar_rms": prediction.scalar.float().square().mean().sqrt(),
             },
         )
+
+    if isinstance(prediction, OrthogonalRayBitCoordinates):
+        return measure_orthogonal_ray_prediction(prediction, targets)
 
     predicted = prediction.radians.float()
     set_bit_radians = prediction.set_bit_radians.float()

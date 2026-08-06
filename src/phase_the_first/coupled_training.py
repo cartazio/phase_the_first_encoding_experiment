@@ -414,21 +414,22 @@ def run(
                     "training_seconds": training_seconds,
                     "experiment_seconds": time.perf_counter() - started,
                 }
+                training_record.update(
+                    {
+                        _metric_tag(name, "train"): value
+                        for name, value in objective_metrics.items()
+                    }
+                )
                 if "bpb" in objective_metrics:
                     training_record["train_bpb"] = objective_metrics["bpb"]
+                if "logits/phase_rms" in objective_metrics:
                     training_record["phase_logit_rms"] = objective_metrics[
                         "logits/phase_rms"
                     ]
+                if "logits/scalar_rms" in objective_metrics:
                     training_record["scalar_logit_rms"] = objective_metrics[
                         "logits/scalar_rms"
                     ]
-                else:
-                    training_record.update(
-                        {
-                            _metric_tag(name, "train"): value
-                            for name, value in objective_metrics.items()
-                        }
-                    )
                 log.write(json.dumps(training_record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(training_record, sort_keys=True), flush=True)
@@ -459,22 +460,21 @@ def run(
                     "experiment_seconds": time.perf_counter() - started,
                     "peak_memory_bytes": peak_memory_bytes,
                 }
+                record.update(
+                    {
+                        _metric_tag(name, "validation_iid"): value
+                        for name, value in iid_metrics.items()
+                    }
+                )
+                record.update(
+                    {
+                        _metric_tag(name, "validation_ood"): value
+                        for name, value in ood_metrics.items()
+                    }
+                )
                 if "bpb" in iid_metrics:
                     record["validation_bpb"] = iid_metrics["bpb"]
                     record["ood_validation_bpb"] = ood_metrics["bpb"]
-                else:
-                    record.update(
-                        {
-                            _metric_tag(name, "validation_iid"): value
-                            for name, value in iid_metrics.items()
-                        }
-                    )
-                    record.update(
-                        {
-                            _metric_tag(name, "validation_ood"): value
-                            for name, value in ood_metrics.items()
-                        }
-                    )
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 log.flush()
                 print(json.dumps(record, sort_keys=True), flush=True)

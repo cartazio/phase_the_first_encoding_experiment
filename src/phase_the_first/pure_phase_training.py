@@ -13,6 +13,8 @@ from .pure_phase_language_model import (
     ARCHITECTURE_SCHEMA_VERSION,
     FIXED_BIT_ARCHITECTURE_KEY,
     FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION,
+    ORTHOGONAL_RAY_ARCHITECTURE_KEY,
+    ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION,
     PhaseReadoutFlavor,
     PurePhaseByteLanguageModel,
     PurePhaseConfig,
@@ -46,6 +48,16 @@ FIXED_BIT_ARCHITECTURE = TrainingArchitecture(
     "phase_router_oriented_payload_uncapped_rotations",
     "phase_observation_typed_swiglu_uncapped_rotations",
     "fixed_bit_phase_coordinates_short_arc_l1",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
+ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
+    ORTHOGONAL_RAY_ARCHITECTURE_KEY,
+    ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "phase_router_oriented_payload_uncapped_rotations",
+    "phase_observation_typed_swiglu_uncapped_rotations",
+    "centered_orthogonal_ray_squared_projection_byte_nll",
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )
 
@@ -124,11 +136,14 @@ def main() -> None:
         / f"pure_phase_l{args.layers}_{args.token_encoding}_{args.readout}_10k.jsonl"
     )
     tensorboard = args.tensorboard_dir or root / "runs" / output.stem
-    architecture = (
-        FIXED_BIT_ARCHITECTURE
-        if args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value
-        else LEARNED_PROTOTYPE_ARCHITECTURE
-    )
+    if args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
+        architecture = (
+            ORTHOGONAL_RAY_ARCHITECTURE
+            if args.token_encoding == TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS.value
+            else FIXED_BIT_ARCHITECTURE
+        )
+    else:
+        architecture = LEARNED_PROTOTYPE_ARCHITECTURE
     run(
         config,
         corpus,

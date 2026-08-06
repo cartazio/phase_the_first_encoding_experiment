@@ -105,3 +105,30 @@ validation_iid_soft_hamming = 1.3662887812
 validation_iid_bit_error_rate = 0.1636343002
 validation_iid_exact_byte_accuracy = 0.3976516724
 validation_ood_exact_byte_accuracy = 0.4181365967
+
+[[combination]]
+id = "pure_phase_centered_orthogonal_rays_l8_depth_scaled"
+status = "promising"
+observation = "A disjoint neutral output bank plus centered orthogonal rays gives an intrinsic normalized byte distribution and rapidly improves BPB in the 100-step smoke."
+next_move = "Run to 10k with BPB and byte perplexity as primary metrics."
+
+[combination.components]
+architecture = "pure_phase_coupled_orthogonal_ray_bits"
+token_encoding = "centered_orthogonal_bits"
+readout = "squared_orthogonal_ray_projection"
+objective = "byte_negative_log_likelihood"
+layers = 8
+residual_output_initialization = "depth_scaled_xavier"
+output_bank = "disjoint_eight_phase_neutral_zero_angle"
+
+[[combination.evidence]]
+run = "centered_orthogonal_bits__depth_scaled__l8__100step__orthogonal_ray_nll__seed1847293651__2026-08-06_12-25-11_NYC"
+step = 100
+targets_seen = 819200
+training_bpb = 5.2795238495
+training_byte_perplexity = 38.8414230347
+validation_iid_bpb = 5.5049734116
+validation_iid_byte_perplexity = 45.4318161011
+validation_iid_exact_byte_accuracy = 0.1035766602
+validation_ood_bpb = 5.4153099060
+validation_ood_byte_perplexity = 42.7327804565

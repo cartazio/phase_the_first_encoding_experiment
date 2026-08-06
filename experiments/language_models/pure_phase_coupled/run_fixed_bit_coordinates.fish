@@ -15,8 +15,8 @@ set encoding binary_bits
 if set --query _flag_encoding
     set encoding $_flag_encoding
 end
-if not contains -- $encoding binary_bits prime_binary_bits
-    echo "encoding must be binary_bits or prime_binary_bits" >&2
+if not contains -- $encoding binary_bits prime_binary_bits centered_orthogonal_bits
+    echo "encoding must be binary_bits, prime_binary_bits, or centered_orthogonal_bits" >&2
     exit 2
 end
 set residual_initialization unscaled_xavier
@@ -50,7 +50,11 @@ set initialization_label unscaled
 if test $residual_initialization = depth_scaled_xavier
     set initialization_label depth_scaled
 end
-set run_name {$encoding}__{$initialization_label}__l{$layers}__{$steps}step__fixed_arc_l1__seed{$seed}__$launch_stamp
+set objective_label fixed_arc_l1
+if test $encoding = centered_orthogonal_bits
+    set objective_label orthogonal_ray_nll
+end
+set run_name {$encoding}__{$initialization_label}__l{$layers}__{$steps}step__{$objective_label}__seed{$seed}__$launch_stamp
 set jsonl $repository_root/logs/$run_name.jsonl
 set dashboard $repository_root/runs/$run_name
 set stdout $repository_root/logs/$run_name.stdout

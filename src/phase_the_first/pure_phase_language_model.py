@@ -21,6 +21,8 @@ from .byte_language_model import (
     ByteLanguageModel,
     BytePrediction,
     FixedBitPhaseCoordinates,
+    OrthogonalRayBitCoordinates,
+    binary_phase_targets,
     fixed_bit_targets,
     shortest_arc_distance,
 )
@@ -45,10 +47,13 @@ ARCHITECTURE_KEY = "pure_phase_coupled_lm.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
 FIXED_BIT_ARCHITECTURE_KEY = "pure_phase_coupled_fixed_bit_coordinates.v0"
 FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION = 1
+ORTHOGONAL_RAY_ARCHITECTURE_KEY = "pure_phase_coupled_orthogonal_ray_bits.v0"
+ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION = 1
 
 
 class TokenPhaseEncoding(str, Enum):
     BINARY_BITS = "binary_bits"
+    CENTERED_ORTHOGONAL_BITS = "centered_orthogonal_bits"
     PRIME_BINARY_BITS = "prime_binary_bits"
     MAXIMIN = "maximin"
     COPRIME_RESIDUES = "coprime_residues"
@@ -87,6 +92,7 @@ class PurePhaseConfig(CoupledConfig):
     residual_output_initialization: str = (
         ResidualOutputInitialization.UNSCALED_XAVIER.value
     )
+    orthogonal_output_neutral_initialization: bool = True
 
 
 PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
@@ -101,6 +107,13 @@ def prime_binary_set_bit_phases() -> Tensor:
     """A different prime fraction of one turn for each binary-bit slot."""
     orders = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
     return math.tau / orders
+
+
+def centered_orthogonal_bit_phases() -> tuple[Tensor, Tensor]:
+    """Return symmetric representatives of two orthogonal projective rays."""
+    zero = torch.full((8,), -0.25 * math.pi, dtype=torch.float32)
+    one = torch.full((8,), 0.25 * math.pi, dtype=torch.float32)
+    return zero, one
 
 
 def bit_phase_byte_codebook(set_bit_radians: Tensor) -> Tensor:
@@ -120,6 +133,12 @@ def binary_bit_byte_codebook() -> Tensor:
 def prime_binary_bit_byte_codebook() -> Tensor:
     """Encode each byte bit in its own slot using a distinct prime fraction."""
     return bit_phase_byte_codebook(prime_binary_set_bit_phases())
+
+
+def centered_orthogonal_bit_byte_codebook() -> Tensor:
+    """Encode byte bits as the symmetric rays at minus/plus one eighth turn."""
+    zero, one = centered_orthogonal_bit_phases()
+    return binary_phase_targets(torch.arange(256, dtype=torch.int64), zero, one)
 
 
 def coprime_residue_byte_codebook() -> Tensor:
@@ -325,6 +344,48 @@ class FixedBitPhaseReadout(nn.Module):
         )
 
 
+class OrthogonalRayBitReadout(nn.Module):
+    """Decode the first eight phases by projection onto orthogonal bit rays."""
+
+    def __init__(
+        self,
+        zero_ray_radians: Tensor,
+        one_ray_radians: Tensor,
+        phase_offset: int,
+    ) -> None:
+        super().__init__()
+        if zero_ray_radians.shape != (8,) or one_ray_radians.shape != (8,):
+            raise ValueError("orthogonal ray readout requires exactly eight slots")
+        separation = shortest_arc_distance(zero_ray_radians, one_ray_radians)
+        if not bool(
+            torch.allclose(separation, torch.full_like(separation, 0.5 * math.pi))
+        ):
+            raise ValueError("bit rays must be orthogonal in every slot")
+        if phase_offset < 0:
+            raise ValueError("orthogonal output phase offset must be nonnegative")
+        self.phase_offset = phase_offset
+        self.zero_ray_radians: Tensor
+        self.one_ray_radians: Tensor
+        self.register_buffer(
+            "zero_ray_radians", zero_ray_radians.detach().clone(), persistent=False
+        )
+        self.register_buffer(
+            "one_ray_radians", one_ray_radians.detach().clone(), persistent=False
+        )
+
+    def forward(self, state: HybridResidual) -> OrthogonalRayBitCoordinates:
+        output = state.phase.radians[
+            ..., self.phase_offset : self.phase_offset + 8
+        ].float()
+        if output.shape[-1] != 8:
+            raise ValueError("orthogonal output bank is outside the phase residual")
+        return OrthogonalRayBitCoordinates(
+            output,
+            self.zero_ray_radians,
+            self.one_ray_radians,
+        )
+
+
 class PurePhaseByteLanguageModel(ByteLanguageModel):
     def __init__(self, config: PurePhaseConfig, document_count: int) -> None:
         super().__init__()
@@ -336,13 +397,23 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         if banks.phase_dimensions > config.model_width:
             raise ValueError("pure-phase input banks exceed the hidden residual")
         self.latent_phase_dimensions = config.model_width - banks.phase_dimensions
+        self.output_bit_offset = config.model_width - 8
+        if self.output_bit_offset < banks.phase_dimensions:
+            raise ValueError("pure-phase model has no disjoint eight-phase output bank")
         encoding = TokenPhaseEncoding(config.token_encoding)
+        orthogonal_ray_phases: tuple[Tensor, Tensor] | None = None
         if encoding is TokenPhaseEncoding.BINARY_BITS:
             set_bit_radians: Tensor | None = quarter_turn_set_bit_phases()
             supplied_codebook = bit_phase_byte_codebook(set_bit_radians)
         elif encoding is TokenPhaseEncoding.PRIME_BINARY_BITS:
             set_bit_radians = prime_binary_set_bit_phases()
             supplied_codebook = bit_phase_byte_codebook(set_bit_radians)
+        elif encoding is TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS:
+            set_bit_radians = None
+            orthogonal_ray_phases = centered_orthogonal_bit_phases()
+            supplied_codebook = binary_phase_targets(
+                torch.arange(256, dtype=torch.int64), *orthogonal_ray_phases
+            )
         elif encoding is TokenPhaseEncoding.COPRIME_RESIDUES:
             set_bit_radians = None
             supplied_codebook = coprime_residue_byte_codebook()
@@ -360,11 +431,16 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         )
         readout_flavor = PhaseReadoutFlavor(config.readout_flavor)
         if readout_flavor is PhaseReadoutFlavor.FIXED_BIT_COORDINATES:
-            if set_bit_radians is None:
+            if orthogonal_ray_phases is not None:
+                self.decoder: (
+                    PurePhaseDecoder | FixedBitPhaseReadout | OrthogonalRayBitReadout
+                ) = OrthogonalRayBitReadout(
+                    *orthogonal_ray_phases, self.output_bit_offset
+                )
+            elif set_bit_radians is not None:
+                self.decoder = FixedBitPhaseReadout(set_bit_radians)
+            else:
                 raise ValueError("fixed bit coordinates require a bit-slot encoding")
-            self.decoder: PurePhaseDecoder | FixedBitPhaseReadout = (
-                FixedBitPhaseReadout(set_bit_radians)
-            )
         else:
             self.decoder = PurePhaseDecoder(
                 config, self.layout, self.input_embedding.token_codebook
@@ -377,6 +453,11 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
             self._scale_residual_output_initialization(
                 1.0 / math.sqrt(2 * config.layers)
             )
+        if (
+            orthogonal_ray_phases is not None
+            and config.orthogonal_output_neutral_initialization
+        ):
+            self._zero_initialize_output_bank_writes()
 
     def _initialize_euclidean(self, module: nn.Module) -> None:
         if not isinstance(module, nn.Linear):
@@ -399,6 +480,15 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
             block = cast(PurePhaseBlock, module)
             block.attention.output.weight.mul_(scale)
             block.mlp.output.weight.mul_(scale)
+
+    @torch.no_grad()
+    def _zero_initialize_output_bank_writes(self) -> None:
+        """Start the probabilistic output bank at the neutral zero angle."""
+        output_rows = slice(self.output_bit_offset, self.output_bit_offset + 8)
+        for module in self.blocks:
+            block = cast(PurePhaseBlock, module)
+            block.attention.output.weight[output_rows].zero_()
+            block.mlp.output.weight[output_rows].zero_()
 
     def forward(
         self, tokens: Tensor, position: Tensor, document: Tensor
