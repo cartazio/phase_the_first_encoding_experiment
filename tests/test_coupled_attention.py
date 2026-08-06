@@ -179,6 +179,22 @@ class CoupledPhaseScalarAttentionLaws(unittest.TestCase):
         self.assertGreater(float(phase.grad.abs().sum()), 0.0)
         self.assertGreater(float(scalar.grad.abs().sum()), 0.0)
 
+    def test_exactly_canceled_payload_has_finite_ledger_gradients(self) -> None:
+        with torch.no_grad():
+            self.layer.oriented_real_value.weight.zero_()
+        result = self.layer(self.state)
+        loss = result.increment.phase.radians.square().mean()
+        loss = loss + result.increment.scalar.values.square().mean()
+        loss = loss + result.telemetry.interference_ledger.square().mean()
+        loss.backward()
+        invalid = [
+            name
+            for name, parameter in self.layer.named_parameters()
+            if parameter.grad is not None
+            and not bool(torch.isfinite(parameter.grad).all())
+        ]
+        self.assertEqual(invalid, [])
+
     def test_output_rows_can_be_removed_independently(self) -> None:
         with torch.no_grad():
             self.layer.phase_from_phase.weight.zero_()

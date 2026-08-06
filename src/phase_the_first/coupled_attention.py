@@ -173,8 +173,12 @@ class CoupledPhaseScalarAttention(nn.Module):
     ) -> Tensor:
         """Retain what normalized complex aggregation would otherwise erase."""
         payload_mass = torch.matmul(weights, oriented_payload.abs()).mean(dim=-1)
-        resultant = torch.sqrt(
+        squared_resultant = (
             attended_real.float().square() + attended_imaginary.float().square()
+        )
+        magnitude_floor = 1.0e-6
+        resultant = (
+            torch.sqrt(squared_resultant + magnitude_floor**2) - magnitude_floor
         ).mean(dim=-1)
         canceled_mass = (payload_mass - resultant).clamp_min(0.0)
         coherence = resultant / payload_mass.clamp_min(1.0e-6)

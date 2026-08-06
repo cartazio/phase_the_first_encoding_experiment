@@ -290,7 +290,9 @@ def run(
                 loss = F.cross_entropy(decoded.total.flatten(0, 1), y.flatten())
             loss.backward()
             gradient_norm = torch.nn.utils.clip_grad_norm_(
-                raw_model.parameters(), config.grad_clip
+                raw_model.parameters(),
+                config.grad_clip,
+                error_if_nonfinite=True,
             )
             optimizer.step()
             raw_model.retract_phase_parameters_()

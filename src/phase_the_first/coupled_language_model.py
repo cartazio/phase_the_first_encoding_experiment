@@ -39,7 +39,7 @@ from .phase_scalar_hybrid import (
 )
 
 ARCHITECTURE_KEY = "coupled_phase_scalar_lm.v0"
-ARCHITECTURE_SCHEMA_VERSION = 1
+ARCHITECTURE_SCHEMA_VERSION = 2
 LEDGER_VALUES_PER_HEAD = 6
 
 
