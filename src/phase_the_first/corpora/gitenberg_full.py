@@ -9,11 +9,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import mmap
 import os
 import re
+import sqlite3
 import subprocess
-from collections.abc import Buffer, Iterator, Sequence
+import tempfile
+from collections.abc import Buffer, Generator, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import BinaryIO, Final, Protocol, cast
@@ -39,7 +43,6 @@ END_MARKER: Final = re.compile(
     r"^\*\*\*\s*END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*\s*$",
     re.IGNORECASE | re.MULTILINE,
 )
-READ_BLOCK_BYTES: Final = 1 << 20
 OVERLAP_DATABASE_NAME: Final = "content_overlap_casefold_v1.sqlite3"
 ASSEMBLY_STEM: Final = "gitenberg_english_snapshot_v1"
 
@@ -418,18 +421,35 @@ def _split_for_component(component: str, seed: int) -> str:
     return "train"
 
 
-def _copy_body(
-    source: Path, destination: BinaryIO, digest: IncrementalDigest
+@contextmanager
+def _native_overlap_snapshot(source: Path) -> Generator[Path]:
+    """Stage one consistent SQLite snapshot away from slow DrvFS random I/O."""
+    with tempfile.TemporaryDirectory(prefix="phase-gitenberg-overlap-") as directory:
+        snapshot = Path(directory) / source.name
+        with (
+            sqlite3.connect(source) as source_database,
+            sqlite3.connect(snapshot) as snapshot_database,
+        ):
+            source_database.backup(snapshot_database)
+        yield snapshot
+
+
+def _copy_body_mapped(
+    source: Path,
+    destination: mmap.mmap,
+    offset: int,
+    corpus_digest: IncrementalDigest,
 ) -> tuple[int, str]:
-    copied = 0
-    body_digest = hashlib.sha3_256()
-    with source.open("rb") as stream:
-        while block := stream.read(READ_BLOCK_BYTES):
-            destination.write(block)
-            digest.update(block)
-            body_digest.update(block)
-            copied += len(block)
-    return copied, body_digest.hexdigest()
+    size = source.stat().st_size
+    if size == 0:
+        return 0, hashlib.sha3_256().hexdigest()
+    with source.open("rb") as stream, mmap.mmap(
+        stream.fileno(), length=0, access=mmap.ACCESS_READ
+    ) as source_map:
+        destination[offset : offset + size] = source_map
+        corpus_digest.update(source_map)
+        body_sha3 = hashlib.sha3_256(source_map).hexdigest()
+    return size, body_sha3
 
 
 def assemble(catalog_root: Path, output_root: Path, *, seed: int) -> dict[str, object]:
@@ -441,7 +461,10 @@ def assemble(catalog_root: Path, output_root: Path, *, seed: int) -> dict[str, o
         raise ValueError("harvest ledger contains duplicate document keys")
     disjoint_set = DisjointSet(tuple(by_key))
     overlap_edge_count = 0
-    with ContentOverlapIndex(output_root / OVERLAP_DATABASE_NAME) as overlap:
+    with (
+        _native_overlap_snapshot(output_root / OVERLAP_DATABASE_NAME) as snapshot,
+        ContentOverlapIndex(snapshot) as overlap,
+    ):
         if overlap.document_count() != len(sources):
             raise ValueError(
                 "overlap index and harvest ledger differ; run the index stage first"
@@ -484,36 +507,45 @@ def assemble(catalog_root: Path, output_root: Path, *, seed: int) -> dict[str, o
     spans_temporary = spans_path.with_suffix(".tsv.tmp")
     corpus_digest = hashlib.sha3_256()
     offset = 0
+    corpus_bytes = sum(source.body_bytes for source in documents) + len(documents) - 1
     split_counts = {"train": 0, "val": 0, "test": 0}
     with (
-        corpus_temporary.open("wb") as corpus,
+        corpus_temporary.open("w+b") as corpus_file,
         spans_temporary.open("w", encoding="utf-8", newline="") as spans,
     ):
+        corpus_file.truncate(corpus_bytes)
         spans.write(
             "# split\tstart\tend\tdocument_id\toverlap_component\t"
             "ebook_id\tbody_sha3_256\n"
         )
-        for source in documents:
-            if offset:
-                separator = b"\n"
-                corpus.write(separator)
-                corpus_digest.update(separator)
-                offset += len(separator)
-            start = offset
-            body_path = output_root / source.body_path
-            copied, body_sha3 = _copy_body(body_path, corpus, corpus_digest)
-            if copied != source.body_bytes:
-                raise ValueError(f"body length mismatch for {source.document_key}")
-            if body_sha3 != source.body_sha3_256:
-                raise ValueError(f"body digest mismatch for {source.document_key}")
-            offset += copied
-            component = component_for[source.document_key]
-            split = _split_for_component(component, seed)
-            split_counts[split] += 1
-            spans.write(
-                f"{split}\t{start}\t{offset}\t{source.document_key}\t"
-                f"{component}\t{source.ebook_id}\t{source.body_sha3_256}\n"
-            )
+        with mmap.mmap(
+            corpus_file.fileno(), corpus_bytes, access=mmap.ACCESS_WRITE
+        ) as corpus:
+            for source in documents:
+                if offset:
+                    corpus[offset] = ord("\n")
+                    corpus_digest.update(b"\n")
+                    offset += 1
+                start = offset
+                body_path = output_root / source.body_path
+                copied, body_sha3 = _copy_body_mapped(
+                    body_path, corpus, offset, corpus_digest
+                )
+                if copied != source.body_bytes:
+                    raise ValueError(f"body length mismatch for {source.document_key}")
+                if body_sha3 != source.body_sha3_256:
+                    raise ValueError(f"body digest mismatch for {source.document_key}")
+                offset += copied
+                component = component_for[source.document_key]
+                split = _split_for_component(component, seed)
+                split_counts[split] += 1
+                spans.write(
+                    f"{split}\t{start}\t{offset}\t{source.document_key}\t"
+                    f"{component}\t{source.ebook_id}\t{source.body_sha3_256}\n"
+                )
+            corpus.flush()
+    if offset != corpus_bytes:
+        raise AssertionError("assembled corpus length differs from pre-sized mapping")
     os.replace(corpus_temporary, corpus_path)
     os.replace(spans_temporary, spans_path)
     missing_payload: dict[str, object] = {
