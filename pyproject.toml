@@ -14,6 +14,7 @@ dependencies = [
 [project.scripts]
 phase-the-first = "phase_the_first.phase_scalar_hybrid:main"
 phase-dashboard = "phase_the_first.experiment_dashboard.server:main"
+phase-overlap-index = "phase_the_first.corpora.content_overlap:main"
 
 [dependency-groups]
 dev = [
