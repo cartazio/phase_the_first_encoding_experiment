@@ -796,8 +796,8 @@ def evaluate(
     device: torch.device,
 ) -> float:
     model.eval()
-    generator_state = sampler.generator.get_state()
-    sampler.generator.manual_seed(sampler.seed)
+    sampler_state = sampler.state_dict()
+    sampler.reset()
     total = torch.zeros((), device=device)
     for _ in range(config.eval_batches):
         x, y, position, document = sampler.sample(config.batch_size)
@@ -808,7 +808,7 @@ def evaluate(
         ):
             output = model(x, position, document)
             total += F.cross_entropy(output.total.flatten(0, 1), y.flatten()).float()
-    sampler.generator.set_state(generator_state)
+    sampler.load_state_dict(sampler_state)
     model.train()
     return (total / config.eval_batches / math.log(2.0)).item()
 

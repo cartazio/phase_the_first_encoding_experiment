@@ -25,7 +25,12 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.tensorboard import SummaryWriter
 
-from .corpus_sampling import DocumentSampler, Segment, pack_corpus
+from .corpus_sampling import (
+    DocumentRunSampler,
+    DocumentSampler,
+    Segment,
+    pack_corpus,
+)
 from .coupled_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
@@ -53,7 +58,7 @@ def save_checkpoint(
     optimizer: torch.optim.Optimizer,
     step: int,
     config: CoupledConfig,
-    sampler: DocumentSampler,
+    sampler: DocumentRunSampler,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -68,7 +73,7 @@ def save_checkpoint(
             "torch_rng": torch.get_rng_state(),
             "cuda_rng": torch.cuda.get_rng_state_all(),
             "python_rng": random.getstate(),
-            "sampler_rng": sampler.generator.get_state(),
+            "sampler_state": sampler.state_dict(),
         },
         temporary,
     )
@@ -125,7 +130,14 @@ def run(
             config.seed + seed_offset,
         )
 
-    train = sampler(partitions.train, "train", 1)
+    train = DocumentRunSampler(
+        packed_corpus,
+        partitions.train,
+        "train",
+        config.sequence_length,
+        device,
+        config.seed + 1,
+    )
     iid_validation = sampler(partitions.iid_validation, "IID validation", 2)
     ood_validation = sampler(partitions.ood_validation, "OOD validation", 3)
 
@@ -152,7 +164,7 @@ def run(
         torch.set_rng_state(checkpoint["torch_rng"])
         torch.cuda.set_rng_state_all(checkpoint["cuda_rng"])
         random.setstate(checkpoint["python_rng"])
-        train.generator.set_state(checkpoint["sampler_rng"])
+        train.load_state_dict(checkpoint["sampler_state"])
     model: nn.Module = raw_model
     if config.compile_model:
         model = cast(
@@ -162,7 +174,7 @@ def run(
             ),
         )
 
-    sampler_state = train.generator.get_state()
+    sampler_state = train.state_dict()
     warmup_started = time.perf_counter()
     for _ in range(config.timing_warmup_updates):
         x, y, position, document = train.sample(config.batch_size)
@@ -179,7 +191,7 @@ def run(
         optimizer.zero_grad(set_to_none=True)
     torch.cuda.synchronize()
     warmup_seconds = time.perf_counter() - warmup_started
-    train.generator.set_state(sampler_state)
+    train.load_state_dict(sampler_state)
     torch.cuda.reset_peak_memory_stats()
 
     root = Path(__file__).resolve().parents[2]

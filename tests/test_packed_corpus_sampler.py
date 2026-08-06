@@ -7,6 +7,7 @@ import unittest
 import torch
 
 from phase_the_first.corpus_sampling import (
+    DocumentRunSampler,
     DocumentSampler,
     Segment,
     pack_corpus,
@@ -37,6 +38,25 @@ class PackedCorpusSamplerLaws(unittest.TestCase):
                 corpus_start + position[row, 0] : corpus_start + position[row, 0] + 8
             ].long()
             torch.testing.assert_close(x[row], expected)
+
+    def test_document_runs_are_consecutive_and_exactly_resumable(self) -> None:
+        corpus_bytes = bytes(range(100)) + bytes(range(100, 200))
+        packed = pack_corpus(corpus_bytes, torch.device("cpu"))
+        segments = [Segment(0, 100, 0, 0), Segment(100, 200, 1, 0)]
+        sampler = DocumentRunSampler(
+            packed, segments, "runs", 8, torch.device("cpu"), seed=91
+        )
+        first = sampler.sample(2)
+        second = sampler.sample(2)
+        torch.testing.assert_close(second[2][:, 0], first[2][:, 0] + 8)
+        torch.testing.assert_close(second[3], first[3])
+
+        saved = sampler.state_dict()
+        expected = sampler.sample(2)
+        sampler.load_state_dict(saved)
+        replayed = sampler.sample(2)
+        for expected_tensor, replayed_tensor in zip(expected, replayed, strict=True):
+            torch.testing.assert_close(replayed_tensor, expected_tensor)
 
 
 if __name__ == "__main__":
