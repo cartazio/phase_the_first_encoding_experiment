@@ -20,6 +20,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from .byte_language_model import ByteLanguageModel
 from .coupled_attention import (
     AttentionPathTreatment,
     CoupledPhaseScalarAttention,
@@ -151,7 +152,7 @@ class CoupledPhaseScalarBlock(nn.Module):
         return state, telemetry
 
 
-class CoupledPhaseScalarByteLanguageModel(nn.Module):
+class CoupledPhaseScalarByteLanguageModel(ByteLanguageModel):
     """Fixed phase input, coupled blocks, and mixed phase/scalar decoder."""
 
     def __init__(self, config: CoupledConfig, document_count: int) -> None:

@@ -15,8 +15,9 @@ import math
 import os
 import random
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
@@ -25,6 +26,7 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.tensorboard import SummaryWriter
 
+from .byte_language_model import ByteLanguageModel
 from .corpus_sampling import (
     DocumentRunSampler,
     DocumentSampler,
@@ -58,20 +60,43 @@ DEFAULT_TRAINING_HEARTBEAT_INTERVAL = 100
 DEFAULT_VALIDATION_INTERVAL = 1_000
 
 
+@dataclass(frozen=True)
+class TrainingArchitecture:
+    key: str
+    schema_version: int
+    model_factory: Callable[[CoupledConfig, int], ByteLanguageModel]
+    attention: str
+    nonlinearity: str
+    decoder: str
+    source_path: Path
+
+
+COUPLED_ARCHITECTURE = TrainingArchitecture(
+    ARCHITECTURE_KEY,
+    ARCHITECTURE_SCHEMA_VERSION,
+    CoupledPhaseScalarByteLanguageModel,
+    "dual_router_four_typed_writes",
+    "shared_observation_dual_typed_swiglu",
+    "phase_prototype_plus_scalar_linear",
+    Path(__file__).resolve().with_name("coupled_language_model.py"),
+)
+
+
 def save_checkpoint(
     path: Path,
-    model: CoupledPhaseScalarByteLanguageModel,
+    model: ByteLanguageModel,
     optimizer: torch.optim.Optimizer,
     step: int,
     config: CoupledConfig,
     sampler: DocumentRunSampler,
+    architecture: TrainingArchitecture,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     torch.save(
         {
-            "architecture_key": ARCHITECTURE_KEY,
-            "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+            "architecture_key": architecture.key,
+            "architecture_schema_version": architecture.schema_version,
             "config": asdict(config),
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
@@ -95,6 +120,7 @@ def run(
     resume_path: Path | None = None,
     training_heartbeat_interval: int = DEFAULT_TRAINING_HEARTBEAT_INTERVAL,
     validation_interval: int = DEFAULT_VALIDATION_INTERVAL,
+    architecture: TrainingArchitecture = COUPLED_ARCHITECTURE,
 ) -> None:
     if training_heartbeat_interval < 1:
         raise ValueError("training heartbeat interval must be positive")
@@ -153,7 +179,7 @@ def run(
     iid_validation = sampler(partitions.iid_validation, "IID validation", 2)
     ood_validation = sampler(partitions.ood_validation, "OOD validation", 3)
 
-    raw_model = CoupledPhaseScalarByteLanguageModel(config, len(spans)).to(device)
+    raw_model = architecture.model_factory(config, len(spans)).to(device)
     optimizer = torch.optim.AdamW(
         optimizer_parameter_groups(raw_model, config.weight_decay),
         lr=config.learning_rate,
@@ -163,9 +189,9 @@ def run(
     first_step = 0
     if resume_path is not None:
         checkpoint = torch.load(resume_path, map_location="cpu", weights_only=False)
-        if checkpoint.get("architecture_key") != ARCHITECTURE_KEY:
+        if checkpoint.get("architecture_key") != architecture.key:
             raise ValueError("checkpoint belongs to a different architecture")
-        if checkpoint.get("architecture_schema_version") != ARCHITECTURE_SCHEMA_VERSION:
+        if checkpoint.get("architecture_schema_version") != architecture.schema_version:
             raise ValueError("checkpoint architecture schema differs")
         if checkpoint.get("config") != asdict(config):
             raise ValueError("resume config differs from checkpoint config")
@@ -211,14 +237,14 @@ def run(
     parameter_count = sum(parameter.numel() for parameter in raw_model.parameters())
     metadata = {
         "event": "start",
-        "architecture_key": ARCHITECTURE_KEY,
-        "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+        "architecture_key": architecture.key,
+        "architecture_schema_version": architecture.schema_version,
         "config": asdict(config),
         "parameters": parameter_count,
         "phase_dimensions": raw_model.layout.phase_dimensions,
         "scalar_dimensions": raw_model.layout.scalar_dimensions,
         "input_bank_layout": asdict(raw_model.layout.banks),
-        "attention": "dual_router_four_typed_writes",
+        "attention": architecture.attention,
         "interference_ledger": [
             "payload_mass",
             "resultant",
@@ -227,14 +253,14 @@ def run(
             "routing_entropy",
             "log_mean_exp_score",
         ],
-        "nonlinearity": "shared_observation_dual_typed_swiglu",
-        "decoder": "phase_prototype_plus_scalar_linear",
+        "nonlinearity": architecture.nonlinearity,
+        "decoder": architecture.decoder,
         "parameter_groups_and_regularizers": parameter_group_record(
             raw_model, config.weight_decay
         ),
         "git_commit": git_commit,
         "dirty_worktree_fingerprint": dirty_fingerprint,
-        "source_content_hash": file_sha3_256(Path(__file__).resolve()),
+        "source_content_hash": file_sha3_256(architecture.source_path),
         "corpus_content_hash": file_sha3_256(corpus_path),
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
@@ -391,6 +417,7 @@ def run(
                     completed,
                     config,
                     train,
+                    architecture,
                 )
                 checkpoint_record = {
                     "event": "checkpoint",

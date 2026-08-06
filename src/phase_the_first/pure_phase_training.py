@@ -1,0 +1,111 @@
+"""Runner for matched pure-phase treatments of the coupled phase router."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from .coupled_language_model import CoupledConfig
+from .coupled_training import TrainingArchitecture, run
+from .phase_scalar_hybrid import InitializationFlavor
+from .pure_phase_language_model import (
+    ARCHITECTURE_KEY,
+    ARCHITECTURE_SCHEMA_VERSION,
+    PurePhaseByteLanguageModel,
+    PurePhaseConfig,
+    TokenPhaseEncoding,
+)
+
+
+def build_model(
+    config: CoupledConfig, document_count: int
+) -> PurePhaseByteLanguageModel:
+    if not isinstance(config, PurePhaseConfig):
+        raise TypeError("pure-phase architecture requires PurePhaseConfig")
+    return PurePhaseByteLanguageModel(config, document_count)
+
+
+ARCHITECTURE = TrainingArchitecture(
+    ARCHITECTURE_KEY,
+    ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "phase_router_oriented_payload",
+    "phase_observation_typed_swiglu",
+    "phase_prototype",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--token-encoding",
+        choices=tuple(encoding.value for encoding in TokenPhaseEncoding),
+        required=True,
+    )
+    parser.add_argument("--steps", type=int, default=10_000)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--sequence-length", type=int, default=256)
+    parser.add_argument("--seed", type=int, default=1_847_293_651)
+    parser.add_argument("--eval-batches", type=int, default=16)
+    parser.add_argument("--warmup-steps", type=int, default=500)
+    parser.add_argument("--training-heartbeat-interval", type=int, default=100)
+    parser.add_argument("--validation-interval", type=int, default=1_000)
+    parser.add_argument("--intermediates-per-doubling", type=int, default=3)
+    parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument(
+        "--initialization",
+        choices=tuple(flavor.value for flavor in InitializationFlavor),
+        default=InitializationFlavor.WILD.value,
+    )
+    parser.add_argument("--corpus", type=Path)
+    parser.add_argument("--spans", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--tensorboard-dir", type=Path)
+    parser.add_argument("--resume", type=Path)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = arguments()
+    root = Path(__file__).resolve().parents[2]
+    config = PurePhaseConfig(
+        token_encoding=args.token_encoding,
+        steps=args.steps,
+        batch_size=args.batch_size,
+        sequence_length=args.sequence_length,
+        seed=args.seed,
+        eval_batches=args.eval_batches,
+        warmup_steps=args.warmup_steps,
+        intermediates_per_doubling=args.intermediates_per_doubling,
+        compile_model=not args.no_compile,
+        initialization=args.initialization,
+    )
+    corpus = args.corpus or (
+        root / "data" / "training_corpora" / "gitenberg_math_scifi_v1.bin"
+    )
+    spans = args.spans or (
+        root
+        / "data"
+        / "training_corpora"
+        / "gitenberg_math_scifi_v1_spans.tsv"
+    )
+    output = args.output or (
+        root / "logs" / f"pure_phase_l4_{args.token_encoding}_10k.jsonl"
+    )
+    tensorboard = args.tensorboard_dir or root / "runs" / output.stem
+    run(
+        config,
+        corpus,
+        spans,
+        output,
+        tensorboard,
+        args.resume,
+        training_heartbeat_interval=args.training_heartbeat_interval,
+        validation_interval=args.validation_interval,
+        architecture=ARCHITECTURE,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -124,17 +124,28 @@ class PhaseInputEmbedding(nn.Module):
     provenance_periods: Tensor
 
     def __init__(
-        self, config: Config, layout: ResidualLayout, document_count: int
+        self,
+        config: Config,
+        layout: ResidualLayout,
+        document_count: int,
+        *,
+        token_codebook: Tensor | None = None,
     ) -> None:
         super().__init__()
         banks = layout.banks
-        token_codebook = gauge_hemisphere_maximin_codebook(
-            256,
-            banks.token_identity,
-            config.seed + 101,
-            config.packing_candidate_factor,
-            config.packing_hemisphere_margin,
-        )
+        if token_codebook is None:
+            token_codebook = gauge_hemisphere_maximin_codebook(
+                256,
+                banks.token_identity,
+                config.seed + 101,
+                config.packing_candidate_factor,
+                config.packing_hemisphere_margin,
+            )
+        expected_shape = (256, banks.token_identity)
+        if token_codebook.shape != expected_shape:
+            raise ValueError(
+                f"token codebook shape must be {expected_shape}, got {token_codebook.shape}"
+            )
         self.register_buffer("token_codebook", token_codebook)
         self.token_codebook_hash = tensor_content_hash(token_codebook)
         self.token_minimum_chordal_distance = minimum_off_diagonal_distance(
