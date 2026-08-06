@@ -41,6 +41,7 @@ END_MARKER: Final = re.compile(
 )
 READ_BLOCK_BYTES: Final = 1 << 20
 OVERLAP_DATABASE_NAME: Final = "content_overlap_casefold_v1.sqlite3"
+ASSEMBLY_STEM: Final = "gitenberg_english_snapshot_v1"
 
 
 @dataclass(frozen=True)
@@ -371,19 +372,36 @@ def harvest(
 
 def index_existing(output_root: Path) -> dict[str, object]:
     sources = load_harvested_sources(output_root / "harvest.jsonl")
+    expected = {source.document_key: source for source in sources}
+    if len(expected) != len(sources):
+        raise ValueError("harvest ledger contains duplicate document keys")
     with ContentOverlapIndex(output_root / OVERLAP_DATABASE_NAME) as overlap:
-        for ordinal, source in enumerate(sources, start=1):
+        existing = set(overlap.document_keys())
+        removed = sorted(existing - expected.keys())
+        for document_key in removed:
+            if not overlap.remove_document(document_key):
+                raise AssertionError("overlap document disappeared during reconcile")
+        missing = [source for key, source in expected.items() if key not in existing]
+        for ordinal, source in enumerate(missing, start=1):
             path = output_root / source.body_path
             overlap.index_document(source.document_key, path.read_bytes())
-            if ordinal % 100 == 0 or ordinal == len(sources):
+            if ordinal % 100 == 0 or ordinal == len(missing):
                 print(
                     json.dumps(
-                        {"event": "overlap_index_progress", "indexed": ordinal},
+                        {
+                            "event": "overlap_index_progress",
+                            "indexed": ordinal,
+                            "missing": len(missing),
+                        },
                         sort_keys=True,
                     ),
                     flush=True,
                 )
-        return {"documents": overlap.document_count()}
+        return {
+            "documents": overlap.document_count(),
+            "added": len(missing),
+            "removed": len(removed),
+        }
 
 
 def _split_for_component(component: str, seed: int) -> str:
@@ -414,7 +432,7 @@ def _copy_body(
     return copied, body_digest.hexdigest()
 
 
-def assemble(output_root: Path, *, seed: int) -> dict[str, object]:
+def assemble(catalog_root: Path, output_root: Path, *, seed: int) -> dict[str, object]:
     sources = load_harvested_sources(output_root / "harvest.jsonl")
     if not sources:
         raise ValueError("harvest ledger is empty")
@@ -443,9 +461,25 @@ def assemble(output_root: Path, *, seed: int) -> dict[str, object]:
         key: component for component, members in components.items() for key in members
     }
 
-    corpus_path = output_root / "gitenberg_english_v1.bin"
-    spans_path = output_root / "gitenberg_english_v1_spans.tsv"
-    manifest_path = output_root / "gitenberg_english_v1_manifest.json"
+    books, _, catalog_digest, collision_count = selected_books_and_repositories(
+        catalog_root
+    )
+    harvested_ebook_ids = {source.ebook_id for source in sources}
+    missing_ebook_ids = sorted(
+        book.ebook_id for book in books if book.ebook_id not in harvested_ebook_ids
+    )
+    failure_ids: set[int] = set()
+    failures_path = output_root / "failures.jsonl"
+    if failures_path.exists():
+        for line in failures_path.read_text(encoding="utf-8").splitlines():
+            if line:
+                failure_ids.add(_required_integer(_json_object(line), "ebook_id"))
+    unresolved_failure_ids = sorted(failure_ids.intersection(missing_ebook_ids))
+
+    corpus_path = output_root / f"{ASSEMBLY_STEM}.bin"
+    spans_path = output_root / f"{ASSEMBLY_STEM}_spans.tsv"
+    manifest_path = output_root / f"{ASSEMBLY_STEM}_manifest.json"
+    missing_path = output_root / f"{ASSEMBLY_STEM}_missing_ids.json"
     corpus_temporary = corpus_path.with_suffix(".bin.tmp")
     spans_temporary = spans_path.with_suffix(".tsv.tmp")
     corpus_digest = hashlib.sha3_256()
@@ -482,22 +516,67 @@ def assemble(output_root: Path, *, seed: int) -> dict[str, object]:
             )
     os.replace(corpus_temporary, corpus_path)
     os.replace(spans_temporary, spans_path)
+    missing_payload: dict[str, object] = {
+        "schema": "gitenberg_english_missing_ids.v1",
+        "eligible_books": len(books),
+        "harvested_books": len(harvested_ebook_ids),
+        "missing_ebook_ids": missing_ebook_ids,
+        "unresolved_failure_ids": unresolved_failure_ids,
+    }
+    write_atomic(
+        missing_path,
+        (json.dumps(missing_payload, indent=2, sort_keys=True) + "\n").encode(),
+    )
     manifest: dict[str, object] = {
-        "schema": "gitenberg_english_training_corpus.v1",
+        "schema": "gitenberg_english_snapshot_training_corpus.v1",
         "seed": seed,
+        "snapshot_status": "complete" if not missing_ebook_ids else "partial",
+        "catalog_sha256": catalog_digest,
+        "eligible_books": len(books),
+        "ambiguous_repository_ids_excluded": collision_count,
         "harvest_records": len(sources),
+        "harvest_completion_fraction": len(harvested_ebook_ids) / len(books),
+        "missing_ebook_ids": len(missing_ebook_ids),
+        "unresolved_failure_ids": len(unresolved_failure_ids),
+        "missing_ids_file": missing_path.name,
+        "missing_ids_sha3_256": hashlib.sha3_256(missing_path.read_bytes()).hexdigest(),
+        "harvest_ledger_sha3_256": hashlib.sha3_256(
+            (output_root / "harvest.jsonl").read_bytes()
+        ).hexdigest(),
         "exact_duplicate_records_removed": len(sources) - len(documents),
         "documents": len(documents),
         "bytes": offset,
         "overlap_edges": overlap_edge_count,
         "overlap_components": len(components),
         "split_counts": split_counts,
+        "corpus_file": corpus_path.name,
         "corpus_sha3_256": corpus_digest.hexdigest(),
+        "spans_file": spans_path.name,
         "spans_sha3_256": hashlib.sha3_256(spans_path.read_bytes()).hexdigest(),
     }
     write_atomic(
         manifest_path,
         (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(),
+    )
+    write_atomic(
+        output_root / "harvest_state.json",
+        (
+            json.dumps(
+                {
+                    "schema": "gitenberg_english_frozen_harvest.v1",
+                    "status": "frozen_for_snapshot_v1",
+                    "catalog_sha256": catalog_digest,
+                    "eligible_books": len(books),
+                    "harvested_books": len(harvested_ebook_ids),
+                    "missing_ebook_ids": len(missing_ebook_ids),
+                    "unresolved_failure_ids": len(unresolved_failure_ids),
+                    "ambiguous_repository_ids_excluded": collision_count,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        ).encode(),
     )
     return manifest
 
@@ -538,7 +617,7 @@ def main() -> None:
     elif arguments.command == "index":
         result = index_existing(output_root)
     elif arguments.command == "assemble":
-        result = assemble(output_root, seed=int(arguments.seed))
+        result = assemble(catalog_root, output_root, seed=int(arguments.seed))
     else:
         raise AssertionError(arguments.command)
     print(json.dumps(result, indent=2, sort_keys=True))

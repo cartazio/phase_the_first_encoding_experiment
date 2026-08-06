@@ -27,4 +27,5 @@ env UV_LINK_MODE=copy uv run phase-gitenberg-full harvest --workers $workers \
     >>"$stdout_log" 2>>"$stderr_log"
 set -l exit_code $status
 printf 'exited code=%s pid=%s\n' $exit_code $fish_pid >"$status_file"
+rm -f "$pid_file"
 exit $exit_code

@@ -360,6 +360,25 @@ class ContentOverlapIndex:
             raise AssertionError("SQLite did not return a document count")
         return int(row[0])
 
+    def document_keys(self) -> tuple[str, ...]:
+        return tuple(
+            str(row[0])
+            for row in self.connection.execute(
+                "SELECT document_key FROM documents ORDER BY document_key"
+            )
+        )
+
+    def remove_document(self, document_key: str) -> bool:
+        """Remove one derived fingerprint document and repair chunk frequencies."""
+        row = self.connection.execute(
+            "SELECT id FROM documents WHERE document_key = ?", (document_key,)
+        ).fetchone()
+        if row is None:
+            return False
+        with self.connection:
+            self._remove_document(int(row[0]))
+        return True
+
     def overlap_candidates(
         self,
         document_key: str,

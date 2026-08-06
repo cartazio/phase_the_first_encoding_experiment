@@ -126,9 +126,16 @@ Under `data/gitenberg_full/`:
 - `content_overlap_casefold_v1.sqlite3`: derived flag fingerprints, chunks,
   occurrences, and frequencies;
 - `harvest_state.json`: latest measured acquisition state;
-- `gitenberg_english_v1.bin`: streamed training corpus;
-- `gitenberg_english_v1_spans.tsv`: split and provenance coordinates;
-- `gitenberg_english_v1_manifest.json`: counts and output SHA3 digests.
+- `gitenberg_english_snapshot_v1.bin`: frozen streamed training corpus;
+- `gitenberg_english_snapshot_v1_spans.tsv`: split and provenance coordinates;
+- `gitenberg_english_snapshot_v1_manifest.json`: counts, source completion, and
+  output SHA3 digests;
+- `gitenberg_english_snapshot_v1_missing_ids.json`: explicit unharvested and
+  unresolved-failure IDs available for a later snapshot.
+
+The snapshot name is deliberate: assembly may freeze a useful partial harvest
+without pretending the remaining eligible books were acquired. The manifest
+records the completion fraction and binds the exact append-only harvest ledger.
 
 The Git clone cache remains under `data/gitenberg_shelves/repositories/` so the
 historical shelf corpus and the full-English pipeline share source objects.
