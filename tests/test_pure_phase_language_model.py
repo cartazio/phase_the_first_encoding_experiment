@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import math
 import unittest
 
 import torch
 import torch.nn.functional as F
 
+from phase_the_first.geometry import Phase, retract_phase
 from phase_the_first.pure_phase_language_model import (
+    PurePhaseAttention,
+    PurePhaseBlock,
     PurePhaseByteLanguageModel,
     PurePhaseConfig,
     TokenPhaseEncoding,
@@ -27,6 +31,39 @@ class CoprimeResidueCodebookLaws(unittest.TestCase):
 
 
 class PurePhaseLanguageModelLaws(unittest.TestCase):
+    def test_attention_phase_write_is_not_interval_capped(self) -> None:
+        attention = PurePhaseAttention(phase_dimensions=1, heads=1)
+        with torch.no_grad():
+            attention.qkv_turn.weight.zero_()
+            attention.qkv_turn.bias.zero_()
+            attention.oriented_real_value.weight.zero_()
+            attention.oriented_real_value.weight[0, 1] = 2.0
+            attention.output.weight.zero_()
+            attention.output.weight[0, 0] = 1.0
+
+        result = attention(Phase(torch.zeros(1, 1, 1)))
+        torch.testing.assert_close(result.increment, torch.tensor([[[2.0]]]))
+        self.assertGreater(result.increment.item(), math.pi / 8.0)
+
+    def test_mlp_phase_write_is_not_interval_capped(self) -> None:
+        config = PurePhaseConfig(
+            model_width=1,
+            heads=1,
+            phase_hidden_dimensions=1,
+        )
+        block = PurePhaseBlock(config)
+        with torch.no_grad():
+            for parameter in block.attention.parameters():
+                parameter.zero_()
+            block.mlp.gate_value.weight.zero_()
+            block.mlp.gate_value.bias[:] = torch.tensor((10.0, 1.0))
+            block.mlp.output.weight.fill_(1.0)
+
+        result = block(Phase(torch.zeros(1, 1, 1)))
+        raw_increment = torch.nn.functional.silu(torch.tensor(10.0))
+        expected = retract_phase(Phase(raw_increment.reshape(1, 1, 1)))
+        torch.testing.assert_close(result.radians, expected.radians)
+
     def test_both_encodings_have_finite_forward_backward_without_scalar_state(self) -> None:
         for encoding in TokenPhaseEncoding:
             with self.subTest(encoding=encoding.value):

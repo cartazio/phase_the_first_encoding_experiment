@@ -5,6 +5,15 @@
 
 set experiment_dir (path resolve (dirname (status filename)))
 set repository_root (path resolve $experiment_dir/../../..)
+if test (count $argv) -gt 0
+    set launch_stamp $argv[1]
+else
+    set launch_stamp (env TZ=America/New_York date +%Y%m%dT%H%M%SNYC)
+end
+if not string match --quiet --regex '^\d{8}T\d{6}NYC$' $launch_stamp
+    echo "launch stamp must have form YYYYMMDDTHHMMSSNYC" >&2
+    exit 2
+end
 cd $repository_root; or exit $status
 
 function run_treatment --argument-names encoding run_name
@@ -39,9 +48,9 @@ end
 
 run_treatment \
     maximin \
-    pure_phase_coupled_l4_p256_tok8_maximin_b32_s256_seed1847293651_10k
+    pure_phase_coupled_uncapped_l4_p256_tok8_maximin_b32_s256_seed1847293651_10k_$launch_stamp
 or exit $status
 
 run_treatment \
     coprime_residues \
-    pure_phase_coupled_l4_p256_tok8_coprime_residues_b32_s256_seed1847293651_10k
+    pure_phase_coupled_uncapped_l4_p256_tok8_coprime_residues_b32_s256_seed1847293651_10k_$launch_stamp

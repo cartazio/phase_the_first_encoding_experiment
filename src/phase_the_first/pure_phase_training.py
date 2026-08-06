@@ -29,8 +29,8 @@ ARCHITECTURE = TrainingArchitecture(
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
     build_model,
-    "phase_router_oriented_payload",
-    "phase_observation_typed_swiglu",
+    "phase_router_oriented_payload_uncapped_rotations",
+    "phase_observation_typed_swiglu_uncapped_rotations",
     "phase_prototype",
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )

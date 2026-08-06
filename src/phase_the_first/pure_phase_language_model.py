@@ -86,8 +86,6 @@ class PurePhaseAttention(nn.Module):
         self,
         phase_dimensions: int,
         heads: int,
-        *,
-        max_phase_step: float,
     ) -> None:
         super().__init__()
         if phase_dimensions < 1 or phase_dimensions % heads:
@@ -95,7 +93,6 @@ class PurePhaseAttention(nn.Module):
         self.phase_dimensions = phase_dimensions
         self.heads = heads
         self.head_dimensions = phase_dimensions // heads
-        self.max_phase_step = max_phase_step
         observation_dimensions = 2 * phase_dimensions
         self.qkv_turn = nn.Linear(observation_dimensions, 3 * phase_dimensions)
         self.oriented_real_value = nn.Linear(
@@ -123,9 +120,12 @@ class PurePhaseAttention(nn.Module):
         features = observation.features()
         q_turn, k_turn, v_turn = self.qkv_turn(features).chunk(3, dim=-1)
         base = phase.radians.float()
-        query = base + math.pi * torch.tanh(q_turn.float())
-        key = base + math.pi * torch.tanh(k_turn.float())
-        value = base + math.pi * torch.tanh(v_turn.float())
+        # These are angles, not Euclidean residual coordinates. Their sine/cosine
+        # observations already quotient by full turns, so no interval cap belongs
+        # in the learned layer law.
+        query = base + q_turn.float()
+        key = base + k_turn.float()
+        value = base + v_turn.float()
 
         query_cosine = self._heads(torch.cos(query))
         query_sine = self._heads(torch.sin(query))
@@ -150,7 +150,7 @@ class PurePhaseAttention(nn.Module):
             return values.transpose(1, 2).reshape(batch, length, self.phase_dimensions)
 
         source = torch.cat((join(parallel), join(transverse)), dim=-1)
-        increment = self.max_phase_step * torch.tanh(self.output(source).float())
+        increment = self.output(source).float()
 
         payload_mass = torch.matmul(weights, payload.abs()).mean(dim=-1)
         magnitude_floor = 1.0e-6
@@ -190,13 +190,11 @@ class PurePhaseBlock(nn.Module):
         self.attention = PurePhaseAttention(
             phase_dimensions,
             config.heads,
-            max_phase_step=config.phase_attention_max_step,
         )
         features = 2 * phase_dimensions + config.heads * LEDGER_VALUES_PER_HEAD
         self.mlp = TypedSwiGLU(
             features, config.phase_hidden_dimensions, phase_dimensions
         )
-        self.max_mlp_step = config.phase_mlp_max_step
 
     def forward(self, phase: Phase) -> Phase:
         attended = self.attention(phase)
@@ -204,7 +202,7 @@ class PurePhaseBlock(nn.Module):
         observation = observe_phase(phase)
         ledger = attended.telemetry.interference_ledger.flatten(start_dim=-2)
         features = torch.cat((observation.sine, observation.cosine, ledger), dim=-1)
-        increment = self.max_mlp_step * torch.tanh(self.mlp(features).float())
+        increment = self.mlp(features).float()
         return retract_phase(Phase(phase.radians + increment))
 
 
