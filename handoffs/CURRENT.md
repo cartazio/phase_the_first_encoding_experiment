@@ -109,6 +109,12 @@ The new pipeline:
 The ten-book end-to-end smoke succeeded 10/10, then reran with zero new work.
 It assembled 2,868,194 bytes with an 8/1/1 split and verified output digests.
 
+The full 36,140-book harvest is active with 16 workers. Read live identity and
+state from `data/gitenberg_full/full_harvest.pid` and
+`data/gitenberg_full/full_harvest.status`; progress and errors append to the
+adjacent `full_harvest.stdout.jsonl` and `full_harvest.stderr.log`. Do not infer
+liveness from this prose—verify the recorded PID.
+
 Expected full normalized text is presently 4–12 GiB. The range is deliberately
 wide until the full book-length distribution is measured. Shallow Git clones,
 not the assembled text, should dominate storage.
