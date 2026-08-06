@@ -76,9 +76,9 @@ validation_ood_exact_byte_accuracy = 0.4256896973
 
 [[combination]]
 id = "pure_phase_prime_binary_fixed_l8_depth_scaled"
-status = "active"
-observation = "Requested prime-fraction-per-bit coordinate treatment is training; no outcome label yet."
-next_move = "Record its checkpoint trajectory and classify from actual validation behavior."
+status = "working_but_dominated"
+observation = "Stable and learns, but needs about 10k updates to match the quarter-turn treatment at 5k; reduced within-slot angular separation appears to hurt conditioning."
+next_move = "Supersede with centered orthogonal rays at minus/plus pi over four."
 
 [combination.components]
 architecture = "pure_phase_coupled"
@@ -99,9 +99,9 @@ validation_ood_exact_byte_accuracy = 0.0086669922
 
 [[combination.evidence]]
 run = "prime_binary_bits__depth_scaled__l8__10000step__fixed_arc_l1__seed1847293651__2026-08-06_11-43-54_NYC"
-step = 1000
-targets_seen = 8192000
-validation_iid_soft_hamming = 2.5266969204
-validation_iid_bit_error_rate = 0.2491922379
-validation_iid_exact_byte_accuracy = 0.0766448975
-validation_ood_exact_byte_accuracy = 0.0743103027
+step = 10000
+targets_seen = 81920000
+validation_iid_soft_hamming = 1.3662887812
+validation_iid_bit_error_rate = 0.1636343002
+validation_iid_exact_byte_accuracy = 0.3976516724
+validation_ood_exact_byte_accuracy = 0.4181365967
