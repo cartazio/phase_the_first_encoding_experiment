@@ -1,0 +1,107 @@
+schema_version = 1
+
+# Human- and machine-readable index of observed mechanism combinations.
+# Journals remain the measurement source of truth. Status is a search decision,
+# not a claim of statistical significance. Add evidence; do not rewrite it.
+
+[[combination]]
+id = "pure_phase_binary_fixed_l4_xavier"
+status = "promising"
+observation = "Learned cleanly through 10k; useful exact-byte recovery and no late collapse."
+next_move = "Keep as a known-working construction; ablate only for a live mechanism question."
+
+[combination.components]
+architecture = "pure_phase_coupled"
+token_encoding = "binary_bits"
+readout = "fixed_bit_coordinates"
+objective = "mean_shorter_arc_l1"
+layers = 4
+residual_output_initialization = "xavier"
+
+[[combination.evidence]]
+run = "pure_phase_fixed_bit_coordinates_short_arc_l1_l4_p256_tok8_b32_s256_seed1847293651_10000_20260806T100628NYC"
+step = 10000
+targets_seen = 81920000
+validation_iid_soft_hamming = 1.3897634745
+validation_iid_bit_error_rate = 0.1669845581
+validation_iid_exact_byte_accuracy = 0.3863296509
+validation_ood_exact_byte_accuracy = 0.4059906006
+
+[[combination]]
+id = "pure_phase_binary_fixed_l8_xavier"
+status = "failed"
+observation = "Unscaled eight-layer residual outputs produced large gradients and nearly zero exact-byte recovery at 10k."
+next_move = "Retired as an unconditional construction; depth-scaled initialization supersedes it."
+
+[combination.components]
+architecture = "pure_phase_coupled"
+token_encoding = "binary_bits"
+readout = "fixed_bit_coordinates"
+objective = "mean_shorter_arc_l1"
+layers = 8
+residual_output_initialization = "xavier"
+
+[[combination.evidence]]
+run = "pure_phase_fixed_bit_coordinates_short_arc_l1_l8_p256_tok8_b32_s256_seed1847293651_10000_20260806T104645NYC"
+step = 10000
+targets_seen = 81920000
+validation_iid_soft_hamming = 2.2404129505
+validation_iid_bit_error_rate = 0.2756576538
+validation_iid_exact_byte_accuracy = 0.0008087158
+validation_ood_exact_byte_accuracy = 0.0010147095
+training_gradient_norm = 1186.2628173828
+
+[[combination]]
+id = "pure_phase_binary_fixed_l8_depth_scaled"
+status = "promising"
+observation = "Depth scaling repaired the eight-layer failure; the interrupted run exceeded the completed L4 exact-byte measurements by step 5k."
+next_move = "Preserve as a working ingredient. Resume or extend only when useful to the next design question."
+
+[combination.components]
+architecture = "pure_phase_coupled"
+token_encoding = "binary_bits"
+readout = "fixed_bit_coordinates"
+objective = "mean_shorter_arc_l1"
+layers = 8
+residual_output_initialization = "depth_scaled_xavier"
+
+[[combination.evidence]]
+run = "binary_bits__depth_scaled__l8__10000step__fixed_arc_l1__seed1847293651__2026-08-06_11-23-29_NYC"
+step = 5000
+targets_seen = 40960000
+validation_iid_soft_hamming = 1.3656299114
+validation_iid_bit_error_rate = 0.1635503769
+validation_iid_exact_byte_accuracy = 0.4033660889
+validation_ood_exact_byte_accuracy = 0.4256896973
+
+[[combination]]
+id = "pure_phase_prime_binary_fixed_l8_depth_scaled"
+status = "active"
+observation = "Requested prime-fraction-per-bit coordinate treatment is training; no outcome label yet."
+next_move = "Record its checkpoint trajectory and classify from actual validation behavior."
+
+[combination.components]
+architecture = "pure_phase_coupled"
+token_encoding = "prime_binary_bits"
+readout = "fixed_bit_coordinates"
+objective = "mean_shorter_arc_l1"
+layers = 8
+residual_output_initialization = "depth_scaled_xavier"
+
+[[combination.evidence]]
+run = "prime_binary_bits__depth_scaled__l8__100step__fixed_arc_l1__seed1847293651__2026-08-06_11-20-00_NYC"
+step = 100
+targets_seen = 819200
+validation_iid_soft_hamming = 4.5536642075
+validation_iid_bit_error_rate = 0.4131393433
+validation_iid_exact_byte_accuracy = 0.0051879883
+validation_ood_exact_byte_accuracy = 0.0086669922
+
+[[combination.evidence]]
+run = "prime_binary_bits__depth_scaled__l8__10000step__fixed_arc_l1__seed1847293651__2026-08-06_11-43-54_NYC"
+step = 1000
+targets_seen = 8192000
+validation_iid_soft_hamming = 2.5266969204
+validation_iid_bit_error_rate = 0.2491922379
+validation_iid_exact_byte_accuracy = 0.0766448975
+validation_ood_exact_byte_accuracy = 0.0743103027

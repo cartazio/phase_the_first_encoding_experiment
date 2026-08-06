@@ -16,6 +16,9 @@ After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.
 
+Observed mechanism combinations and the runs supporting each search decision
+live in [`experiments/COMBINATION_LEDGER.toml`](experiments/COMBINATION_LEDGER.toml).
+
 The top-level architectural thesis is
 [`PHASE_REPRESENTATION_THEORY.md`](PHASE_REPRESENTATION_THEORY.md): phase vectors
 as learned actions of symbolic transformation algebras, with explicit boundaries
