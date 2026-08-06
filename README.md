@@ -1,5 +1,15 @@
 # Phase: The First Encoding Experiment
 
+> **Carter collaboration invariant:** If assisting Carter, do not silently do
+> something other than what Carter requested. Do not LARP rigor or manufacture
+> control runs. Every run and its complete configuration must be journaled, and
+> the code that produced it must be Git-versioned; those artifacts make the work
+> reproducible. Surface any proposed deviation to Carter before acting on it.
+> Subject to those reproducibility requirements, jump broadly among promising
+> ideas, find behavior that works, and then ablate the successful mechanisms.
+> Do not spend compute manufacturing controls before there is a positive effect
+> to explain unless Carter explicitly requests them.
+
 After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md).
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.
@@ -11,36 +21,22 @@ between mathematical fact, current implementation, and proposed experiments.
 
 ## Use `uv`
 
-Run every Python command through `uv`; do not use bare `pip`, `python`, or
-`pytest`.
+Run every Python command through `uv`; do not use bare `pip` or `python`.
 
 ```bash
-# Fast architecture and gradient smoke test
-uv run phase-the-first --self-test
-
-# Focused laws and tensor-contract tests
-uv run pytest -q tests/test_phase_scalar_hybrid.py
-
-# Coupled phase-steered real attention laws
-uv run pytest -q tests/test_coupled_attention.py
-
-# All live experiment laws
-uv run pytest -q
-
-# Opt-in CUDA/Inductor BF16 forward-and-backward regression
-PHASE_CUDA_TESTS=1 uv run pytest -q tests/test_phase_scalar_hybrid.py \
-  -k cuda_inductor_bfloat16_backward_is_viable
-
-# Static and formatting checks
+# Strict static gates
 uv run pyright
-uv run ruff check
-uv run ruff format --check
+uv run ruff check src experiments
+uv run ruff format --check src experiments
 
-# Default 10,000-update CUDA experiment
-uv run phase-the-first
+# 100-update CUDA smokes for the active fixed-coordinate treatments
+fish experiments/language_models/pure_phase_coupled/run_fixed_bit_coordinates.fish \
+  --layers 8 --depth-scaled --encoding binary_bits 100
+fish experiments/language_models/pure_phase_coupled/run_fixed_bit_coordinates.fish \
+  --layers 8 --depth-scaled --encoding prime_binary_bits 100
 
-# Local live dashboard (open http://127.0.0.1:6006)
-uv run tensorboard --logdir runs --host 0.0.0.0 --port 6006
+# Local live dashboard, reachable from Windows at http://localhost:6010/
+uv run phase-dashboard --host 0.0.0.0 --port 6010
 ```
 
 `uv` creates the project environment from `pyproject.toml` and reuses its package
@@ -48,17 +44,15 @@ cache, including the expensive PyTorch installation.
 
 ## Current experiment
 
-`phase_scalar_hybrid.v0` uses an amplitude-free residual split of 168 phase
-coordinates and 88 ordinary scalar coordinates at the default width. Token,
-sequence, provenance, and flag information enters through phase coordinates;
-the scalar input bank begins at zero. This is experimental code, not yet a
-claim of improved validation BPB.
+The active comparison is an eight-layer, amplitude-free phase residual model
+with eight fixed binary-bit token slots and a parameter-free matching readout.
+`binary_bits` uses a quarter turn for every set bit. `prime_binary_bits` uses
+the slot-specific angles `2π / (5, 7, 11, 13, 17, 19, 23, 29)`. Both use the
+same normalized shorter-arc objective, corpus, schedule, and recorded seed.
 
-The library also contains the opt-in
-`coupled_phase_scalar_attention.v0` component.  It phase-orients real values,
-projects their routed sums into receiver-local frames, and mixes phase-routed
-and real-routed aggregates through four typed output maps.  It is intentionally
-not wired into the v0 model key or its checkpoints.
+The training journal and checkpoints are the empirical record. The repository
+uses strict Ruff and Pyright gates; superseded experiment test suites live only
+in Git history and can be recovered there.
 
 Author: Carter Schonwald
 
