@@ -27,6 +27,11 @@ The top-level architectural thesis is
 as learned actions of symbolic transformation algebras, with explicit boundaries
 between mathematical fact, current implementation, and proposed experiments.
 
+The residual-layout and typed-dataflow design is
+[`PHASE_NAMESPACE_STATE.md`](PHASE_NAMESPACE_STATE.md): logical phase state as a
+schema-indexed record of coordinate arrays, normally lowered to one packed tensor
+with explicit field geometry, lifetime, readout roles, and operator paths.
+
 ## Use `uv`
 
 Run every Python command through `uv`; do not use bare `pip` or `python`.
