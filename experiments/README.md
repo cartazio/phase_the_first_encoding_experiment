@@ -19,6 +19,9 @@ fish experiments/language_models/pure_phase_coupled/run_sequence_harmonic.fish \
   --spans data/gitenberg_full/gitenberg_english_snapshot_v1_spans.tsv \
   200000
 uv run python experiments/packing/search_additive_mode_bases.py
+uv run python \
+  experiments/language_models/pure_phase_coupled/replay_sampler_batches.py \
+  --help
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
 uv run python experiments/provenance/hierarchical_residual_forecaster/run.py --help
 uv run python experiments/provenance/transition_oracle/run.py --help
@@ -47,6 +50,14 @@ Each directory names one live mechanism or support boundary. Revisions use Git;
 generated data and result captures may remain content-addressed artifacts. See
 [`HISTORY.md`](HISTORY.md) for exact historical source recovery and the reason
 each retired checkpoint differs.
+
+Pure-phase coupled runs checkpoint at powers of two plus three geometrically
+spaced interior points per doubling, and always at the terminal update. The
+sequence-harmonic launcher also records a `.checkpoint-request` path beside the
+run journal. Creating that file requests an additional checkpoint at the next
+training heartbeat; the trainer removes it only after the checkpoint succeeds.
+`replay_sampler_batches.py` reconstructs exact post-checkpoint input batches and
+can prove alignment against a later checkpoint's complete sampler state.
 
 `language_models/hierarchical_phase_token/run.py` remains the compatibility
 entrypoint for the cumulative comparison suite. Its implementation lives in

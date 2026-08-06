@@ -173,6 +173,7 @@ def run(
     output_path: Path,
     tensorboard_dir: Path | None,
     resume_path: Path | None = None,
+    checkpoint_request_path: Path | None = None,
     training_heartbeat_interval: int = DEFAULT_TRAINING_HEARTBEAT_INTERVAL,
     validation_interval: int = DEFAULT_VALIDATION_INTERVAL,
     architecture: TrainingArchitecture = COUPLED_ARCHITECTURE,
@@ -321,6 +322,10 @@ def run(
         "checkpoint_steps": logarithmic_event_steps(
             config.steps, config.intermediates_per_doubling
         ),
+        "checkpoint_request_path": (
+            None if checkpoint_request_path is None else str(checkpoint_request_path)
+        ),
+        "checkpoint_request_poll_interval": training_heartbeat_interval,
         "training_heartbeat_interval": training_heartbeat_interval,
         "validation_interval": validation_interval,
         "timing_warmup_seconds": warmup_seconds,
@@ -507,7 +512,14 @@ def run(
                     for tag, value in validation_dashboard_metrics.items():
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
-            if completed in checkpoint_steps:
+            scheduled_checkpoint = completed in checkpoint_steps
+            requested_checkpoint = False
+            if checkpoint_request_path is not None and (
+                scheduled_checkpoint
+                or completed % training_heartbeat_interval == 0
+            ):
+                requested_checkpoint = checkpoint_request_path.is_file()
+            if scheduled_checkpoint or requested_checkpoint:
                 checkpoint_path = output_path.with_name(
                     f"{output_path.stem}.step-{completed:05d}.pt"
                 )
@@ -521,10 +533,21 @@ def run(
                     architecture,
                     provenance,
                 )
+                if requested_checkpoint:
+                    assert checkpoint_request_path is not None
+                    checkpoint_request_path.unlink(missing_ok=True)
+                trigger = (
+                    "schedule+request"
+                    if scheduled_checkpoint and requested_checkpoint
+                    else "schedule"
+                    if scheduled_checkpoint
+                    else "request"
+                )
                 checkpoint_record = {
                     "event": "checkpoint",
                     "step": completed,
                     "path": str(checkpoint_path),
+                    "trigger": trigger,
                 }
                 log.write(json.dumps(checkpoint_record, sort_keys=True) + "\n")
                 log.flush()
@@ -563,6 +586,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--tensorboard-dir", type=Path)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument(
+        "--checkpoint-request",
+        type=Path,
+        help="checkpoint and consume this request file at the next heartbeat",
+    )
     return parser.parse_args()
 
 
@@ -595,6 +623,7 @@ def main() -> None:
         output,
         tensorboard_dir,
         args.resume,
+        checkpoint_request_path=args.checkpoint_request,
         training_heartbeat_interval=args.training_heartbeat_interval,
         validation_interval=args.validation_interval,
     )

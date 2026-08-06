@@ -126,6 +126,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--tensorboard-dir", type=Path)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument(
+        "--checkpoint-request",
+        type=Path,
+        help="checkpoint and consume this request file at the next heartbeat",
+    )
     return parser.parse_args()
 
 
@@ -209,6 +214,7 @@ def main() -> None:
         output,
         tensorboard,
         args.resume,
+        checkpoint_request_path=args.checkpoint_request,
         training_heartbeat_interval=args.training_heartbeat_interval,
         validation_interval=args.validation_interval,
         architecture=architecture,

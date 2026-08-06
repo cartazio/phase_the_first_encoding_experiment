@@ -62,8 +62,10 @@ set jsonl $repository_root/logs/$run_name.jsonl
 set dashboard $repository_root/runs/$run_name
 set stdout $repository_root/logs/$run_name.stdout
 set stderr $repository_root/logs/$run_name.stderr
+# Touch this file to request a checkpoint at the next training heartbeat.
+set checkpoint_request $repository_root/logs/$run_name.checkpoint-request
 
-for target in $jsonl $dashboard $stdout $stderr
+for target in $jsonl $dashboard $stdout $stderr $checkpoint_request
     if test -e $target
         echo "refusing to clobber existing run artifact: $target" >&2
         exit 1
@@ -100,6 +102,7 @@ env PYTHONUNBUFFERED=1 uv run python \
     --training-heartbeat-interval $heartbeat \
     --validation-interval $validation \
     --intermediates-per-doubling $intermediates \
+    --checkpoint-request $checkpoint_request \
     $corpus_arguments \
     --output $jsonl \
     --tensorboard-dir $dashboard \
