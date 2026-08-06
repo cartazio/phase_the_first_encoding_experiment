@@ -5,9 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from phase_the_first.corpora.gitenberg_shelves import (
+    Repository,
     canonical_text_path,
     exact_repository,
     normalize_text,
+    separate_repository_collisions,
 )
 
 
@@ -54,3 +56,12 @@ def test_canonical_utf8_text_beats_legacy_and_old_editions() -> None:
         Path("35-0.txt"),
     ]
     assert canonical_text_path(paths, 35) == Path("35-0.txt")
+
+
+def test_repository_collisions_are_preserved_and_excluded() -> None:
+    first = Repository(7, "GITenberg/first_7", "first.git", "first")
+    second = Repository(7, "GITenberg/second_7", "second.git", "second")
+    ordinary = Repository(8, "GITenberg/ordinary_8", "ordinary.git", "ordinary")
+    unique, collisions = separate_repository_collisions([first, ordinary, second])
+    assert unique == {8: ordinary}
+    assert collisions == {7: [first, second]}

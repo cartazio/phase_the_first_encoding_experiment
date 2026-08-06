@@ -199,6 +199,31 @@ def load_org_index(path: Path) -> dict[int, Repository]:
     return {repository.ebook_id: repository for repository in repositories}
 
 
+def separate_repository_collisions(
+    repositories: Iterable[Repository],
+) -> tuple[dict[int, Repository], dict[int, list[Repository]]]:
+    unique: dict[int, Repository] = {}
+    collisions: dict[int, list[Repository]] = {}
+    for repository in repositories:
+        ebook_id = repository.ebook_id
+        if ebook_id in collisions:
+            collisions[ebook_id].append(repository)
+        elif ebook_id in unique:
+            collisions[ebook_id] = [unique.pop(ebook_id), repository]
+        else:
+            unique[ebook_id] = repository
+    return unique, collisions
+
+
+def load_collision_ids(path: Path) -> set[int]:
+    if not path.exists():
+        return set()
+    return {
+        int(json.loads(line)["ebook_id"])
+        for line in path.read_text(encoding="utf-8").splitlines()
+    }
+
+
 def fetch_org_page(page: int) -> list[dict[str, object]]:
     query = urllib.parse.urlencode(
         {
@@ -223,6 +248,7 @@ def fetch_org_page(page: int) -> list[dict[str, object]]:
 
 def build_org_index(root: Path, *, workers: int = 8) -> dict[int, Repository]:
     path = root / "gitenberg_repository_index.jsonl"
+    collisions_path = root / "gitenberg_repository_collisions.jsonl"
     cached = load_org_index(path)
     if cached:
         return cached
@@ -254,17 +280,23 @@ def build_org_index(root: Path, *, workers: int = 8) -> dict[int, Repository]:
             f"GITenberg index expected {public_repository_count} repositories, "
             f"received {len(raw_items)}"
         )
-    repositories: dict[int, Repository] = {}
-    for item in raw_items:
-        repository = repository_from_api(item)
-        if repository is None:
-            continue
-        if repository.ebook_id in repositories:
-            raise ValueError(f"duplicate GITenberg repository ID {repository.ebook_id}")
-        repositories[repository.ebook_id] = repository
+    parsed = [repository_from_api(item) for item in raw_items]
+    repositories, collisions = separate_repository_collisions(
+        repository for repository in parsed if repository is not None
+    )
     write_atomic(
         path,
         json_lines(asdict(repositories[key]) for key in sorted(repositories)),
+    )
+    write_atomic(
+        collisions_path,
+        json_lines(
+            {
+                "ebook_id": ebook_id,
+                "repositories": [asdict(repository) for repository in candidates],
+            }
+            for ebook_id, candidates in sorted(collisions.items())
+        ),
     )
     return repositories
 
@@ -289,6 +321,17 @@ def resolve_repositories(
     repositories = load_repository_map(path)
     if os.environ.get("GITHUB_TOKEN"):
         org_index = build_org_index(root)
+        collision_ids = load_collision_ids(
+            root / "gitenberg_repository_collisions.jsonl"
+        )
+        requested_collisions = sorted(
+            book.ebook_id for book in books if book.ebook_id in collision_ids
+        )
+        if requested_collisions:
+            raise ValueError(
+                "requested Gutenberg IDs have ambiguous GITenberg repositories: "
+                f"{requested_collisions}"
+            )
         with path.open("ab") as stream:
             for book in books:
                 if book.ebook_id in repositories:
