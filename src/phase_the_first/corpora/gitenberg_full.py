@@ -40,6 +40,7 @@ END_MARKER: Final = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 READ_BLOCK_BYTES: Final = 1 << 20
+OVERLAP_DATABASE_NAME: Final = "content_overlap_casefold_v1.sqlite3"
 
 
 @dataclass(frozen=True)
@@ -298,7 +299,7 @@ def harvest(
     succeeded = 0
     failed = 0
     overlap_document_count = 0
-    overlap_path = output_root / "content_overlap.sqlite3"
+    overlap_path = output_root / OVERLAP_DATABASE_NAME
     with (
         ledger_path.open("ab") as ledger,
         failures_path.open("ab") as failures,
@@ -370,7 +371,7 @@ def harvest(
 
 def index_existing(output_root: Path) -> dict[str, object]:
     sources = load_harvested_sources(output_root / "harvest.jsonl")
-    with ContentOverlapIndex(output_root / "content_overlap.sqlite3") as overlap:
+    with ContentOverlapIndex(output_root / OVERLAP_DATABASE_NAME) as overlap:
         for ordinal, source in enumerate(sources, start=1):
             path = output_root / source.body_path
             overlap.index_document(source.document_key, path.read_bytes())
@@ -422,7 +423,7 @@ def assemble(output_root: Path, *, seed: int) -> dict[str, object]:
         raise ValueError("harvest ledger contains duplicate document keys")
     disjoint_set = DisjointSet(tuple(by_key))
     overlap_edge_count = 0
-    with ContentOverlapIndex(output_root / "content_overlap.sqlite3") as overlap:
+    with ContentOverlapIndex(output_root / OVERLAP_DATABASE_NAME) as overlap:
         if overlap.document_count() != len(sources):
             raise ValueError(
                 "overlap index and harvest ledger differ; run the index stage first"

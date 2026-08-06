@@ -10,6 +10,7 @@ import hashlib
 import json
 import sqlite3
 import tempfile
+import unicodedata
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
@@ -17,7 +18,6 @@ from pathlib import Path
 from typing import Final, Self, cast
 
 UINT64_MASK: Final = (1 << 64) - 1
-ASCII_WHITESPACE: Final = frozenset(b" \t\n\r\v\f")
 
 
 def _rotation_table() -> tuple[int, ...]:
@@ -43,7 +43,7 @@ class RollingChunkConfig:
     minimum_chunk_bytes: int = 2_048
     average_chunk_bytes: int = 8_192
     maximum_chunk_bytes: int = 32_768
-    normalization: str = "collapse_ascii_whitespace_v1"
+    normalization: str = "unicode_nfc_casefold_flatten_whitespace_v1"
 
     def __post_init__(self) -> None:
         if self.window_bytes < 1:
@@ -58,7 +58,7 @@ class RollingChunkConfig:
             raise ValueError("chunk sizes must satisfy minimum <= average <= maximum")
         if self.average_chunk_bytes & (self.average_chunk_bytes - 1):
             raise ValueError("average chunk size must be a power of two")
-        if self.normalization != "collapse_ascii_whitespace_v1":
+        if self.normalization != "unicode_nfc_casefold_flatten_whitespace_v1":
             raise ValueError(f"unknown overlap normalization {self.normalization!r}")
 
     @property
@@ -86,7 +86,7 @@ class IndexedDocument:
     document_key: str
     source_sha256: str
     source_bytes: int
-    normalized_bytes: int
+    fingerprint_bytes: int
     chunk_occurrences: int
     unique_chunks: int
 
@@ -115,21 +115,15 @@ def rotate_left_64(value: int, amount: int) -> int:
     return ((value << shift) | (value >> (64 - shift))) & UINT64_MASK
 
 
-def normalize_overlap_bytes(payload: bytes) -> bytes:
-    """Collapse ASCII whitespace without decoding or altering non-ASCII bytes."""
-    normalized = bytearray()
-    in_whitespace = True
-    for value in payload:
-        if value in ASCII_WHITESPACE:
-            if not in_whitespace:
-                normalized.append(0x20)
-            in_whitespace = True
-        else:
-            normalized.append(value)
-            in_whitespace = False
-    if normalized and normalized[-1] == 0x20:
-        normalized.pop()
-    return bytes(normalized)
+def overlap_fingerprint_bytes(payload: bytes) -> bytes:
+    """Project UTF-8 text into a case-folded, whitespace-flat flagging view.
+
+    This fingerprint is only for overlap indexing. It is never training text.
+    """
+    text = payload.decode("utf-8")
+    canonical = unicodedata.normalize("NFC", text)
+    case_folded = unicodedata.normalize("NFC", canonical.casefold())
+    return " ".join(case_folded.split()).encode("utf-8")
 
 
 def rolling_chunks(
@@ -215,7 +209,7 @@ class ContentOverlapIndex:
                 document_key TEXT NOT NULL UNIQUE,
                 source_sha256 TEXT NOT NULL,
                 source_bytes INTEGER NOT NULL,
-                normalized_bytes INTEGER NOT NULL,
+                fingerprint_bytes INTEGER NOT NULL,
                 chunk_occurrences INTEGER NOT NULL,
                 unique_chunks INTEGER NOT NULL
             );
@@ -289,8 +283,8 @@ class ContentOverlapIndex:
                 raise AssertionError("existing overlap document disappeared")
             return result
 
-        normalized = normalize_overlap_bytes(payload)
-        chunks = list(rolling_chunks(normalized, self.config))
+        fingerprint = overlap_fingerprint_bytes(payload)
+        chunks = list(rolling_chunks(fingerprint, self.config))
         counts = Counter(chunk.sha3_256 for chunk in chunks)
         lengths = {chunk.sha3_256: chunk.byte_length for chunk in chunks}
         with self.connection:
@@ -298,13 +292,13 @@ class ContentOverlapIndex:
                 self._remove_document(int(previous[0]))
             cursor = self.connection.execute(
                 "INSERT INTO documents(document_key, source_sha256, source_bytes, "
-                "normalized_bytes, chunk_occurrences, unique_chunks) "
+                "fingerprint_bytes, chunk_occurrences, unique_chunks) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     document_key,
                     source_sha256,
                     len(payload),
-                    len(normalized),
+                    len(fingerprint),
                     len(chunks),
                     len(counts),
                 ),
@@ -345,7 +339,7 @@ class ContentOverlapIndex:
 
     def document(self, document_key: str) -> IndexedDocument | None:
         row = self.connection.execute(
-            "SELECT document_key, source_sha256, source_bytes, normalized_bytes, "
+            "SELECT document_key, source_sha256, source_bytes, fingerprint_bytes, "
             "chunk_occurrences, unique_chunks FROM documents WHERE document_key = ?",
             (document_key,),
         ).fetchone()
@@ -374,7 +368,7 @@ class ContentOverlapIndex:
         maximum_chunk_document_frequency: int = 64,
     ) -> list[OverlapCandidate]:
         source_row = self.connection.execute(
-            "SELECT id, normalized_bytes FROM documents WHERE document_key = ?",
+            "SELECT id, fingerprint_bytes FROM documents WHERE document_key = ?",
             (document_key,),
         ).fetchone()
         if source_row is None:
@@ -382,7 +376,7 @@ class ContentOverlapIndex:
         source_id, source_bytes = int(source_row[0]), int(source_row[1])
         rows = self.connection.execute(
             """
-            SELECT candidate.document_key, candidate.normalized_bytes,
+            SELECT candidate.document_key, candidate.fingerprint_bytes,
                    SUM(chunk.byte_length) AS shared_bytes
             FROM document_chunks AS source_chunk
             JOIN chunks AS chunk
@@ -432,8 +426,8 @@ class ContentOverlapIndex:
             """
             SELECT left_document.document_key,
                    right_document.document_key,
-                   left_document.normalized_bytes,
-                   right_document.normalized_bytes,
+                   left_document.fingerprint_bytes,
+                   right_document.fingerprint_bytes,
                    SUM(chunk.byte_length) AS shared_bytes
             FROM document_chunks AS left_chunk
             JOIN document_chunks AS right_chunk
@@ -500,11 +494,16 @@ def smoke() -> dict[str, object]:
     """Executable proof that shifted partial overlap is found and noise is not."""
     config = RollingChunkConfig(16, 128, 256, 1_024)
     shared = b"".join(
-        f"lemma {line:06d}: alpha_{line} + beta_{line} = gamma_{line}\n".encode()
+        f"Lemma {line:06d}: Alpha_{line} + Beta_{line} = Gamma_{line}\n".encode()
         for line in range(1_000)
     )
     first = b"first header\n" + shared + b"first ending\n"
-    shifted = b"a different and longer inserted header\n" + shared + b"other ending\n"
+    flattened_shared = shared.swapcase().replace(b" ", b"\t").replace(b"\n", b"\r\n")
+    shifted = (
+        b"a different and longer inserted header\n"
+        + flattened_shared
+        + b"other ending\n"
+    )
     unrelated = b"unrelated zoological prose\n" * 300
     with (
         tempfile.TemporaryDirectory(prefix="phase-overlap-smoke-") as directory,
