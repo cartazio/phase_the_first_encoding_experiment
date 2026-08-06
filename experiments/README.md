@@ -13,6 +13,11 @@ uv run python experiments/language_models/complex_polar_transport/run.py --help
 uv run python experiments/language_models/hierarchical_phase_token/run.py --help
 uv run python experiments/language_models/polar_cone_and_angle/run.py --help
 fish experiments/language_models/pure_phase_coupled/run_sequence_harmonic.fish 10000
+fish experiments/language_models/pure_phase_coupled/run_sequence_harmonic.fish \
+  --dataset full_gitenberg_snapshot_v1 \
+  --corpus data/gitenberg_full/gitenberg_english_snapshot_v1.bin \
+  --spans data/gitenberg_full/gitenberg_english_snapshot_v1_spans.tsv \
+  200000
 uv run python experiments/packing/search_additive_mode_bases.py
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
 uv run python experiments/provenance/hierarchical_residual_forecaster/run.py --help

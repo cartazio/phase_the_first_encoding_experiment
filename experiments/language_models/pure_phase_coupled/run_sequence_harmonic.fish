@@ -4,7 +4,7 @@
 # supplied to every layer and an m=2 score with a compact amplitude and
 # circular phase offset.
 
-argparse 'l/layers=' -- $argv; or exit 2
+argparse 'l/layers=' 'c/corpus=' 'p/spans=' 'd/dataset=' -- $argv; or exit 2
 
 set experiment_dir (path resolve (dirname (status filename)))
 set repository_root (path resolve $experiment_dir/../../..)
@@ -39,7 +39,25 @@ end
 set seed 1847293651
 set periods 17,67,257,1021
 set harmonics 2
-set run_name seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l{$layers}__{$steps}step__orthogonal_ray_nll__seed{$seed}__$launch_stamp
+set dataset math_scifi_v1
+if set --query _flag_dataset
+    set dataset $_flag_dataset
+end
+if not string match --quiet --regex '^[a-z0-9][a-z0-9_-]*$' $dataset
+    echo "dataset must be a lowercase filesystem-safe label" >&2
+    exit 2
+end
+
+set corpus_arguments
+if set --query _flag_corpus; or set --query _flag_spans
+    if not set --query _flag_corpus; or not set --query _flag_spans
+        echo "--corpus and --spans must be supplied together" >&2
+        exit 2
+    end
+    set corpus_arguments --corpus (path resolve $_flag_corpus) --spans (path resolve $_flag_spans)
+end
+
+set run_name {$dataset}__seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l{$layers}__{$steps}step__orthogonal_ray_nll__seed{$seed}__$launch_stamp
 set jsonl $repository_root/logs/$run_name.jsonl
 set dashboard $repository_root/runs/$run_name
 set stdout $repository_root/logs/$run_name.stdout
@@ -82,6 +100,7 @@ env PYTHONUNBUFFERED=1 uv run python \
     --training-heartbeat-interval $heartbeat \
     --validation-interval $validation \
     --intermediates-per-doubling $intermediates \
+    $corpus_arguments \
     --output $jsonl \
     --tensorboard-dir $dashboard \
     >$stdout 2>$stderr
