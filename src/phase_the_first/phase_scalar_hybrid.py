@@ -831,6 +831,7 @@ def save_checkpoint(
     step: int,
     config: Config,
     train_sampler: DocumentSampler,
+    provenance: CheckpointProvenance,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -838,6 +839,7 @@ def save_checkpoint(
         {
             "architecture_key": ARCHITECTURE_KEY,
             "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+            **provenance.payload(),
             "config": asdict(config),
             "model": raw_model.state_dict(),
             "optimizer": optimizer.state_dict(),
@@ -876,6 +878,35 @@ def git_identity(root: Path) -> tuple[str, str]:
     diff = invoke(["diff", "--binary", "HEAD"])
     dirty_fingerprint = hashlib.sha3_256(status + b"\0" + diff).hexdigest()
     return commit or "unavailable", dirty_fingerprint
+
+
+@dataclass(frozen=True)
+class CheckpointProvenance:
+    """Content and repository identity copied into every model checkpoint."""
+
+    git_commit: str
+    git_worktree_clean: bool
+    dirty_worktree_fingerprint: str
+    model_source_path: str
+    model_source_sha3_256: str
+
+    def payload(self) -> dict[str, str | bool]:
+        return asdict(self)
+
+
+def checkpoint_provenance(root: Path, model_source_path: Path) -> CheckpointProvenance:
+    resolved_root = root.resolve()
+    resolved_source = model_source_path.resolve()
+    relative_source = resolved_source.relative_to(resolved_root).as_posix()
+    commit, dirty_fingerprint = git_identity(resolved_root)
+    clean_fingerprint = hashlib.sha3_256(b"\0").hexdigest()
+    return CheckpointProvenance(
+        git_commit=commit,
+        git_worktree_clean=dirty_fingerprint == clean_fingerprint,
+        dirty_worktree_fingerprint=dirty_fingerprint,
+        model_source_path=relative_source,
+        model_source_sha3_256=file_sha3_256(resolved_source),
+    )
 
 
 def estimated_forward_flops_per_target(
@@ -1021,8 +1052,8 @@ def run(
     torch.cuda.reset_peak_memory_stats()
 
     root = Path(__file__).resolve().parents[2]
-    git_commit, dirty_fingerprint = git_identity(root)
     source_path = Path(__file__).resolve()
+    provenance = checkpoint_provenance(root, source_path)
     parameter_count = sum(parameter.numel() for parameter in raw_model.parameters())
     metadata = {
         "event": "start",
@@ -1047,8 +1078,7 @@ def run(
             raw_model, config.sequence_length
         ),
         "estimated_flops_note": "linear 2 FLOP/MAC plus explicit attention terms; trig omitted",
-        "git_commit": git_commit,
-        "dirty_worktree_fingerprint": dirty_fingerprint,
+        **provenance.payload(),
         "source_content_hash": file_sha3_256(source_path),
         "corpus_content_hash": file_sha3_256(corpus_path),
         "split_content_hash": file_sha3_256(spans_path),
@@ -1207,7 +1237,13 @@ def run(
                     f"{output_path.stem}.step-{completed:05d}.pt"
                 )
                 save_checkpoint(
-                    checkpoint_path, raw_model, optimizer, completed, config, train
+                    checkpoint_path,
+                    raw_model,
+                    optimizer,
+                    completed,
+                    config,
+                    train,
+                    provenance,
                 )
 
 

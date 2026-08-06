@@ -43,10 +43,11 @@ from .coupled_language_model import (
     CoupledPhaseScalarByteLanguageModel,
 )
 from .phase_scalar_hybrid import (
+    CheckpointProvenance,
     InitializationFlavor,
     autocast_dtype,
+    checkpoint_provenance,
     file_sha3_256,
-    git_identity,
     learning_rate,
     optimizer_parameter_groups,
     parameter_group_record,
@@ -123,12 +124,13 @@ def evaluate_objective(
         for name, value in measurement.metrics.items():
             if name.startswith("logits/"):
                 continue
-            totals[name] = totals.get(name, torch.zeros((), device=device)) + value.float()
+            totals[name] = (
+                totals.get(name, torch.zeros((), device=device)) + value.float()
+            )
     sampler.load_state_dict(sampler_state)
     model.train()
     return {
-        name: (total / config.eval_batches).item()
-        for name, total in totals.items()
+        name: (total / config.eval_batches).item() for name, total in totals.items()
     }
 
 
@@ -140,6 +142,7 @@ def save_checkpoint(
     config: CoupledConfig,
     sampler: DocumentRunSampler,
     architecture: TrainingArchitecture,
+    provenance: CheckpointProvenance,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -147,6 +150,7 @@ def save_checkpoint(
         {
             "architecture_key": architecture.key,
             "architecture_schema_version": architecture.schema_version,
+            **provenance.payload(),
             "config": asdict(config),
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
@@ -281,7 +285,7 @@ def run(
     torch.cuda.reset_peak_memory_stats()
 
     root = Path(__file__).resolve().parents[2]
-    git_commit, dirty_fingerprint = git_identity(root)
+    provenance = checkpoint_provenance(root, architecture.source_path)
     parameter_count = sum(parameter.numel() for parameter in raw_model.parameters())
     metadata = {
         "event": "start",
@@ -306,9 +310,7 @@ def run(
         "parameter_groups_and_regularizers": parameter_group_record(
             raw_model, config.weight_decay
         ),
-        "git_commit": git_commit,
-        "dirty_worktree_fingerprint": dirty_fingerprint,
-        "source_content_hash": file_sha3_256(architecture.source_path),
+        **provenance.payload(),
         "corpus_content_hash": file_sha3_256(corpus_path),
         "split_content_hash": file_sha3_256(spans_path),
         "seed": config.seed,
@@ -343,7 +345,10 @@ def run(
     validation_steps = frozenset(
         periodic_event_steps(config.steps, validation_interval)
     )
-    with output_path.open(log_mode, encoding="utf-8") as log, dashboard_context as dashboard:
+    with (
+        output_path.open(log_mode, encoding="utf-8") as log,
+        dashboard_context as dashboard,
+    ):
         opening_record = (
             metadata
             if resume_path is None
@@ -443,12 +448,8 @@ def run(
                         dashboard.add_scalar(tag, value, completed)
                     dashboard.flush()
             if validation_due:
-                iid_metrics = evaluate_objective(
-                    model, iid_validation, config, device
-                )
-                ood_metrics = evaluate_objective(
-                    model, ood_validation, config, device
-                )
+                iid_metrics = evaluate_objective(model, iid_validation, config, device)
+                ood_metrics = evaluate_objective(model, ood_validation, config, device)
                 peak_memory_bytes = torch.cuda.max_memory_allocated()
                 record = {
                     "event": "validation",
@@ -504,6 +505,7 @@ def run(
                     config,
                     train,
                     architecture,
+                    provenance,
                 )
                 checkpoint_record = {
                     "event": "checkpoint",

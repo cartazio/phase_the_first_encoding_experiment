@@ -9,6 +9,8 @@
 > ideas, find behavior that works, and then ablate the successful mechanisms.
 > Do not spend compute manufacturing controls before there is a positive effect
 > to explain unless Carter explicitly requests them.
+> A reproducible mechanism that fails unconditionally can be retired directly;
+> it does not need ceremonial controls or an ablation campaign.
 
 After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md).
 It is an operational recovery note; source, Git objects, logs, and checkpoints

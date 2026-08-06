@@ -31,9 +31,10 @@ from phase_the_first.contribution_adjusted_l1 import (
 from phase_the_first.line_search import select_sgd_line_search_candidate
 from phase_the_first.perturbation import select_gaussian_update_candidate
 from phase_the_first.phase_scalar_hybrid import (
+    CheckpointProvenance,
     DocumentSampler,
+    checkpoint_provenance,
     file_sha3_256,
-    git_identity,
     parse_spans,
     partition_corpus,
 )
@@ -49,6 +50,7 @@ from phase_the_first.qwen3_nano import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
+MODEL_SOURCE = ROOT / "src" / "phase_the_first" / "qwen3_nano.py"
 DEFAULT_CORPUS = ROOT / "data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
 DEFAULT_SPANS = ROOT / "data/phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
 
@@ -224,12 +226,14 @@ def save_checkpoint(
     gradient_ratio_controller: GradientNormRatioController | None,
     l2_gradient_ratio_controller: GradientNormRatioController | None,
     completed_step: int,
+    provenance: CheckpointProvenance,
 ) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     torch.save(
         {
             "architecture_key": ARCHITECTURE_KEY,
             "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+            **provenance.payload(),
             "train_config": asdict(config),
             "model_config": asdict(model_configuration),
             "model": model.state_dict(),
@@ -280,12 +284,8 @@ def run(
         raise ValueError(f"unknown optimizer kind: {config.optimizer_kind}")
     if config.optimizer_kind == "sgd_line_search" and perturbations_enabled:
         raise ValueError("SGD line search and Gaussian perturbations are separate arms")
-    contribution_l1_enabled = (
-        config.optimizer_kind in CONTRIBUTION_L1_OPTIMIZER_KINDS
-    )
-    influence_damped_l2_enabled = (
-        config.optimizer_kind == "adamw_influence_damped_l2"
-    )
+    contribution_l1_enabled = config.optimizer_kind in CONTRIBUTION_L1_OPTIMIZER_KINDS
+    influence_damped_l2_enabled = config.optimizer_kind == "adamw_influence_damped_l2"
     custom_regularization_enabled = (
         config.optimizer_kind in CUSTOM_REGULARIZER_OPTIMIZER_KINDS
     )
@@ -420,7 +420,7 @@ def run(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     dashboard_path.mkdir(parents=True, exist_ok=True)
-    commit, dirty = git_identity(ROOT)
+    provenance = checkpoint_provenance(ROOT, MODEL_SOURCE)
     metadata = {
         "event": "start",
         "architecture_key": ARCHITECTURE_KEY,
@@ -431,8 +431,7 @@ def run(
         "targets_per_update": config.targets_per_update,
         "corpus_content_hash": file_sha3_256(corpus_path),
         "split_content_hash": file_sha3_256(spans_path),
-        "git_commit": commit,
-        "dirty_worktree_fingerprint": dirty,
+        **provenance.payload(),
         "device": torch.cuda.get_device_name(),
         "perturbation_probe_seed": config.seed + 4,
         "perturbation_noise_seed": config.seed + 5,
@@ -771,9 +770,7 @@ def run(
                     "event": "influence_damped_l2",
                     "step": completed,
                     "base_coefficient": gradient_ratio_controller.lambda_value,
-                    "applied_coefficient": (
-                        latest_applied_regularization_coefficient
-                    ),
+                    "applied_coefficient": (latest_applied_regularization_coefficient),
                     "regularization_scale": regularization_scale,
                     "measured_penalty_gradient_ratio": (
                         latest_regularizer_gradient_ratio
@@ -781,9 +778,7 @@ def run(
                     "target_penalty_gradient_ratio": (
                         regularization_scale * gradient_ratio_controller.target_ratio
                     ),
-                    "raw_penalty": (
-                        latest_influence_damped_l2_measurement.raw_penalty
-                    ),
+                    "raw_penalty": (latest_influence_damped_l2_measurement.raw_penalty),
                     "raw_penalty_gradient_norm": (
                         latest_influence_damped_l2_measurement.raw_gradient_norm
                     ),
@@ -862,7 +857,10 @@ def run(
                     latest_influence_motion_measurement.nonzero_update_fraction,
                     completed,
                 )
-                if latest_influence_motion_measurement.log_energy_correlation is not None:
+                if (
+                    latest_influence_motion_measurement.log_energy_correlation
+                    is not None
+                ):
                     dashboard.add_scalar(
                         "influence_motion/log_energy_correlation",
                         latest_influence_motion_measurement.log_energy_correlation,
@@ -994,6 +992,7 @@ def run(
                     gradient_ratio_controller,
                     l2_gradient_ratio_controller,
                     completed,
+                    provenance,
                 )
                 checkpoint_record = {
                     "event": "checkpoint",
