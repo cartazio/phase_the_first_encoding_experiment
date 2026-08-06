@@ -10,6 +10,7 @@ from torch import nn
 from phase_the_first.contribution_adjusted_l1 import (
     ContributionAdjustedL1,
     GradientNormRatioController,
+    InfluenceDampedL2,
     MatrixL2,
     normalized_hamming,
 )
@@ -29,6 +30,114 @@ def test_matrix_l2_reports_and_applies_quadratic_gradient() -> None:
     assert measurement.parameter_count == 2
     torch.testing.assert_close(matrix.grad, torch.tensor([[0.75, 1.0]]))
     assert bias.grad is None
+
+
+def observe_repeated_influence(
+    regularizer: InfluenceDampedL2,
+    parameter: nn.Parameter,
+    gradient: torch.Tensor,
+    *,
+    steps: int = 4,
+) -> None:
+    for _ in range(steps):
+        regularizer.begin_step(1)
+        parameter.grad = gradient.clone()
+        regularizer.observe_after_backward()
+        regularizer.finish_step()
+
+
+def test_influence_damped_l2_protects_hot_coordinate() -> None:
+    parameter = nn.Parameter(torch.ones(1, 2))
+    regularizer = InfluenceDampedL2((parameter,), history_length=4)
+    observe_repeated_influence(
+        regularizer,
+        parameter,
+        torch.tensor([[1.0, 3.0]]),
+    )
+    assert parameter.grad is not None
+    parameter.grad.zero_()
+
+    prepared = regularizer.prepare_penalty()
+    regularizer.apply_penalty_gradient(prepared, 1.0)
+
+    expected_influence = torch.tensor([[0.2, 1.8]])
+    expected_multiplier = (1.0 + expected_influence).rsqrt()
+    torch.testing.assert_close(prepared.influences[0], expected_influence)
+    torch.testing.assert_close(parameter.grad, expected_multiplier)
+    assert prepared.measurement.mean_influence == pytest.approx(1.0)
+    assert parameter.grad[0, 1] < parameter.grad[0, 0]
+
+
+def test_influence_damped_l2_is_invariant_to_tensor_gradient_scale() -> None:
+    first = nn.Parameter(torch.tensor([[0.5, -0.25]]))
+    second = nn.Parameter(first.detach().clone())
+    first_regularizer = InfluenceDampedL2((first,), history_length=4)
+    second_regularizer = InfluenceDampedL2((second,), history_length=4)
+    observe_repeated_influence(
+        first_regularizer,
+        first,
+        torch.tensor([[1.0, 3.0]]),
+    )
+    observe_repeated_influence(
+        second_regularizer,
+        second,
+        torch.tensor([[10.0, 30.0]]),
+    )
+
+    first_prepared = first_regularizer.prepare_penalty()
+    second_prepared = second_regularizer.prepare_penalty()
+
+    torch.testing.assert_close(
+        first_prepared.influences[0], second_prepared.influences[0]
+    )
+    torch.testing.assert_close(first_prepared.gradients[0], second_prepared.gradients[0])
+
+
+def test_influence_damped_l2_reported_penalty_matches_gradient() -> None:
+    parameter = nn.Parameter(torch.tensor([[0.5, -0.25]]))
+    regularizer = InfluenceDampedL2((parameter,), history_length=4)
+    observe_repeated_influence(
+        regularizer,
+        parameter,
+        torch.tensor([[1.0, 3.0]]),
+    )
+
+    prepared = regularizer.prepare_penalty()
+    epsilon = 1.0e-4
+    numerical: list[float] = []
+    for coordinate in range(parameter.numel()):
+        original = parameter.flatten()[coordinate].item()
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original + epsilon
+        plus = regularizer.prepare_penalty().measurement.raw_penalty
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original - epsilon
+        minus = regularizer.prepare_penalty().measurement.raw_penalty
+        with torch.no_grad():
+            parameter.flatten()[coordinate] = original
+        numerical.append((plus - minus) / (2.0 * epsilon))
+
+    assert prepared.gradients[0].flatten().tolist() == pytest.approx(
+        numerical, rel=2.0e-3
+    )
+
+
+def test_influence_motion_measurement_reports_positive_association() -> None:
+    parameter = nn.Parameter(torch.ones(1, 3))
+    regularizer = InfluenceDampedL2((parameter,), history_length=4)
+    observe_repeated_influence(
+        regularizer,
+        parameter,
+        torch.tensor([[1.0, 2.0, 4.0]]),
+    )
+    before = (parameter.detach().clone(),)
+    with torch.no_grad():
+        parameter.add_(torch.tensor([[0.01, 0.02, 0.04]]))
+
+    motion = regularizer.measure_motion(before)
+
+    assert motion.update_rms > 0.0
+    assert motion.log_energy_correlation == pytest.approx(1.0, abs=1.0e-5)
 
 
 def test_microbatch_energy_survives_opposing_gradient_cancellation() -> None:
@@ -167,7 +276,11 @@ def test_ratio_controller_tracks_large_penalty_scale_change() -> None:
 
 
 def test_ratio_controller_reports_saturation_through_achieved_ratio() -> None:
-    controller = GradientNormRatioController(target_ratio=0.1, maximum_lambda=10.0)
+    controller = GradientNormRatioController(
+        target_ratio=0.1,
+        minimum_lambda=1.0e-8,
+        maximum_lambda=10.0,
+    )
     for _ in range(200):
         controller.update(raw_penalty_gradient_norm=0.02, task_gradient_norm=4.0)
 

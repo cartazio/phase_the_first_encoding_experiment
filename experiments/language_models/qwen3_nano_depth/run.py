@@ -25,6 +25,7 @@ from torch.utils.tensorboard.writer import SummaryWriter
 from phase_the_first.contribution_adjusted_l1 import (
     ContributionAdjustedL1,
     GradientNormRatioController,
+    InfluenceDampedL2,
     MatrixL2,
 )
 from phase_the_first.line_search import select_sgd_line_search_candidate
@@ -50,6 +51,25 @@ from phase_the_first.qwen3_nano import (
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CORPUS = ROOT / "data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"
 DEFAULT_SPANS = ROOT / "data/phase_prose_spans_v2_20260804T235352NYC_27e4e4c6bc5d.tsv"
+
+ADAMW_OPTIMIZER_KINDS = frozenset(
+    {
+        "adamw",
+        "adamw_contribution_adjusted_l1",
+        "adamw_contribution_adjusted_l1_plus_l2",
+        "adamw_influence_damped_l2",
+    }
+)
+CONTRIBUTION_L1_OPTIMIZER_KINDS = frozenset(
+    {
+        "adamw_contribution_adjusted_l1",
+        "adamw_contribution_adjusted_l1_plus_l2",
+    }
+)
+CUSTOM_REGULARIZER_OPTIMIZER_KINDS = CONTRIBUTION_L1_OPTIMIZER_KINDS | {
+    "adamw_influence_damped_l2"
+}
+OPTIMIZER_KINDS = ADAMW_OPTIMIZER_KINDS | {"sgd_line_search"}
 
 
 @dataclass(frozen=True)
@@ -200,6 +220,7 @@ def save_checkpoint(
     model_configuration: ModelConfig,
     sampler: DocumentSampler,
     contribution_regularizer: ContributionAdjustedL1 | None,
+    influence_damped_l2_regularizer: InfluenceDampedL2 | None,
     gradient_ratio_controller: GradientNormRatioController | None,
     l2_gradient_ratio_controller: GradientNormRatioController | None,
     completed_step: int,
@@ -219,6 +240,11 @@ def save_checkpoint(
                 None
                 if contribution_regularizer is None
                 else contribution_regularizer.state_dict()
+            ),
+            "influence_damped_l2": (
+                None
+                if influence_damped_l2_regularizer is None
+                else influence_damped_l2_regularizer.state_dict()
             ),
             "gradient_norm_ratio_controller": (
                 None
@@ -250,28 +276,28 @@ def run(
         raise ValueError(
             "perturbation interval and sigma must either both be positive or both be zero"
         )
-    if config.optimizer_kind not in {
-        "adamw",
-        "adamw_contribution_adjusted_l1",
-        "adamw_contribution_adjusted_l1_plus_l2",
-        "sgd_line_search",
-    }:
+    if config.optimizer_kind not in OPTIMIZER_KINDS:
         raise ValueError(f"unknown optimizer kind: {config.optimizer_kind}")
     if config.optimizer_kind == "sgd_line_search" and perturbations_enabled:
         raise ValueError("SGD line search and Gaussian perturbations are separate arms")
-    contribution_regularization_enabled = config.optimizer_kind in {
-        "adamw_contribution_adjusted_l1",
-        "adamw_contribution_adjusted_l1_plus_l2",
-    }
+    contribution_l1_enabled = (
+        config.optimizer_kind in CONTRIBUTION_L1_OPTIMIZER_KINDS
+    )
+    influence_damped_l2_enabled = (
+        config.optimizer_kind == "adamw_influence_damped_l2"
+    )
+    custom_regularization_enabled = (
+        config.optimizer_kind in CUSTOM_REGULARIZER_OPTIMIZER_KINDS
+    )
     l2_regularization_enabled = (
         config.optimizer_kind == "adamw_contribution_adjusted_l1_plus_l2"
     )
-    if contribution_regularization_enabled and perturbations_enabled:
+    if custom_regularization_enabled and perturbations_enabled:
         raise ValueError(
-            "contribution-adjusted L1 and Gaussian perturbations are separate arms"
+            "adaptive regularization and Gaussian perturbations are separate arms"
         )
     if (
-        contribution_regularization_enabled
+        custom_regularization_enabled
         and config.batch_size % config.contribution_microbatches != 0
     ):
         raise ValueError("batch size must divide evenly into contribution microbatches")
@@ -326,15 +352,11 @@ def run(
 
     architecture = model_config(config)
     raw_model = Qwen3NanoByteLanguageModel(architecture, len(spans)).to(device)
-    if config.optimizer_kind in {
-        "adamw",
-        "adamw_contribution_adjusted_l1",
-        "adamw_contribution_adjusted_l1_plus_l2",
-    }:
+    if config.optimizer_kind in ADAMW_OPTIMIZER_KINDS:
         optimizer: torch.optim.Optimizer = torch.optim.AdamW(
             optimizer_groups(
                 raw_model,
-                0.0 if contribution_regularization_enabled else config.weight_decay,
+                0.0 if custom_regularization_enabled else config.weight_decay,
             ),
             lr=config.learning_rate,
             betas=(0.9, 0.95),
@@ -349,15 +371,28 @@ def run(
             parameters,
             history_length=config.contribution_history_length,
         )
-        if contribution_regularization_enabled
+        if contribution_l1_enabled
         else None
+    )
+    influence_damped_l2_regularizer = (
+        InfluenceDampedL2(
+            parameters,
+            history_length=config.contribution_history_length,
+        )
+        if influence_damped_l2_enabled
+        else None
+    )
+    microbatch_regularizer = (
+        contribution_regularizer
+        if contribution_regularizer is not None
+        else influence_damped_l2_regularizer
     )
     gradient_ratio_controller = (
         GradientNormRatioController(
             target_ratio=config.regularizer_gradient_ratio_target,
             history_length=config.controller_history_length,
         )
-        if contribution_regularization_enabled
+        if custom_regularization_enabled
         else None
     )
     l2_regularizer = MatrixL2(parameters) if l2_regularization_enabled else None
@@ -377,7 +412,7 @@ def run(
                 raw_model, fullgraph=True, dynamic=False, mode="reduce-overhead"
             ),
         )
-    if contribution_regularization_enabled:
+    if custom_regularization_enabled:
         # CUDAGraph-backed compiled backwards require stable destination buffers
         # when several microbatch gradients accumulate into one optimizer update.
         for parameter in parameters:
@@ -410,6 +445,8 @@ def run(
     line_search_center_step = config.line_search_initial_step
     line_search_zero_steps = 0
     latest_regularizer_measurement = None
+    latest_influence_damped_l2_measurement = None
+    latest_influence_motion_measurement = None
     latest_regularizer_gradient_ratio = 0.0
     regularization_scale = 0.0
     latest_applied_regularization_coefficient = 0.0
@@ -429,37 +466,29 @@ def run(
         dashboard.add_scalar("model/parameters", metadata["parameters"], 0)
         for step in range(config.steps):
             completed = step + 1
+            latest_influence_motion_measurement = None
             perturb_this_step = (
                 perturbations_enabled and completed % config.perturbation_interval == 0
             )
             rate = (
                 learning_rate(config, step)
-                if config.optimizer_kind
-                in {
-                    "adamw",
-                    "adamw_contribution_adjusted_l1",
-                    "adamw_contribution_adjusted_l1_plus_l2",
-                }
+                if config.optimizer_kind in ADAMW_OPTIMIZER_KINDS
                 else line_search_center_step
             )
-            if config.optimizer_kind in {
-                "adamw",
-                "adamw_contribution_adjusted_l1",
-                "adamw_contribution_adjusted_l1_plus_l2",
-            }:
+            if config.optimizer_kind in ADAMW_OPTIMIZER_KINDS:
                 for group in optimizer.param_groups:
                     group["lr"] = rate
             x, y, position, document = train.sample(config.batch_size)
-            optimizer.zero_grad(set_to_none=not contribution_regularization_enabled)
+            optimizer.zero_grad(set_to_none=not custom_regularization_enabled)
             torch.cuda.synchronize()
             update_started = time.perf_counter()
-            if contribution_regularizer is None:
+            if microbatch_regularizer is None:
                 with torch.autocast("cuda", dtype=torch.bfloat16):
                     logits = model(x, position, document).total
                     loss = F.cross_entropy(logits.flatten(0, 1), y.flatten())
                 loss.backward()
             else:
-                contribution_regularizer.begin_step(config.contribution_microbatches)
+                microbatch_regularizer.begin_step(config.contribution_microbatches)
                 loss = torch.zeros((), device=device)
                 microbatch_size = config.batch_size // config.contribution_microbatches
                 for start in range(0, config.batch_size, microbatch_size):
@@ -475,18 +504,40 @@ def run(
                             y[start:stop].flatten(),
                         )
                     (microbatch_loss / config.contribution_microbatches).backward()
-                    contribution_regularizer.observe_after_backward()
+                    microbatch_regularizer.observe_after_backward()
                     loss += microbatch_loss.detach() / config.contribution_microbatches
-                contribution_regularizer.finish_step()
+                microbatch_regularizer.finish_step()
                 if gradient_ratio_controller is None:
                     raise AssertionError(
                         "gradient-ratio controller is required for this arm"
                     )
                 latest_task_gradient_norm = gradient_l2_norm(parameters)
-                prepared_regularizer = contribution_regularizer.prepare_penalty()
-                latest_regularizer_measurement = prepared_regularizer.measurement
+                prepared_regularizer = (
+                    None
+                    if contribution_regularizer is None
+                    else contribution_regularizer.prepare_penalty()
+                )
+                prepared_influence_damped_l2 = (
+                    None
+                    if influence_damped_l2_regularizer is None
+                    else influence_damped_l2_regularizer.prepare_penalty()
+                )
+                if prepared_regularizer is not None:
+                    latest_regularizer_measurement = prepared_regularizer.measurement
+                    raw_penalty_gradient_norm = (
+                        latest_regularizer_measurement.raw_gradient_norm
+                    )
+                elif prepared_influence_damped_l2 is not None:
+                    latest_influence_damped_l2_measurement = (
+                        prepared_influence_damped_l2.measurement
+                    )
+                    raw_penalty_gradient_norm = (
+                        latest_influence_damped_l2_measurement.raw_gradient_norm
+                    )
+                else:
+                    raise AssertionError("microbatch regularizer has no penalty")
                 gradient_ratio_controller.update(
-                    latest_regularizer_measurement.raw_gradient_norm,
+                    raw_penalty_gradient_norm,
                     latest_task_gradient_norm,
                 )
                 regularization_scale = (
@@ -503,7 +554,7 @@ def run(
                 )
                 latest_regularizer_gradient_ratio = (
                     latest_applied_regularization_coefficient
-                    * latest_regularizer_measurement.raw_gradient_norm
+                    * raw_penalty_gradient_norm
                     / max(latest_task_gradient_norm, 1.0e-30)
                 )
                 if l2_regularizer is not None:
@@ -522,10 +573,20 @@ def run(
                         * latest_l2_measurement.raw_gradient_norm
                         / max(latest_task_gradient_norm, 1.0e-30)
                     )
-                contribution_regularizer.apply_penalty_gradient(
-                    prepared_regularizer,
-                    latest_applied_regularization_coefficient,
-                )
+                if prepared_regularizer is not None:
+                    if contribution_regularizer is None:
+                        raise AssertionError("prepared L1 has no regularizer")
+                    contribution_regularizer.apply_penalty_gradient(
+                        prepared_regularizer,
+                        latest_applied_regularization_coefficient,
+                    )
+                elif prepared_influence_damped_l2 is not None:
+                    if influence_damped_l2_regularizer is None:
+                        raise AssertionError("prepared influence L2 has no regularizer")
+                    influence_damped_l2_regularizer.apply_penalty_gradient(
+                        prepared_influence_damped_l2,
+                        latest_applied_regularization_coefficient,
+                    )
                 if l2_regularizer is not None:
                     l2_regularizer.apply_penalty_gradient(latest_applied_l2_coefficient)
             gradient_norm = torch.nn.utils.clip_grad_norm_(
@@ -536,11 +597,16 @@ def run(
                 if perturb_this_step or config.optimizer_kind == "sgd_line_search"
                 else []
             )
-            if config.optimizer_kind in {
-                "adamw",
-                "adamw_contribution_adjusted_l1",
-                "adamw_contribution_adjusted_l1_plus_l2",
-            }:
+            influence_motion_snapshot = (
+                tuple(
+                    parameter.detach().clone()
+                    for parameter in influence_damped_l2_regularizer.parameters
+                )
+                if influence_damped_l2_regularizer is not None
+                and (completed == 1 or completed % config.evaluation_interval == 0)
+                else None
+            )
+            if config.optimizer_kind in ADAMW_OPTIMIZER_KINDS:
                 optimizer.step()
             else:
                 model.eval()
@@ -584,6 +650,16 @@ def run(
                     "line_search/zero_step_rate": line_search_record["zero_step_rate"],
                 }.items():
                     dashboard.add_scalar(tag, value, completed)
+
+            if (
+                influence_damped_l2_regularizer is not None
+                and influence_motion_snapshot is not None
+            ):
+                latest_influence_motion_measurement = (
+                    influence_damped_l2_regularizer.measure_motion(
+                        influence_motion_snapshot
+                    )
+                )
 
             if latest_l2_measurement is not None:
                 if l2_gradient_ratio_controller is None:
@@ -685,6 +761,113 @@ def run(
                     ),
                 }.items():
                     dashboard.add_scalar(tag, value, completed)
+
+            if latest_influence_damped_l2_measurement is not None:
+                if gradient_ratio_controller is None:
+                    raise AssertionError(
+                        "influence-damped L2 measurement requires its controller"
+                    )
+                influence_record = {
+                    "event": "influence_damped_l2",
+                    "step": completed,
+                    "base_coefficient": gradient_ratio_controller.lambda_value,
+                    "applied_coefficient": (
+                        latest_applied_regularization_coefficient
+                    ),
+                    "regularization_scale": regularization_scale,
+                    "measured_penalty_gradient_ratio": (
+                        latest_regularizer_gradient_ratio
+                    ),
+                    "target_penalty_gradient_ratio": (
+                        regularization_scale * gradient_ratio_controller.target_ratio
+                    ),
+                    "raw_penalty": (
+                        latest_influence_damped_l2_measurement.raw_penalty
+                    ),
+                    "raw_penalty_gradient_norm": (
+                        latest_influence_damped_l2_measurement.raw_gradient_norm
+                    ),
+                    "task_gradient_norm": latest_task_gradient_norm,
+                    "mean_influence": (
+                        latest_influence_damped_l2_measurement.mean_influence
+                    ),
+                    "mean_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.mean_pressure_multiplier
+                    ),
+                    "minimum_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.minimum_pressure_multiplier
+                    ),
+                    "maximum_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.maximum_pressure_multiplier
+                    ),
+                }
+                log.write(json.dumps(influence_record, sort_keys=True) + "\n")
+                for tag, value in {
+                    "influence_damped_l2/base_coefficient": (
+                        gradient_ratio_controller.lambda_value
+                    ),
+                    "influence_damped_l2/applied_coefficient": (
+                        latest_applied_regularization_coefficient
+                    ),
+                    "influence_damped_l2/penalty_gradient_ratio": (
+                        latest_regularizer_gradient_ratio
+                    ),
+                    "influence_damped_l2/target_penalty_gradient_ratio": (
+                        regularization_scale * gradient_ratio_controller.target_ratio
+                    ),
+                    "influence_damped_l2/raw_penalty": (
+                        latest_influence_damped_l2_measurement.raw_penalty
+                    ),
+                    "influence_damped_l2/raw_penalty_gradient_norm": (
+                        latest_influence_damped_l2_measurement.raw_gradient_norm
+                    ),
+                    "influence_damped_l2/task_gradient_norm": (
+                        latest_task_gradient_norm
+                    ),
+                    "influence_damped_l2/mean_influence": (
+                        latest_influence_damped_l2_measurement.mean_influence
+                    ),
+                    "influence_damped_l2/mean_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.mean_pressure_multiplier
+                    ),
+                    "influence_damped_l2/minimum_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.minimum_pressure_multiplier
+                    ),
+                    "influence_damped_l2/maximum_pressure_multiplier": (
+                        latest_influence_damped_l2_measurement.maximum_pressure_multiplier
+                    ),
+                }.items():
+                    dashboard.add_scalar(tag, value, completed)
+
+            if latest_influence_motion_measurement is not None:
+                motion_record = {
+                    "event": "influence_motion",
+                    "step": completed,
+                    "update_rms": latest_influence_motion_measurement.update_rms,
+                    "nonzero_update_fraction": (
+                        latest_influence_motion_measurement.nonzero_update_fraction
+                    ),
+                    "log_energy_correlation": (
+                        latest_influence_motion_measurement.log_energy_correlation
+                    ),
+                }
+                log.write(json.dumps(motion_record, sort_keys=True) + "\n")
+                dashboard.add_scalar(
+                    "influence_motion/update_rms",
+                    latest_influence_motion_measurement.update_rms,
+                    completed,
+                )
+                dashboard.add_scalar(
+                    "influence_motion/nonzero_update_fraction",
+                    latest_influence_motion_measurement.nonzero_update_fraction,
+                    completed,
+                )
+                if latest_influence_motion_measurement.log_energy_correlation is not None:
+                    dashboard.add_scalar(
+                        "influence_motion/log_energy_correlation",
+                        latest_influence_motion_measurement.log_energy_correlation,
+                        completed,
+                    )
 
             if perturb_this_step:
                 perturbation_started = time.perf_counter()
@@ -807,6 +990,7 @@ def run(
                     architecture,
                     train,
                     contribution_regularizer,
+                    influence_damped_l2_regularizer,
                     gradient_ratio_controller,
                     l2_gradient_ratio_controller,
                     completed,
@@ -831,12 +1015,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--checkpoint-every", type=int, default=1_000)
     parser.add_argument(
         "--optimizer",
-        choices=(
-            "adamw",
-            "adamw_contribution_adjusted_l1",
-            "adamw_contribution_adjusted_l1_plus_l2",
-            "sgd_line_search",
-        ),
+        choices=tuple(sorted(OPTIMIZER_KINDS)),
         default="adamw",
     )
     parser.add_argument("--perturb-every", type=int, default=0)

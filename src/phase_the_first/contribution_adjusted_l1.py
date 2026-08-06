@@ -10,7 +10,7 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import cast
 
@@ -42,6 +42,32 @@ class ContributionAdjustedL1Measurement:
 class PreparedContributionAdjustedL1:
     gradients: tuple[torch.Tensor, ...]
     measurement: ContributionAdjustedL1Measurement
+
+
+@dataclass(frozen=True)
+class InfluenceDampedL2Measurement:
+    raw_penalty: float
+    raw_gradient_norm: float
+    mean_influence: float
+    mean_pressure_multiplier: float
+    minimum_pressure_multiplier: float
+    maximum_pressure_multiplier: float
+    parameter_count: int
+
+
+@dataclass(frozen=True)
+class PreparedInfluenceDampedL2:
+    gradients: tuple[torch.Tensor, ...]
+    influences: tuple[torch.Tensor, ...]
+    measurement: InfluenceDampedL2Measurement
+
+
+@dataclass(frozen=True)
+class InfluenceMotionMeasurement:
+    update_rms: float
+    nonzero_update_fraction: float
+    log_energy_correlation: float | None
+    parameter_count: int
 
 
 @dataclass(frozen=True)
@@ -102,7 +128,7 @@ class GradientNormRatioController:
         initial_lambda: float = 1.0e-6,
         target_ratio: float = 0.1,
         maximum_log_step: float = 0.5,
-        minimum_lambda: float = 1.0e-8,
+        minimum_lambda: float = 1.0e-12,
         maximum_lambda: float = 10.0,
         history_length: int = 64,
     ) -> None:
@@ -167,36 +193,19 @@ class GradientNormRatioController:
         }
 
 
-class ContributionAdjustedL1:
-    """Smooth L1 divided by recent data-gradient contribution.
-
-    The statistic is ``mean_m(g_m**2)`` over microbatches, followed by a causal
-    finite-history Hamming FIR. Matrix parameters participate; gains and biases
-    remain unregularized.
-    """
+class _RecentGradientEnergy:
+    """Coordinatewise microbatch gradient energy with an exact finite FIR."""
 
     def __init__(
         self,
-        parameters: Iterable[nn.Parameter],
+        parameters: tuple[nn.Parameter, ...],
         *,
-        contribution_epsilon: float = 1.0e-4,
-        inverse_maximum: float = 1.0e3,
-        smooth_l1_delta: float = 1.0e-4,
-        log_floor: float = -30.0,
-        history_length: int = 64,
+        tensor_relative: bool,
+        log_floor: float,
+        history_length: int,
     ) -> None:
-        self.parameters = tuple(
-            parameter for parameter in parameters if parameter.ndim >= 2
-        )
-        if not self.parameters:
-            raise ValueError("contribution-adjusted L1 requires a matrix parameter")
-        if contribution_epsilon <= 0.0 or inverse_maximum <= 0.0:
-            raise ValueError("contribution scales must be positive")
-        if smooth_l1_delta <= 0.0:
-            raise ValueError("smooth-L1 delta must be positive")
-        self.contribution_epsilon = contribution_epsilon
-        self.inverse_maximum = inverse_maximum
-        self.smooth_l1_delta = smooth_l1_delta
+        self.parameters = parameters
+        self.tensor_relative = tensor_relative
         self.log_floor = log_floor
         self._floor = math.exp(log_floor)
         self._kernel = normalized_hamming(history_length)
@@ -227,7 +236,9 @@ class ContributionAdjustedL1:
         self._sine = [
             torch.full_like(parameter, initial_sine) for parameter in self.parameters
         ]
-        self._previous = [torch.zeros_like(parameter) for parameter in self.parameters]
+        self._previous = [
+            torch.zeros_like(parameter) for parameter in self.parameters
+        ]
         self._event = [torch.zeros_like(parameter) for parameter in self.parameters]
         self._head = 0
         self._microbatch_count = 0
@@ -238,6 +249,10 @@ class ContributionAdjustedL1:
         total = sum(float(event.sum().item()) for event in self._event)
         count = sum(event.numel() for event in self._event)
         return total / count
+
+    @property
+    def has_observation(self) -> bool:
+        return self._head > 0
 
     @torch.no_grad()
     def begin_step(self, microbatch_count: int) -> None:
@@ -251,19 +266,32 @@ class ContributionAdjustedL1:
 
     @torch.no_grad()
     def observe_after_backward(self) -> None:
-        """Observe one backward whose loss was divided by the microbatch count."""
         if self._microbatch_count <= 0:
             raise RuntimeError("begin_step must precede contribution observations")
         if self._observations >= self._microbatch_count:
             raise RuntimeError("received more contribution observations than declared")
-        multiplier = float(self._microbatch_count)
         for parameter, previous, event in zip(
             self.parameters, self._previous, self._event, strict=True
         ):
             if parameter.grad is None:
                 raise ValueError("every regularized matrix requires a gradient")
             delta = parameter.grad.detach() - previous
-            event.addcmul_(delta, delta, value=multiplier)
+            if self.tensor_relative:
+                energy = delta.square()
+                denominator = energy.mean().clamp_min_(torch.finfo(energy.dtype).tiny)
+                event.addcdiv_(
+                    energy,
+                    denominator,
+                    value=1.0 / self._microbatch_count,
+                )
+            else:
+                # Each backward received loss / M, so M * sum(delta**2) is
+                # mean_m(unscaled_microbatch_gradient_m**2).
+                event.addcmul_(
+                    delta,
+                    delta,
+                    value=float(self._microbatch_count),
+                )
             previous.copy_(parameter.grad)
         self._observations += 1
 
@@ -304,16 +332,88 @@ class ContributionAdjustedL1:
         self._microbatch_count = 0
         self._observations = 0
 
-    def _sqrt_contribution(self, parameter_index: int) -> torch.Tensor:
+    def weighted_mean(self, parameter_index: int) -> torch.Tensor:
         weighted = (
-            0.54 * self._total[parameter_index] - 0.46 * self._cosine[parameter_index]
+            0.54 * self._total[parameter_index]
+            - 0.46 * self._cosine[parameter_index]
         ) / self._window_sum
-        return weighted.clamp_min_(self._floor).sqrt_()
+        return weighted.clamp_min_(self._floor)
+
+    def state_dict(self) -> dict[str, object]:
+        return {
+            "head": self._head,
+            "ring": self._ring,
+            "total": self._total,
+            "cosine": self._cosine,
+            "sine": self._sine,
+            "history_length": len(self._kernel),
+            "tensor_relative": self.tensor_relative,
+            "log_floor": self.log_floor,
+        }
+
+
+class ContributionAdjustedL1:
+    """Smooth L1 divided by recent data-gradient contribution.
+
+    The statistic is ``mean_m(g_m**2)`` over microbatches, followed by a causal
+    finite-history Hamming FIR. Matrix parameters participate; gains and biases
+    remain unregularized.
+    """
+
+    def __init__(
+        self,
+        parameters: Iterable[nn.Parameter],
+        *,
+        contribution_epsilon: float = 1.0e-4,
+        inverse_maximum: float = 1.0e3,
+        smooth_l1_delta: float = 1.0e-4,
+        log_floor: float = -30.0,
+        history_length: int = 64,
+    ) -> None:
+        self.parameters = tuple(
+            parameter for parameter in parameters if parameter.ndim >= 2
+        )
+        if not self.parameters:
+            raise ValueError("contribution-adjusted L1 requires a matrix parameter")
+        if contribution_epsilon <= 0.0 or inverse_maximum <= 0.0:
+            raise ValueError("contribution scales must be positive")
+        if smooth_l1_delta <= 0.0:
+            raise ValueError("smooth-L1 delta must be positive")
+        self.contribution_epsilon = contribution_epsilon
+        self.inverse_maximum = inverse_maximum
+        self.smooth_l1_delta = smooth_l1_delta
+        self.log_floor = log_floor
+        self._history = _RecentGradientEnergy(
+            self.parameters,
+            tensor_relative=False,
+            log_floor=log_floor,
+            history_length=history_length,
+        )
+
+    @property
+    def current_event_mean(self) -> float:
+        return self._history.current_event_mean
+
+    @torch.no_grad()
+    def begin_step(self, microbatch_count: int) -> None:
+        self._history.begin_step(microbatch_count)
+
+    @torch.no_grad()
+    def observe_after_backward(self) -> None:
+        """Observe one backward whose loss was divided by the microbatch count."""
+        self._history.observe_after_backward()
+
+    @torch.no_grad()
+    def finish_step(self) -> None:
+        self._history.finish_step()
+
+    def _sqrt_contribution(self, parameter_index: int) -> torch.Tensor:
+        return self._history.weighted_mean(parameter_index).sqrt_()
 
     @torch.no_grad()
     def prepare_penalty(self) -> PreparedContributionAdjustedL1:
         """Materialize the lambda-free penalty gradient and its geometry."""
-        if self._head == 0:
+        if not self._history.has_observation:
             raise RuntimeError("finish_step must precede penalty preparation")
         device = self.parameters[0].device
         reductions = torch.zeros(4, device=device, dtype=torch.float64)
@@ -366,14 +466,204 @@ class ContributionAdjustedL1:
 
     def state_dict(self) -> dict[str, object]:
         return {
-            "head": self._head,
-            "ring": self._ring,
-            "total": self._total,
-            "cosine": self._cosine,
-            "sine": self._sine,
-            "history_length": len(self._kernel),
+            **self._history.state_dict(),
             "contribution_epsilon": self.contribution_epsilon,
             "inverse_maximum": self.inverse_maximum,
             "smooth_l1_delta": self.smooth_l1_delta,
+            "log_floor": self.log_floor,
+        }
+
+
+class InfluenceDampedL2:
+    """L2 pressure damped by recent tensor-relative gradient influence.
+
+    For each microbatch, a coordinate's squared task gradient is divided by
+    the mean squared gradient of its parameter tensor. A causal Hamming FIR
+    averages that dimensionless influence evidence over recent updates. Holding
+    the evidence fixed for the current update, the penalty is
+    ``0.5 * w_i**2 / sqrt(1 + influence_i)``.
+
+    Matrix parameters participate; gains and biases remain unregularized.
+    """
+
+    def __init__(
+        self,
+        parameters: Iterable[nn.Parameter],
+        *,
+        log_floor: float = -30.0,
+        history_length: int = 64,
+    ) -> None:
+        self.parameters = tuple(
+            parameter for parameter in parameters if parameter.ndim >= 2
+        )
+        if not self.parameters:
+            raise ValueError("influence-damped L2 requires a matrix parameter")
+        self.log_floor = log_floor
+        self._history = _RecentGradientEnergy(
+            self.parameters,
+            tensor_relative=True,
+            log_floor=log_floor,
+            history_length=history_length,
+        )
+
+    @property
+    def current_event_mean(self) -> float:
+        return self._history.current_event_mean
+
+    @torch.no_grad()
+    def begin_step(self, microbatch_count: int) -> None:
+        self._history.begin_step(microbatch_count)
+
+    @torch.no_grad()
+    def observe_after_backward(self) -> None:
+        """Observe one backward whose loss was divided by the microbatch count."""
+        self._history.observe_after_backward()
+
+    @torch.no_grad()
+    def finish_step(self) -> None:
+        self._history.finish_step()
+
+    @torch.no_grad()
+    def prepare_penalty(self) -> PreparedInfluenceDampedL2:
+        """Materialize the lambda-free gradient with influence held fixed."""
+        if not self._history.has_observation:
+            raise RuntimeError("finish_step must precede penalty preparation")
+        device = self.parameters[0].device
+        reductions = torch.tensor(
+            [0.0, 0.0, 0.0, 0.0, math.inf, -math.inf],
+            device=device,
+            dtype=torch.float64,
+        )
+        parameter_count = 0
+        gradients: list[torch.Tensor] = []
+        influences: list[torch.Tensor] = []
+        for index, parameter in enumerate(self.parameters):
+            if parameter.grad is None:
+                raise ValueError("every regularized matrix requires a gradient")
+            influence = self._history.weighted_mean(index)
+            pressure_multiplier = influence.add(1.0).rsqrt_()
+            raw_gradient = pressure_multiplier * parameter.detach()
+            influences.append(influence)
+            gradients.append(raw_gradient)
+            reductions[0] += (
+                0.5
+                * pressure_multiplier.double()
+                * parameter.detach().double().square()
+            ).sum()
+            reductions[1] += raw_gradient.double().square().sum()
+            reductions[2] += influence.double().sum()
+            reductions[3] += pressure_multiplier.double().sum()
+            reductions[4] = torch.minimum(
+                reductions[4], pressure_multiplier.double().amin()
+            )
+            reductions[5] = torch.maximum(
+                reductions[5], pressure_multiplier.double().amax()
+            )
+            parameter_count += parameter.numel()
+        (
+            penalty_sum,
+            gradient_square_sum,
+            influence_sum,
+            multiplier_sum,
+            minimum_multiplier,
+            maximum_multiplier,
+        ) = cast(list[float], reductions.cpu().tolist())
+        scale = 1.0 / parameter_count
+        return PreparedInfluenceDampedL2(
+            gradients=tuple(gradients),
+            influences=tuple(influences),
+            measurement=InfluenceDampedL2Measurement(
+                raw_penalty=penalty_sum,
+                raw_gradient_norm=math.sqrt(gradient_square_sum),
+                mean_influence=influence_sum * scale,
+                mean_pressure_multiplier=multiplier_sum * scale,
+                minimum_pressure_multiplier=minimum_multiplier,
+                maximum_pressure_multiplier=maximum_multiplier,
+                parameter_count=parameter_count,
+            ),
+        )
+
+    @torch.no_grad()
+    def apply_penalty_gradient(
+        self, prepared: PreparedInfluenceDampedL2, lambda_value: float
+    ) -> None:
+        if lambda_value < 0.0:
+            raise ValueError("lambda cannot be negative")
+        if len(prepared.gradients) != len(self.parameters):
+            raise ValueError("prepared penalty belongs to a different parameter set")
+        for parameter, gradient in zip(
+            self.parameters, prepared.gradients, strict=True
+        ):
+            if parameter.grad is None:
+                raise ValueError("every regularized matrix requires a gradient")
+            parameter.grad.add_(gradient, alpha=lambda_value)
+
+    @torch.no_grad()
+    def measure_motion(
+        self, previous_parameters: Sequence[torch.Tensor]
+    ) -> InfluenceMotionMeasurement:
+        """Compare recent influence with one realized optimizer update."""
+        if len(previous_parameters) != len(self.parameters):
+            raise ValueError("motion snapshot belongs to a different parameter set")
+        device = self.parameters[0].device
+        # delta^2, nonzero count, log(c), log(motion), their squares, product
+        reductions = torch.zeros(7, device=device, dtype=torch.float64)
+        parameter_count = 0
+        for index, (parameter, previous) in enumerate(
+            zip(self.parameters, previous_parameters, strict=True)
+        ):
+            if parameter.shape != previous.shape:
+                raise ValueError("motion snapshot has a mismatched parameter shape")
+            motion_energy = (parameter.detach() - previous).double().square()
+            mean_motion_energy = motion_energy.mean()
+            relative_motion_energy = motion_energy / mean_motion_energy.clamp_min(
+                torch.finfo(motion_energy.dtype).tiny
+            )
+            log_influence = self._history.weighted_mean(index).double().log1p_()
+            log_motion = relative_motion_energy.log1p_()
+            reductions[0] += motion_energy.sum()
+            reductions[1] += motion_energy.count_nonzero()
+            reductions[2] += log_influence.sum()
+            reductions[3] += log_motion.sum()
+            reductions[4] += log_influence.square().sum()
+            reductions[5] += log_motion.square().sum()
+            reductions[6] += (log_influence * log_motion).sum()
+            parameter_count += parameter.numel()
+        (
+            motion_square_sum,
+            nonzero_update_count,
+            influence_sum,
+            motion_sum,
+            influence_square_sum,
+            motion_log_square_sum,
+            cross_sum,
+        ) = cast(list[float], reductions.cpu().tolist())
+        inverse_count = 1.0 / parameter_count
+        influence_variance_sum = max(
+            0.0,
+            influence_square_sum - influence_sum * influence_sum * inverse_count,
+        )
+        motion_variance_sum = max(
+            0.0,
+            motion_log_square_sum - motion_sum * motion_sum * inverse_count,
+        )
+        covariance_sum = cross_sum - influence_sum * motion_sum * inverse_count
+        variance_product = influence_variance_sum * motion_variance_sum
+        correlation = (
+            None
+            if variance_product == 0.0
+            else covariance_sum / math.sqrt(variance_product)
+        )
+        return InfluenceMotionMeasurement(
+            update_rms=math.sqrt(motion_square_sum * inverse_count),
+            nonzero_update_fraction=nonzero_update_count * inverse_count,
+            log_energy_correlation=correlation,
+            parameter_count=parameter_count,
+        )
+
+    def state_dict(self) -> dict[str, object]:
+        return {
+            "gradient_influence_history": self._history.state_dict(),
+            "pressure_multiplier": "1/sqrt(1 + influence)",
             "log_floor": self.log_floor,
         }
