@@ -21,6 +21,9 @@ uv run phase-gitenberg-full harvest --workers 4 --limit 10
 # Full English intersection; safe to rerun after interruption.
 uv run phase-gitenberg-full harvest --workers 16
 
+# Foreground runner with stable PID/status/stdout/stderr artifacts.
+fish experiments/corpora/gitenberg_full/run_harvest.fish 16
+
 # Rebuild a missing or stale overlap index from harvested bodies.
 uv run phase-gitenberg-full index
 

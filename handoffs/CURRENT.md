@@ -118,6 +118,7 @@ Commands:
 ```bash
 uv run phase-gitenberg-full census
 uv run phase-gitenberg-full harvest --workers 16
+fish experiments/corpora/gitenberg_full/run_harvest.fish 16
 uv run phase-gitenberg-full index
 uv run phase-gitenberg-full assemble --seed 1847293651
 ```
