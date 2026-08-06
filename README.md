@@ -4,6 +4,11 @@ After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.
 
+The top-level architectural thesis is
+[`PHASE_REPRESENTATION_THEORY.md`](PHASE_REPRESENTATION_THEORY.md): phase vectors
+as learned actions of symbolic transformation algebras, with explicit boundaries
+between mathematical fact, current implementation, and proposed experiments.
+
 ## Use `uv`
 
 Run every Python command through `uv`; do not use bare `pip`, `python`, or
