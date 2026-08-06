@@ -27,6 +27,9 @@ fish experiments/corpora/gitenberg_full/run_harvest.fish 16
 # Rebuild a missing or stale overlap index from harvested bodies.
 uv run phase-gitenberg-full index
 
+# Re-select and atomically replace one bad harvested source, then reconcile.
+uv run phase-gitenberg-full repair --ebook-id 325
+
 # Stream the deduplicated, overlap-safe training corpus.
 uv run phase-gitenberg-full assemble --seed 1847293651
 
@@ -57,12 +60,18 @@ The new pipeline's ten-book executable smoke produced 2,868,194 corpus bytes,
 ten content-addressed documents, no acquisition failures, no overlap edges, and
 an 8/1/1 split. Repeating the harvest performed zero new work.
 
+The frozen full-English snapshot contains 32,100 unique documents and
+11,447,864,629 bytes. Its source harvest reached 32,101 of 36,140 eligible
+books (88.824%); exact-body deduplication removed one record. The deterministic
+overlap-component split contains 28,969 train, 1,578 validation, and 1,553 test
+documents. The manifest records all 4,039 missing IDs, including 106 IDs with
+recorded unresolved acquisition failures.
+
 ## Expected scale
 
-The older 777-document corpus averages 131 KB per body, implying 4.42 GiB for
-36,140 bodies. The ten-book smoke averages 287 KB but is skewed by one 1.90 MB
-text. Until the full length distribution is measured, use **4–12 GiB** as the
-honest normalized-text range.
+The measured frozen snapshot is 10.66 GiB for 32,100 unique bodies. The earlier
+4–12 GiB forecast is retired; it correctly bracketed the result but is no
+longer an operational estimate.
 
 At an average 8 KiB content-defined chunk, the overlap database should contain
 roughly 0.5–1.5 million chunk occurrences and plausibly occupy 0.2–1.0 GiB.
@@ -77,7 +86,8 @@ storage; expect tens of GiB rather than multiplying the final corpus size.
 2. intersects them with the cached GITenberg organization index;
 3. excludes ambiguous ebook-to-repository mappings;
 4. creates or reuses a shallow clone and records its exact commit and origin;
-5. selects the canonical tracked `.txt` source;
+5. selects the canonical tracked `.txt` source, excluding hidden/tooling paths
+   and recognizing Gutenberg `-0`, plain, `pg`, `-8`, and `-body` names;
 6. decodes deterministically as UTF-8, CP1252, then Latin-1;
 7. normalizes line endings and removes Gutenberg wrappers when markers exist;
 8. stores the body under its full SHA3-256 content address;
@@ -86,7 +96,9 @@ storage; expect tens of GiB rather than multiplying the final corpus size.
 
 Failures append to `failures.jsonl` but do not mark the ebook complete, so the
 next invocation retries them. Successful records are skipped. Progress is
-flushed and synced after each bounded worker batch.
+flushed and synced after each bounded worker batch. Ordinary harvesting is
+append-only; the explicit `repair` command atomically rewrites one corrected
+ledger record and then idempotently reconciles the derived overlap index.
 
 ## Rolling overlap semantics
 
@@ -142,27 +154,25 @@ historical shelf corpus and the full-English pipeline share source objects.
 
 ## Training-feed requirement
 
-The present 102 MB corpus is copied into VRAM once and sampled there. That fact
-does not authorize synchronous feeding when the expanded corpus is too large to
-remain resident.
+Corpora up to one quarter of physical VRAM remain GPU-resident. Larger corpora
+use one private read-only memory map, which the 128 GiB host can retain in its OS
+page cache; each active `uint8` batch is gathered on the host and transferred to
+CUDA. The mapping is also the single source for the startup SHA3 pass, avoiding
+a second full-file read and an 11.4 GB Python `bytes` allocation.
 
-The nonresident path must prefetch before demand:
+The first full-corpus smoke must compare warmed targets/second against the
+61k-target/second resident-corpus reference. Add a pinned multi-slot prefetch
+ring only if that measurement exposes an input gap; the 8 KiB transfer itself
+is too small to justify the mechanism by assertion.
 
-1. keep the assembled corpus in host RAM or an OS-cached memory map;
-2. gather future raw-byte batches into a small pinned host ring;
-3. copy two to four slots ahead with `non_blocking=True` on a dedicated CUDA
-   transfer stream;
-4. use ready and consumed events so compute waits only for the required slot and
-   producers never overwrite live storage;
-5. retain `uint8` through transfer and expand only the active batch on device.
+The model assigns each document a fixed vector of twelve phase angles inside the
+24-slot provenance bank; the other twelve provenance slots are within-document
+position clocks. Document identity uses exact base-4 digits: the first eight
+lanes distinguish up to 65,536 documents and the remaining lanes are
+deterministic mod-4 parity checks. Construction is linear in documents times
+dimensions and every coordinate remains inside the configured compact arc.
 
-This pipeline may be simplified only after an A/B profile on the real corpus
-shows no exposed input gap and no end-to-end throughput loss. A fully resident
-102 MB run is not that evidence. Use Nsight Systems for H2D/D2D stream timing
-and warmed multi-update CUDA events plus an end-to-end wall clock for throughput.
-
-Separately, the current model assigns each document a fixed vector of twelve
-phase angles inside the 24-slot provenance bank; the other twelve provenance
-slots are within-document position clocks. The present greedy maximin document
-codebook is quadratic in document count and must be replaced by a deterministic
-hashed or algebraic construction before initializing a 36,140-document model.
+Training documents too short to donate four guard-separated IID holdouts remain
+whole training documents. They are neither dropped nor relabeled OOD. In this
+snapshot that rule affects 94 documents totaling 192,735 bytes; no training
+document is too short to supply a 256-byte sequence.
