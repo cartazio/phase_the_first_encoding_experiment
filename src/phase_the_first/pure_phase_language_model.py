@@ -24,6 +24,7 @@ from .byte_language_model import (
     OrthogonalRayBitCoordinates,
     binary_phase_targets,
     fixed_bit_targets,
+    projective_ray_distance,
     shortest_arc_distance,
 )
 from .coupled_language_model import LEDGER_VALUES_PER_HEAD, CoupledConfig, TypedSwiGLU
@@ -52,10 +53,19 @@ FIXED_BIT_ARCHITECTURE_KEY = "pure_phase_coupled_fixed_bit_coordinates.v0"
 FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION = 1
 ORTHOGONAL_RAY_ARCHITECTURE_KEY = "pure_phase_coupled_orthogonal_ray_bits.v0"
 ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION = 1
+JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY = (
+    "pure_phase_coupled_joint_byte_arrangement_distance.v0"
+)
+JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION = 1
 SEQUENCE_HARMONIC_ARCHITECTURE_KEY = (
     "pure_phase_per_layer_sequence_harmonic_spectral_orthogonal_ray_bits.v0"
 )
 SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION = 1
+SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY = (
+    "pure_phase_per_layer_sequence_harmonic_spectral_joint_byte_arrangement_distance.v0"
+)
+SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION = 1
+JOINT_BYTE_DISTANCE_LOGIT_SCALE_PER_RADIAN = 4.0
 
 
 class TokenPhaseEncoding(str, Enum):
@@ -71,6 +81,7 @@ class PhaseReadoutFlavor(str, Enum):
 
     LEARNED_PROTOTYPES = "learned_prototypes"
     FIXED_BIT_COORDINATES = "fixed_bit_coordinates"
+    JOINT_BYTE_ARRANGEMENT_DISTANCE = "joint_byte_arrangement_distance"
 
 
 class ResidualOutputInitialization(str, Enum):
@@ -558,6 +569,48 @@ class OrthogonalRayBitReadout(nn.Module):
         )
 
 
+class JointByteArrangementDistanceReadout(nn.Module):
+    """Score every literal byte by one nonseparable eight-ray distance."""
+
+    def __init__(
+        self,
+        zero_ray_radians: Tensor,
+        one_ray_radians: Tensor,
+        phase_offset: int,
+    ) -> None:
+        super().__init__()
+        if zero_ray_radians.shape != (8,) or one_ray_radians.shape != (8,):
+            raise ValueError("joint byte readout requires exactly eight ray slots")
+        separation = shortest_arc_distance(zero_ray_radians, one_ray_radians)
+        if not bool(
+            torch.allclose(separation, torch.full_like(separation, 0.5 * math.pi))
+        ):
+            raise ValueError("joint byte arrangements require orthogonal bit rays")
+        if phase_offset < 0:
+            raise ValueError("joint byte output phase offset must be nonnegative")
+        arrangements = binary_phase_targets(
+            torch.arange(256, dtype=torch.int64),
+            zero_ray_radians,
+            one_ray_radians,
+        )
+        self.phase_offset = phase_offset
+        self.arrangements: Tensor
+        self.register_buffer("arrangements", arrangements, persistent=False)
+
+    def forward(self, state: HybridResidual) -> DecoderLogits:
+        output = state.phase.radians[
+            ..., self.phase_offset : self.phase_offset + 8
+        ].float()
+        if output.shape[-1] != 8:
+            raise ValueError("joint byte output bank is outside the phase residual")
+        lane_distance = projective_ray_distance(output[..., None, :], self.arrangements)
+        # The unsquared norm couples lanes. Squared distance here would produce
+        # additive logits and silently recover the factorized Bernoulli law.
+        joint_distance = cast(Tensor, torch.linalg.vector_norm(lane_distance, dim=-1))
+        logits = -JOINT_BYTE_DISTANCE_LOGIT_SCALE_PER_RADIAN * joint_distance
+        return DecoderLogits(logits, logits, torch.zeros_like(logits))
+
+
 class PurePhaseByteLanguageModel(ByteLanguageModel):
     def __init__(self, config: PurePhaseConfig, document_count: int) -> None:
         super().__init__()
@@ -630,7 +683,10 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
         if readout_flavor is PhaseReadoutFlavor.FIXED_BIT_COORDINATES:
             if orthogonal_ray_phases is not None:
                 self.decoder: (
-                    PurePhaseDecoder | FixedBitPhaseReadout | OrthogonalRayBitReadout
+                    PurePhaseDecoder
+                    | FixedBitPhaseReadout
+                    | OrthogonalRayBitReadout
+                    | JointByteArrangementDistanceReadout
                 ) = OrthogonalRayBitReadout(
                     *orthogonal_ray_phases, self.output_bit_offset
                 )
@@ -638,6 +694,14 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
                 self.decoder = FixedBitPhaseReadout(set_bit_radians)
             else:
                 raise ValueError("fixed bit coordinates require a bit-slot encoding")
+        elif readout_flavor is PhaseReadoutFlavor.JOINT_BYTE_ARRANGEMENT_DISTANCE:
+            if orthogonal_ray_phases is None:
+                raise ValueError(
+                    "joint byte arrangement distance requires orthogonal bit rays"
+                )
+            self.decoder = JointByteArrangementDistanceReadout(
+                *orthogonal_ray_phases, self.output_bit_offset
+            )
         else:
             self.decoder = PurePhaseDecoder(
                 config, self.layout, self.input_embedding.token_codebook

@@ -57,7 +57,7 @@ if set --query _flag_corpus; or set --query _flag_spans
     set corpus_arguments --corpus (path resolve $_flag_corpus) --spans (path resolve $_flag_spans)
 end
 
-set run_name {$dataset}__seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l{$layers}__{$steps}step__orthogonal_ray_nll__seed{$seed}__$launch_stamp
+set run_name {$dataset}__seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l{$layers}__{$steps}step__joint_256_arrangement_distance_nll__seed{$seed}__$launch_stamp
 set jsonl $repository_root/logs/$run_name.jsonl
 set dashboard $repository_root/runs/$run_name
 set stdout $repository_root/logs/$run_name.stdout
@@ -87,7 +87,7 @@ cd $repository_root; or exit $status
 env PYTHONUNBUFFERED=1 uv run python \
     experiments/language_models/pure_phase_coupled/run.py \
     --token-encoding centered_orthogonal_bits \
-    --readout fixed_bit_coordinates \
+    --readout joint_byte_arrangement_distance \
     --per-layer-sequence-phase \
     --sequence-phase-periods $periods \
     --attention-score-harmonics $harmonics \

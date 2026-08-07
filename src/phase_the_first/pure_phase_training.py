@@ -13,10 +13,14 @@ from .pure_phase_language_model import (
     ARCHITECTURE_SCHEMA_VERSION,
     FIXED_BIT_ARCHITECTURE_KEY,
     FIXED_BIT_ARCHITECTURE_SCHEMA_VERSION,
+    JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY,
+    JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION,
     ORTHOGONAL_RAY_ARCHITECTURE_KEY,
     ORTHOGONAL_RAY_ARCHITECTURE_SCHEMA_VERSION,
     SEQUENCE_HARMONIC_ARCHITECTURE_KEY,
     SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION,
+    SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY,
+    SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION,
     PhaseReadoutFlavor,
     PurePhaseByteLanguageModel,
     PurePhaseConfig,
@@ -63,6 +67,16 @@ ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )
 
+JOINT_BYTE_DISTANCE_ARCHITECTURE = TrainingArchitecture(
+    JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY,
+    JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "phase_router_oriented_payload_uncapped_rotations",
+    "phase_observation_typed_swiglu_uncapped_rotations",
+    "all_256_byte_arrangements_joint_projective_distance_softmax",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
 SEQUENCE_HARMONIC_ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
     SEQUENCE_HARMONIC_ARCHITECTURE_KEY,
     SEQUENCE_HARMONIC_ARCHITECTURE_SCHEMA_VERSION,
@@ -70,6 +84,16 @@ SEQUENCE_HARMONIC_ORTHOGONAL_RAY_ARCHITECTURE = TrainingArchitecture(
     "full_circle_coprime_sequence_and_relative_harmonic_spectral_atoms",
     "phase_observation_typed_swiglu_uncapped_rotations",
     "centered_orthogonal_ray_squared_projection_byte_nll",
+    Path(__file__).resolve().with_name("pure_phase_language_model.py"),
+)
+
+SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE = TrainingArchitecture(
+    SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY,
+    SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_SCHEMA_VERSION,
+    build_model,
+    "full_circle_coprime_sequence_and_relative_harmonic_spectral_atoms",
+    "phase_observation_typed_swiglu_uncapped_rotations",
+    "all_256_byte_arrangements_joint_projective_distance_softmax",
     Path(__file__).resolve().with_name("pure_phase_language_model.py"),
 )
 
@@ -190,15 +214,21 @@ def main() -> None:
         attention_score_harmonics
     )
     if sequence_harmonic_treatment:
-        if args.readout != PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
+        if args.readout != PhaseReadoutFlavor.JOINT_BYTE_ARRANGEMENT_DISTANCE.value:
             raise ValueError(
-                "the first sequence-harmonic treatment requires fixed bit readout"
+                "sequence-harmonic training requires joint byte distance readout"
             )
         if args.token_encoding != TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS.value:
             raise ValueError(
                 "the first sequence-harmonic treatment requires centered orthogonal bits"
             )
-        architecture = SEQUENCE_HARMONIC_ORTHOGONAL_RAY_ARCHITECTURE
+        architecture = SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE
+    elif args.readout == PhaseReadoutFlavor.JOINT_BYTE_ARRANGEMENT_DISTANCE.value:
+        if args.token_encoding != TokenPhaseEncoding.CENTERED_ORTHOGONAL_BITS.value:
+            raise ValueError(
+                "joint byte distance readout requires centered orthogonal bits"
+            )
+        architecture = JOINT_BYTE_DISTANCE_ARCHITECTURE
     elif args.readout == PhaseReadoutFlavor.FIXED_BIT_COORDINATES.value:
         architecture = (
             ORTHOGONAL_RAY_ARCHITECTURE
