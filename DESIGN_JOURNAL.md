@@ -7,6 +7,21 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-07 — Request-relative prefix and completion coordinates
+
+The input namespace should expose sequence position relative to the concrete
+generation request: position within the supplied prefix, the requested maximum
+completion extent, and position within the completion generated so far. Prefix
+length and requested completion length are external request metadata, so using
+them is causal; the model still receives no claim about when the completion
+will actually stop.
+
+These request-relative interval coordinates receive the same adjacent smooth
+mapping panel as other coordinates. During corpus training, construct explicit
+synthetic requests by choosing a prefix cut and completion budget inside each
+source window, rather than pretending an undifferentiated language-model window
+already contains request geometry.
+
 ## 2026-08-07 — First causal hierarchy uses completed-boundary counters
 
 The checkpoint-compatible first treatment should omit within-word progress and
