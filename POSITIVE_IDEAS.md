@@ -8,18 +8,14 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
-## 2026-08-07 — Sentence and response size as generation intent
+## 2026-08-07 — Soft hierarchy and completion coordinates
 
-Desired sentence extent and desired response extent can be explicit control
-coordinates rather than accidental leakage. Corpus examples provide training
-labels for size-conditioned generation; at inference the values must come from
-the request or from a model-generated plan. Pair each intent with causal
-progress so the model can represent both intended extent and how much has
-already been produced.
-
-The invalid case is narrower: silently supply retrospective actual sizes during
-training while omitting any corresponding intent at inference. Keep that
-unconditioned treatment distinct from the deliberate size-controlled task.
+Treat hierarchy coordinates as smooth positional and completion-pressure
+signals, not exact symbolic encodings of a unit's intended size. A source ratio
+such as `q = (i + 1) / (k + 2)` shapes the training value, but the model receives
+only `q` in the open interval: low means early, middle means underway, and
+values nearer one encourage completing the current structural unit. Recovering
+the original numerator or denominator is not part of the claim.
 
 ## 2026-08-07 — Coordinate-addressed in-context lookup
 
@@ -30,15 +26,14 @@ source context into direct supervision for coordinate lookup, routing, and
 copying without requiring a separately labeled retrieval corpus.
 
 This lookup task does not require completion-budget metadata. Its first
-treatment can omit within-word normalization and query only causal, incremented
-coarser coordinates. Deliberately conditioning generation on sentence or
-response size intent remains a distinct compatible treatment rather than an
-assumption of the lookup task.
+treatment can omit within-word coordinates and query only incremented coarser
+coordinates. Soft sentence and response progress can coexist with lookup but
+is not an assumption of the lookup task.
 
 ## 2026-08-07 — Semantic source coordinates over the byte checkpoint
 
 Keep the completed 200k checkpoint byte-level. A later corpus adapter can parse
-each document as Unicode and attach exact rational inner-hierarchy coordinates
+each document as Unicode and attach soft open-interval hierarchy coordinates
 for character-within-word, word-within-sentence, and
 sentence-within-paragraph, then broadcast each character coordinate back onto
 its constituent UTF-8 bytes. Unavailable outer levels—chapter, part, and
