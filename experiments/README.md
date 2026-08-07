@@ -22,6 +22,9 @@ uv run python experiments/packing/search_additive_mode_bases.py
 uv run python \
   experiments/language_models/pure_phase_coupled/replay_sampler_batches.py \
   --help
+uv run python \
+  experiments/language_models/pure_phase_coupled/trace_checkpoint_updates.py \
+  --help
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
 uv run python experiments/provenance/hierarchical_residual_forecaster/run.py --help
 uv run python experiments/provenance/transition_oracle/run.py --help
@@ -58,6 +61,13 @@ run journal. Creating that file requests an additional checkpoint at the next
 training heartbeat; the trainer removes it only after the checkpoint succeeds.
 `replay_sampler_batches.py` reconstructs exact post-checkpoint input batches and
 can prove alignment against a later checkpoint's complete sampler state.
+`trace_checkpoint_updates.py` performs a diagnostic eager CPU optimizer replay.
+It defaults to float32 with explicit CPU thread counts, binds each trace to its
+corpus manifest and spans digest, surfaces worst-loss document excerpts, scores
+orthogonal-ray epsilon counterfactuals, and can retain resumable intermediate
+states. Selected updates may additionally be captured as portable TorchLens
+forward/backward bundles. CPU replay follows the exact sampler sequence but is
+not numerically identical to compiled BF16 CUDA with fused AdamW.
 
 `language_models/hierarchical_phase_token/run.py` remains the compatibility
 entrypoint for the cumulative comparison suite. Its implementation lives in

@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.0",
     "tensorboard>=2.21.0",
     "torch>=2.13.0",
+    "torchlens>=2.33.0",
 ]
 
 [project.scripts]
