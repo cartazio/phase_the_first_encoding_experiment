@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import secrets
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple, TextIO, cast
@@ -34,6 +35,7 @@ SUPPORTED_ARCHITECTURES = frozenset(
         SEQUENCE_HARMONIC_JOINT_BYTE_DISTANCE_ARCHITECTURE_KEY,
     }
 )
+SECURE_RANDOM_BITS = 256
 
 
 class Completion(NamedTuple):
@@ -48,6 +50,17 @@ def render(payload: bytes) -> str:
 
 def source_sha3() -> str:
     return hashlib.sha3_256(Path(__file__).read_bytes()).hexdigest()
+
+
+def prompt_sampling_seed(
+    secure_random_number: int, prompt: bytes
+) -> tuple[int, str]:
+    """Derive one recorded uint64 seed from fresh entropy and prompt bytes."""
+    secure_random_bytes = secure_random_number.to_bytes(
+        SECURE_RANDOM_BITS // 8, byteorder="big"
+    )
+    digest = hashlib.sha3_256(secure_random_bytes + prompt).digest()
+    return int.from_bytes(digest[:8], byteorder="big"), digest.hex()
 
 
 def sample_next_byte(
@@ -115,7 +128,6 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--document", type=int, default=0)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=0.95)
-    parser.add_argument("--sampling-seed", type=int, default=1_847_293_651)
     parser.add_argument("--output", type=Path)
     return parser.parse_args()
 
@@ -171,17 +183,22 @@ def main() -> None:
     model.load_state_dict(state)
     model.project_parameters_()
     model.to(device).eval()
+    secure_random_number = secrets.randbits(SECURE_RANDOM_BITS)
+    secure_random_hex = secure_random_number.to_bytes(
+        SECURE_RANDOM_BITS // 8, byteorder="big"
+    ).hex()
 
     output_context: TextIO | None = None
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         output_context = args.output.open("x", encoding="utf-8")
     try:
-        for prompt_index, prompt_text in enumerate(args.prompt):
+        for prompt_text in args.prompt:
             prompt = prompt_text.encode("utf-8")
-            generator = torch.Generator(device=device).manual_seed(
-                args.sampling_seed + prompt_index
+            sampling_seed, sampling_seed_sha3 = prompt_sampling_seed(
+                secure_random_number, prompt
             )
+            generator = torch.Generator(device=device).manual_seed(sampling_seed)
             completion = autoregressive_completion(
                 model,
                 prompt,
@@ -204,7 +221,13 @@ def main() -> None:
                     "document": args.document,
                     "temperature": args.temperature,
                     "top_p": args.top_p,
-                    "sampling_seed": args.sampling_seed + prompt_index,
+                    "secure_random_bits": SECURE_RANDOM_BITS,
+                    "secure_random_hex": secure_random_hex,
+                    "sampling_seed_derivation": (
+                        "uint64_be(SHA3-256(secure_random_256_be || prompt_utf8)[:8])"
+                    ),
+                    "sampling_seed_sha3_256": sampling_seed_sha3,
+                    "sampling_seed_uint64": sampling_seed,
                     "prompt": render(completion.prompt),
                     "prompt_bytes": len(completion.prompt),
                     "completion_bytes": len(completion.generated),
