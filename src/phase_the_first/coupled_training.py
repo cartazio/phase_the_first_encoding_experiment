@@ -62,6 +62,7 @@ from .training_schedule import (
 
 DEFAULT_TRAINING_HEARTBEAT_INTERVAL = 100
 DEFAULT_VALIDATION_INTERVAL = 1_000
+INITIAL_DENSE_DIAGNOSTIC_STEPS = 200
 
 
 @dataclass(frozen=True)
@@ -405,7 +406,10 @@ def run(
             training_seconds += time.perf_counter() - update_started
 
             completed = step + 1
-            training_heartbeat = completed % training_heartbeat_interval == 0
+            training_heartbeat = (
+                completed <= INITIAL_DENSE_DIAGNOSTIC_STEPS
+                or completed % training_heartbeat_interval == 0
+            )
             validation_due = completed in validation_steps
             if training_heartbeat or validation_due:
                 objective_metrics = _scalar_metrics(measurement)

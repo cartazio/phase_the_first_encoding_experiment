@@ -146,3 +146,20 @@ validation_iid_exact_byte_accuracy = 0.3964843750
 validation_iid_bit_error_rate = 0.1616296768
 validation_ood_bpb = 3.6033864021
 validation_ood_exact_byte_accuracy = 0.4233398438
+
+[[combination]]
+id = "pure_phase_joint_byte_arrangement_distance_l8_sequence_harmonic"
+status = "active"
+observation = "Replaces eight independent Bernoulli measurements with one categorical distribution over joint distances to all 256 fixed byte arrangements. The unsquared norm couples bit lanes; finite distance logits remove the ray-NLL gradient pole."
+next_move = "Train from step zero on the full GITenberg snapshot; record every gradient norm through step 200 before judging the trajectory."
+
+[combination.components]
+architecture = "pure_phase_per_layer_sequence_harmonic_spectral_joint_byte_arrangement_distance"
+token_encoding = "centered_orthogonal_bits"
+readout = "all_256_byte_arrangements_joint_projective_distance_softmax"
+objective = "categorical_byte_negative_log_likelihood"
+layers = 8
+residual_output_initialization = "depth_scaled_xavier"
+output_bank = "disjoint_eight_phase_neutral_zero_angle"
+distance_aggregation = "unsquared_l2"
+distance_logit_scale_per_radian = 4.0
