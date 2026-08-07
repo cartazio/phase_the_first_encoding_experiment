@@ -35,6 +35,7 @@ from phase_the_first.semantic_coordinates import (
     SentenceInParagraphPhase,
     TokenInputFacts,
     WordInSentencePhase,
+    require_device_predicate,
 )
 from phase_the_first.semantic_index import SemanticCoordinateIndex
 
@@ -54,6 +55,24 @@ class ProducerFailure:
 
 
 ReadyMessage = ReadySlot | ProducerFailure
+
+
+class PrimePhaseTrainingObjective(torch.nn.Module):
+    """Keep byte cross-entropy inside the same compiled graph as the model."""
+
+    def __init__(self, model: PrimePhaseLanguageModel) -> None:
+        super().__init__()
+        self.model = model
+
+    def forward(
+        self,
+        tokens: Tensor,
+        targets: Tensor,
+        facts: TokenInputFacts,
+        context: LayerSequencePosition,
+    ) -> Tensor:
+        prediction = self.model(tokens, facts, context)
+        return F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
 
 
 class PinnedBatchSlot:
@@ -116,6 +135,12 @@ def arguments() -> argparse.Namespace:
     data = root / "data" / "gitenberg_full"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--physical-cap", type=int, required=True)
+    parser.add_argument("--host-slots", type=int, default=2)
+    parser.add_argument(
+        "--execution-mode",
+        choices=("eager", "compile-reduce-overhead"),
+        default="eager",
+    )
     parser.add_argument("--warmup-updates", type=int, default=1)
     parser.add_argument("--measured-updates", type=int, default=3)
     parser.add_argument(
@@ -144,6 +169,8 @@ def _chunks(cap: int) -> tuple[tuple[int, int], ...]:
 def main() -> None:
     args = arguments()
     physical_cap = cast(int, args.physical_cap)
+    host_slots = cast(int, args.host_slots)
+    execution_mode = cast(str, args.execution_mode)
     warmup_updates = cast(int, args.warmup_updates)
     measured_updates = cast(int, args.measured_updates)
     corpus_path = cast(Path, args.corpus)
@@ -151,6 +178,8 @@ def main() -> None:
     index_path = cast(Path, args.semantic_index)
     if not 1 <= physical_cap <= LOGICAL_BATCH_SIZE:
         raise ValueError("physical cap must lie in 1..41")
+    if not 1 <= host_slots <= 8:
+        raise ValueError("host slots must lie in 1..8")
     if warmup_updates < 0 or measured_updates < 1:
         raise ValueError("benchmark update counts are invalid")
     if not torch.cuda.is_available():
@@ -181,11 +210,11 @@ def main() -> None:
         seed=0xC0FFEF,
     )
 
-    slots = (PinnedBatchSlot(), PinnedBatchSlot())
+    slots = tuple(PinnedBatchSlot() for _ in range(host_slots))
     free_slots: queue.Queue[int] = queue.Queue()
-    ready_slots: queue.Queue[ReadyMessage] = queue.Queue(maxsize=2)
-    free_slots.put(0)
-    free_slots.put(1)
+    ready_slots: queue.Queue[ReadyMessage] = queue.Queue(maxsize=host_slots)
+    for slot_index in range(host_slots):
+        free_slots.put(slot_index)
     total_updates = warmup_updates + measured_updates
 
     def produce() -> None:
@@ -219,22 +248,43 @@ def main() -> None:
     producer.start()
 
     model = PrimePhaseLanguageModel().to(device)
+    objective = PrimePhaseTrainingObjective(model)
+    training_objective = (
+        objective
+        if execution_mode == "eager"
+        else torch.compile(
+            objective,
+            fullgraph=True,
+            dynamic=False,
+            mode="reduce-overhead",
+        )
+    )
     optimizer = torch.optim.AdamW(
         optimizer_parameter_groups(model, weight_decay=0.1),
         lr=3.0e-4,
         betas=(0.9, 0.95),
         fused=True,
     )
+    stable_gradient_buffers = execution_mode == "compile-reduce-overhead"
+    if stable_gradient_buffers:
+        for parameter in model.parameters():
+            if parameter.requires_grad:
+                parameter.grad = torch.zeros_like(parameter)
     chunk_ranges = _chunks(physical_cap)
     measured_preparation: list[float] = []
     measured_ready_wait: list[float] = []
     measured_update: list[float] = []
+    measured_end_to_end: list[float] = []
     measured_loss: list[float] = []
     measured_h2d_milliseconds: list[float] = []
     measured_h2d_enqueue: list[float] = []
     measured_tail_sync: list[float] = []
 
     for update in range(total_updates):
+        profile_update = update == warmup_updates
+        if profile_update:
+            torch.cuda.nvtx.range_push("prime_measured_update")
+        end_to_end_started = time.perf_counter()
         wait_started = time.perf_counter()
         message = ready_slots.get()
         ready_wait = time.perf_counter() - wait_started
@@ -246,7 +296,7 @@ def main() -> None:
         slot = slots[message.index]
         torch.cuda.synchronize()
         update_started = time.perf_counter()
-        optimizer.zero_grad(set_to_none=True)
+        optimizer.zero_grad(set_to_none=not stable_gradient_buffers)
         logical_loss = torch.zeros((), device=device)
         h2d_events: list[tuple[torch.cuda.Event, torch.cuda.Event]] = []
         h2d_enqueue_seconds = 0.0
@@ -259,14 +309,16 @@ def main() -> None:
             copy_finished.record()
             h2d_enqueue_seconds += time.perf_counter() - enqueue_started
             h2d_events.append((copy_started, copy_finished))
-            prediction = model(tokens, facts, context)
-            chunk_loss = F.cross_entropy(
-                prediction.byte.values.flatten(0, 1), targets.flatten()
-            )
+            chunk_loss = training_objective(tokens, targets, facts, context)
             weight = (stop - start) / LOGICAL_BATCH_SIZE
             (weight * chunk_loss).backward()
             logical_loss += weight * chunk_loss.detach()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        gradient_norm = torch.nn.utils.clip_grad_norm_(
+            model.parameters(), 1.0, error_if_nonfinite=False
+        )
+        require_device_predicate(
+            torch.isfinite(gradient_norm), "gradient norm must be finite"
+        )
         optimizer.step()
         model.project_parameters_()
         tail_sync_started = time.perf_counter()
@@ -276,12 +328,17 @@ def main() -> None:
         h2d_milliseconds = sum(
             started.elapsed_time(finished) for started, finished in h2d_events
         )
+        loss_value = cast(float, logical_loss.item())
         free_slots.put(message.index)
+        if profile_update:
+            torch.cuda.nvtx.range_pop()
+        end_to_end_seconds = time.perf_counter() - end_to_end_started
         if update >= warmup_updates:
             measured_preparation.append(message.preparation_seconds)
             measured_ready_wait.append(ready_wait)
             measured_update.append(update_seconds)
-            measured_loss.append(cast(float, logical_loss.item()))
+            measured_end_to_end.append(end_to_end_seconds)
+            measured_loss.append(loss_value)
             measured_h2d_milliseconds.append(h2d_milliseconds)
             measured_h2d_enqueue.append(h2d_enqueue_seconds)
             measured_tail_sync.append(tail_sync_seconds)
@@ -289,7 +346,7 @@ def main() -> None:
     producer.join(timeout=5.0)
     if producer.is_alive():
         raise RuntimeError("real batch producer did not finish")
-    total_measured_seconds = sum(measured_update)
+    total_measured_seconds = sum(measured_end_to_end)
     targets = measured_updates * LOGICAL_BATCH_SIZE * SEQUENCE_LENGTH
     print(
         json.dumps(
@@ -299,13 +356,15 @@ def main() -> None:
                 "cpu_preparation_seconds_mean": fmean(measured_preparation),
                 "device": torch.cuda.get_device_name(),
                 "dtype_storage": "float32",
+                "end_to_end_seconds_mean": fmean(measured_end_to_end),
+                "execution_mode": execution_mode,
                 "logical_batch": LOGICAL_BATCH_SIZE,
                 "loss_mean": fmean(measured_loss),
                 "h2d_enqueue_seconds_mean": fmean(measured_h2d_enqueue),
                 "h2d_milliseconds_mean": fmean(measured_h2d_milliseconds),
                 "measured_updates": measured_updates,
                 "physical_cap": physical_cap,
-                "pinned_host_slots": 2,
+                "pinned_host_slots": host_slots,
                 "ready_wait_seconds_mean": fmean(measured_ready_wait),
                 "semantic_index": str(index_path),
                 "target_bytes_per_second": targets / total_measured_seconds,
