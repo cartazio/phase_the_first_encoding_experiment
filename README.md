@@ -29,6 +29,11 @@ Keep each journal entry to one to three paragraphs. Longer treatments live in
 timestamped, content-addressed files under `notes/`; journals retain stable,
 descriptive links to them.
 
+The active checkpoint-augmentation contract is
+[Checkpoint-Compatible Soft Coordinate Treatment](notes/checkpoint_soft_coordinate_treatment_v1_20260807T113411NYC_ccd2869dfeb2.md).
+It is a proposed treatment, not a claim that the coordinate path is already
+implemented.
+
 Observed mechanism combinations and the runs supporting each search decision
 live in [`experiments/COMBINATION_LEDGER.toml`](experiments/COMBINATION_LEDGER.toml).
 

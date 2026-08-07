@@ -52,8 +52,8 @@ copying without requiring a separately labeled retrieval corpus.
 
 This lookup task does not require completion-budget metadata. Its first
 treatment can omit within-word coordinates and query only incremented coarser
-coordinates. Soft sentence and response progress can coexist with lookup but
-is not an assumption of the lookup task.
+coordinates. Soft hierarchy progress can coexist with lookup but is not an
+assumption of the lookup task.
 
 ## 2026-08-07 — Semantic source coordinates over the byte checkpoint
 

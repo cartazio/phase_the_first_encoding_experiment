@@ -2,7 +2,7 @@
 
 Author: Carter Schonwald
 
-Last verified: 2026-08-07 05:52 EDT (America/New_York)
+Last verified: 2026-08-07 11:34 EDT (America/New_York)
 
 Status: operational recovery note, not canonical authority. Verify every claim
 against Git, source, journals, checkpoints, process state, and corpus manifests.
@@ -13,11 +13,10 @@ against Git, source, journals, checkpoints, process state, and corpus manifests.
   `C:\Users\carte\Documents\Codex\2026-08-04\plan-i-want-to-fogure-out`
 - WSL Git root:
   `/mnt/c/Users/carte/Documents/Codex/2026-08-04/plan-i-want-to-fogure-out`
-- verified source branch before this handoff commit:
-  `carters_intern/fast-experiment-dashboard`
-- verified source commit: `484dacaea615fe736a816308ea9087f2674955d0`
+- current branch before this documentation commit:
+  `carter/wip/omg_its_full_of_bytes`
+- verified current commit: `29540f6`
 - remote: `git@github.com:cartazio/phase_the_first_encoding_experiment.git`
-- requested next branch: `carter/wip/omg_its_full_of_bytes`
 - run Python only through `uv run ...`.
 - strict static gates are `uv run ruff check src experiments` and
   `uv run pyright`.
@@ -141,14 +140,19 @@ from whole held-out books.
 
 ## Immediate authorized work
 
-1. Commit and push this handoff on the existing clean source branch.
-2. Create `carter/wip/omg_its_full_of_bytes` from that committed tip.
-3. Locate the repository's existing completion evaluator and run playful
-   completions from the exact terminal checkpoint. Preserve prompts, decoding
-   configuration, checkpoint identity, and emitted bytes in a journaled
-   artifact. Do not alter the completed training run.
-4. Begin the packed-byte architecture on the new branch only after the
-   completion readout is preserved.
+Implement the first coordinate-enrichment continuation exactly as recorded in
+[Checkpoint-Compatible Soft Coordinate Treatment](../notes/checkpoint_soft_coordinate_treatment_v1_20260807T113411NYC_ccd2869dfeb2.md).
+Before code is written, resolve the two choices the note intentionally leaves
+open: the exact `0..255` byte-semantic table and the precise `sequence_q` law.
+Do not silently restore the deleted response-progress coordinate, add trig
+replicas, or replace the current byte decoder.
+
+The active treatment is: separate semantic-index SQLite boundary BLOBs; lazy
+word/sentence/blank-line parsing; three soft next-coordinate outputs; immutable
+typed sidecar injection at every layer; zero-initialized checkpoint adapters;
+byte CE plus a `0.01 -> 1.0` Smooth-L1 auxiliary ramp over 1,000 continuation
+updates; then a 100-step smoke, 1,000-step ramp checkpoint, and 5,000-step
+fixed-`3e-4` continuation.
 
 ## Packed-byte direction
 
