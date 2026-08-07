@@ -2,7 +2,9 @@
 
 Author: Carter Schonwald
 
-Status: operational recovery note, not canonical authority. Verify claims
+Last verified: 2026-08-07 05:52 EDT (America/New_York)
+
+Status: operational recovery note, not canonical authority. Verify every claim
 against Git, source, journals, checkpoints, process state, and corpus manifests.
 
 ## Coordinate
@@ -11,198 +13,175 @@ against Git, source, journals, checkpoints, process state, and corpus manifests.
   `C:\Users\carte\Documents\Codex\2026-08-04\plan-i-want-to-fogure-out`
 - WSL Git root:
   `/mnt/c/Users/carte/Documents/Codex/2026-08-04/plan-i-want-to-fogure-out`
-- branch: `carters_intern/fast-experiment-dashboard`
+- verified source branch before this handoff commit:
+  `carters_intern/fast-experiment-dashboard`
+- verified source commit: `484dacaea615fe736a816308ea9087f2674955d0`
 - remote: `git@github.com:cartazio/phase_the_first_encoding_experiment.git`
-- Python entry: always `uv run ...`
-- strict gates: `uv run ruff check src experiments` and `uv run pyright`
-- test directory was intentionally removed; executable smokes are the current
-  behavioral gates.
+- requested next branch: `carter/wip/omg_its_full_of_bytes`
+- run Python only through `uv run ...`.
+- strict static gates are `uv run ruff check src experiments` and
+  `uv run pyright`.
 
-Current implementation commits:
+Git history is the source iteration archive. Do not create timestamped source
+snapshots. Do not delete or clean ignored logs, checkpoints, corpora, runs, or
+clone caches: they are local experimental evidence.
 
-- `d89d542`: true rolling-content overlap index;
-- `7d57f95`: resumable full-English GITenberg pipeline.
-
-The sequence-harmonic implementation is present on the working branch but must
-be located by Git rather than trusting this sentence. Its source paths are
-`src/phase_the_first/pure_phase_language_model.py`,
-`src/phase_the_first/geometry.py`, and
-`experiments/language_models/pure_phase_coupled/`.
-
-Do not delete or clean ignored `logs/`, `runs/`, checkpoints, corpus bodies, or
-Git clone caches. They are local experimental evidence.
-
-## Live services
-
-Verified processes at this handoff:
-
-- custom experiment dashboard: `http://localhost:6010/`;
-- TensorBoard: `http://localhost:6006/`;
-- Trackio: `http://localhost:6007/`.
-
-The custom dashboard is the preferred low-latency run view. TensorBoard and
-Trackio remain available as alternate readers. No language-model training
-process was active when this note was written.
-
-## Latest complete model result
+## Terminal 200k corpus-scale result
 
 Run:
-`centered_orthogonal_bits__depth_scaled__l8__10000step__orthogonal_ray_nll__seed1847293651__2026-08-06_12-28-16_NYC`
 
-Verified from the JSONL/stdout journal and recorded in
-`experiments/COMBINATION_LEDGER.toml`:
+`full_gitenberg_snapshot_v1__seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l8__200000step__joint_256_arrangement_distance_nll__seed1847293651__2026-08-06_21-31-43_NYC`
 
-| Step | Targets | Train BPB | IID BPB | OOD BPB | IID exact | IID bit error | Grad norm |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10,000 | 81.92M | 3.461 | 3.729 | 3.603 | 0.396 | 0.162 | 5.22 |
+Verified terminal journal state:
 
-Architecture:
+| Step | Targets | Train BPB | IID BPB | OOD BPB | Effective pass |
+|---:|---:|---:|---:|---:|---:|
+| 200,000 | 1,638,400,000 | 2.599 | 2.760 | 2.751 | 0.16885 |
 
-- eight layers, 256 phase width, eight fixed byte-bit coordinates;
-- no amplitude/real residual stream;
-- centered orthogonal bit rays at `-π/4` and `+π/4`;
-- disjoint eight-phase neutral output bank;
-- squared orthogonal-ray projection readout;
-- intrinsic normalized byte probabilities;
-- byte negative log likelihood;
-- depth-scaled residual output initialization.
-
-The result improved continuously through 10k. It is a working probabilistic
-pure-phase construction. It does not establish superiority to a real-valued
-model. Perplexity is omitted here because it is exactly `2^BPB`; exact-byte and
-bit-error metrics add nonredundant information.
-
-The mechanism ledger is the compact cross-run index:
-`experiments/COMBINATION_LEDGER.toml`.
-
-## Sequence-harmonic preflight
-
-The 2026-08-06 corpus-backed ten-step preflight used eight layers, immutable
-per-layer sequence periods `(17, 67, 257, 1021)`, an additional fixed `m=2`
-attention mode, learned circular offsets, and compact signed amplitudes.
-Verified observations from its JSONL:
-
-- 11,615,360 parameters;
-- 51,490 target bytes/second after compilation;
-- 4.73 GB peak CUDA memory;
-- step-10 train/IID/OOD BPB: 7.280 / 7.173 / 7.127;
-- model source SHA3, Git state, seed, complete config, and parameter geometry
-  groups were recorded.
-
-This is a wiring/throughput result, not a quality ranking at ten updates.
-`geometry.apply_integer_character_map` separately passes exact-up-to-float32
-3--5-term, depth-1--4 character-composition laws. That primitive is not yet a
-trainable model branch.
-
-## Established corpus
-
-The completed Mathematics plus Science Fiction corpus remains:
-
-- `data/training_corpora/gitenberg_math_scifi_v1.bin`;
-- 101,996,433 bytes;
-- 777 documents: 699 train / 39 validation / 39 test;
-- seed `1847293651`;
+- terminal checkpoint:
+  `logs/full_gitenberg_snapshot_v1__seqharmonic_m2_compactamp_phaseoffset__seqperiods17-67-257-1021__centered_orthogonal_bits__depth_scaled__l8__200000step__joint_256_arrangement_distance_nll__seed1847293651__2026-08-06_21-31-43_NYC.step-200000.pt`
+- training service completed and is inactive;
+- terminal throughput: 66,153 target bytes/second;
+- 11,615,360 trainable parameters;
+- 141.05 predicted bytes per parameter;
+- architecture key:
+  `pure_phase_per_layer_sequence_harmonic_spectral_joint_byte_arrangement_distance.v0`;
+- architecture schema version: 1;
+- recorded clean Git commit:
+  `484dacaea615fe736a816308ea9087f2674955d0`;
+- model source SHA3-256:
+  `da8d6a7f8b3c05f627a33c80195809707e43526046f165522b20d73c091a7cfe`;
 - corpus SHA3-256:
-  `969913d0238d9bff8db68b69176bbac791f18502010d9e0208f1ece280f6f080`;
-- spans SHA3-256:
-  `2feb6f41aa0137ad71f8095a3bb0cdfb21f30fcca8578b49c759a9720243dac9`.
+  `ed25a4001cc4fe6485f14441cf748e117b03e43165ecfffbe6fa2de07d4d340d`;
+- split SHA3-256:
+  `d61f7c32b997d1be4313a117d3646ad300fa50b598746d380ed4684f827535ac`.
 
-This old split groups by ebook ID and exact-deduplicates by SHA-256. It does not
-yet use the rolling overlap components below.
+The run used eight layers, width 256, eight heads, context 256 bytes, batch 32,
+and 8,192 next-byte targets per update. Validation improved throughout the run
+and ended without a material IID/OOD rollover. The last few thousand updates
+were schedule-limited: cosine decay had reached the `3e-5` learning-rate floor.
 
-## Full-English GITenberg expansion
+## Implemented model law
 
-Canonical operations: `CORPORA.md`.
+The persistent residual is amplitude-free phase state in `(S1)^256`. Real
+tensors occur as transient observations, dense projections, interference
+measurements, softmax weights, and SwiGLU intermediates; do not describe the
+entire computation as phase-only.
 
-Verified census from cached catalog and GITenberg org index:
+Input phase banks occupy:
 
-- 61,639 English text catalog records;
-- 49,948 indexed GITenberg repositories;
-- 36,140 English texts with one unambiguous repository;
-- 19 English IDs excluded for ambiguous repository mapping.
+| Coordinates | Initial role |
+|---|---|
+| 8 | exact literal-byte identity |
+| 24 | sequence coordinates |
+| 24 | document identity and within-document position |
+| 8 | byte flags |
+| 192 | initially neutral latent workspace |
 
-The new pipeline:
+Every layer:
 
-- shallow-clones or reuses each Git repository and records the exact commit;
-- extracts the canonical tracked text;
-- strips Gutenberg wrappers when unambiguous markers exist;
-- stores normalized bodies under full SHA3 content addresses;
-- appends successful provenance only after storage and overlap indexing;
-- retries failures on subsequent invocations;
-- streams assembly without holding the full corpus in memory.
+1. observes phase through sine/cosine;
+2. adds learned Q/K/V angular turns;
+3. injects immutable coprime sequence characters with periods
+   `(17, 67, 257, 1021)` into Q/K;
+4. scores causal attention with first-harmonic agreement plus a learned `m=2`
+   spectral atom;
+5. coherently aggregates oriented real payloads and resolves them into the
+   receiver's parallel/transverse frame;
+6. records mass, resultant, cancellation, coherence, entropy, and score mass in
+   an interference ledger;
+7. writes an attention phase increment, retracts modulo `2*pi`, then writes a
+   ledger-conditioned SwiGLU phase increment and retracts again.
 
-The ten-book end-to-end smoke succeeded 10/10, then reran with zero new work.
-It assembled 2,868,194 bytes with an 8/1/1 split and verified output digests.
+The decoder reads a disjoint eight-phase output bank and scores all 256 literal
+byte arrangements by one unsquared joint projective-ray distance. It is a valid
+nonfactorized categorical distribution and fixed the earlier independent-bit
+readout ceiling. It still maps only eight output angles into 256 logits; the
+resulting eight-dimensional logit manifold is a plausible remaining capacity
+bottleneck, not an established diagnosis.
 
-The full 36,140-book harvest is active with 16 workers. Read live identity and
-state from `data/gitenberg_full/full_harvest.pid` and
-`data/gitenberg_full/full_harvest.status`; progress and errors append to the
-adjacent `full_harvest.stdout.jsonl` and `full_harvest.stderr.log`. Do not infer
-liveness from this prose—verify the recorded PID.
+Angles wrap modulo `2*pi`. Sequence amplitudes have a meaningful bounded-write
+contract. Reusing the same `[-1, 1]` compact-amplitude abstraction for harmonic
+mixture ratios is questionable because harmonic-score normalization already
+controls scale and the cap prevents an added harmonic from dominating the fixed
+first harmonic. The completed run did not hit that cap in the inspected states.
 
-Expected full normalized text is presently 4–12 GiB. The range is deliberately
-wide until the full book-length distribution is measured. Shallow Git clones,
-not the assembled text, should dominate storage.
+The architecture provides shallow native operations for cyclic/abelian
+character math: phase addition, relative-phase subtraction, integer harmonics,
+coprime clocks, and interference. Gutenberg BPB does not establish that the
+model learned exact algebraic composition. Explicit generator actions,
+permutations/conjugation, relation objectives, and group-word extrapolation
+remain future experiments.
 
-Commands:
+## Training sampler semantics
 
-```bash
-uv run phase-gitenberg-full census
-uv run phase-gitenberg-full harvest --workers 16
-fish experiments/corpora/gitenberg_full/run_harvest.fish 16
-uv run phase-gitenberg-full index
-uv run phase-gitenberg-full assemble --seed 1847293651
-```
+Verified in `src/phase_the_first/corpus_sampling.py` and the run metadata:
 
-## Overlap index semantics
+- 28,932 training documents;
+- 144,198 disjoint training segments;
+- 9,703,361,792 sampleable targets per complete pass;
+- sufficiently long training books reserve four interior IID holdouts totaling
+  approximately 5%, with a 256-byte guard on both sides;
+- the remaining regions become up to five training segments per book;
+- 32 independent batch lanes receive segments from one shuffled permutation
+  without replacement;
+- each lane reads its segment sequentially in contiguous, non-overlapping
+  256-byte windows;
+- a lane receives the next shuffled segment only after exhausting its current
+  segment;
+- this 200k run did not approach one complete segment permutation, so repeated
+  training windows are effectively absent;
+- therefore 0.16885 effective passes means approximately 16.885% unique
+  sampleable training coverage, not the earlier incorrect 15.5% estimate based
+  on with-replacement sampling.
 
-`src/phase_the_first/corpora/content_overlap.py` uses a true 64-bit rolling
-Buzhash with 64-byte windows and 2/8/32 KiB minimum/mean/maximum chunks. Chunk
-identity is SHA3-256. The full-corpus database is named
-`content_overlap_casefold_v1.sqlite3`, so the earlier case-sensitive smoke index
-cannot be silently reused.
+IID and OOD evaluation use a different length-weighted random-window sampler.
+IID windows come from guarded excerpts inside training books; OOD windows come
+from whole held-out books.
 
-Overlap fingerprints use Unicode NFC, Unicode case folding, and whitespace
-flattening. This projection only flags overlaps and builds split components; it
-is never training text. Training bodies preserve case, layout, punctuation,
-and structure. Exact body content addresses remain case-sensitive.
+## Immediate authorized work
 
-Assembly connects documents when they share at least 8 KiB of non-ubiquitous
-unique chunks covering at least 10% of the shorter document. Chunks occurring
-in more than 64 documents are excluded from matching. Connected components are
-assigned to one deterministic split; exact bodies are emitted once.
+1. Commit and push this handoff on the existing clean source branch.
+2. Create `carter/wip/omg_its_full_of_bytes` from that committed tip.
+3. Locate the repository's existing completion evaluator and run playful
+   completions from the exact terminal checkpoint. Preserve prompts, decoding
+   configuration, checkpoint identity, and emitted bytes in a journaled
+   artifact. Do not alter the completed training run.
+4. Begin the packed-byte architecture on the new branch only after the
+   completion readout is preserved.
 
-Executable evidence:
+## Packed-byte direction
 
-- shifted-copy smoke: 97.8% shared content recovered;
-- unrelated text rejected;
-- Ruff green;
-- strict Pyright green;
-- census green;
-- acquisition/resumption/assembly smoke green.
+“Stuff each token with bytes” means a global token should carry a fixed packet
+of literal bytes while a causal local phase decoder preserves the exact
+next-byte factorization. Do not replace a packet with one `256^k` class and do
+not predict its bytes independently.
 
-## Next actions
+First candidate treatments:
 
-1. Run the full-English harvest overnight with 16 workers and a persistent log.
-2. Watch success/failure rate and actual bytes/book; adjust concurrency only
-   from measured throughput or service errors.
-3. Rebuild/check the overlap index, assemble, and record the real size and
-   overlap-component distribution.
-4. Feed the expanded corpus through the existing span-aware sampler only after
-   its manifest and hashes are fixed. If it is not wholly VRAM-resident, use a
-   pinned host ring and dedicated-stream lookahead prefetch by default; remove
-   that only if an A/B profile shows no exposed stall or throughput difference.
-5. Continue architecture search from the centered-orthogonal-ray model and
-   record every mechanism/result in the combination ledger.
-6. Treat primitive-mode selection as a finite additive-basis search: maximize
-   signed depth-1--4 coverage and decomposition diversity while measuring
-   collisions. Pairwise coprimeness and additive coverage are separate axes.
+- `k=4`: 32 exact byte-bit phase lanes and an effective 1,024-byte global
+  context at 256 patch positions;
+- `k=8`: 64 exact byte-bit phase lanes and an effective 2,048-byte global
+  context;
+- one shared causal local phase decoder conditioned on the global patch state
+  and already observed/emitted bytes;
+- distinct patch-position and byte-within-patch phase namespaces;
+- reuse the joint 256-arrangement readout once per emitted byte.
 
-Before a full-corpus model starts, replace the quadratic greedy maximin packing
-of the twelve document-identity phase coordinates. This issue does not concern
-the other twelve within-document provenance clocks, sequence coordinates, token
-coordinates, flags, or overlap fingerprints.
+Literal byte zero is NUL data, not absence. Under the current centered
+orthogonal bit code, NUL is eight `-pi/4` zero-bit rays; `0xff` is eight
+`+pi/4` one-bit rays; neutral angle-zero workspace is distinct. Variable or
+terminal packet occupancy therefore needs an explicit validity/length field or
+must discard incomplete terminal packets. Never use a zero-filled byte slot as
+an implicit pad marker.
 
-The representation-theory program remains in
-`PHASE_REPRESENTATION_THEORY.md`; its proposals are not claims about implemented
-behavior.
+Known neighboring designs are MEGABYTE, Byte Latent Transformer, and Scratchpad
+Patching. Their existence means byte patching is not itself novel. The likely
+new construction is a typed packet of exact phase-coded bytes, a toroidal global
+residual, and a causal toroidal microdecoder.
+
+## Operational services
+
+At this handoff, the training service and the previously named dashboard,
+TensorBoard, and Trackio user services were inactive. Verify process state
+instead of trusting this sentence before attempting to use a localhost UI.
