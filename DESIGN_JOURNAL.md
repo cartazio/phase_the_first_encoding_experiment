@@ -7,20 +7,18 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-07 — Request-relative prefix and completion coordinates
+## 2026-08-07 — Train coordinate lookup inside the prefix
 
-The input namespace should expose sequence position relative to the concrete
-generation request: position within the supplied prefix, the requested maximum
-completion extent, and position within the completion generated so far. Prefix
-length and requested completion length are external request metadata, so using
-them is causal; the model still receives no claim about when the completion
-will actually stop.
+Represent prefix elements as byte-plus-rational-coordinate records. A training
+example may then append a coordinate query whose requested completion is the
+byte or span already stored at that position in the prefix. The query target is
+looked up from observed context; it is not a requested generation length.
 
-These request-relative interval coordinates receive the same adjacent smooth
-mapping panel as other coordinates. During corpus training, construct explicit
-synthetic requests by choosing a prefix cut and completion budget inside each
-source window, rather than pretending an undifferentiated language-model window
-already contains request geometry.
+Sample query positions throughout each prefix and score exact returned content.
+This directly trains whether the coordinate representation supports addressing,
+routing, and copying. The first treatment uses only causal coordinate fields;
+normalization by the eventual size of an unfinished inner unit is excluded
+because it would disclose that unit's target size.
 
 ## 2026-08-07 — First causal hierarchy uses completed-boundary counters
 
@@ -32,9 +30,9 @@ corresponding delimiter has appeared, so every coordinate is reconstructible
 from the observed byte prefix during both training and generation.
 
 Each counter may be exposed through several fixed rational maps together with
-adjacent sine and cosine replicas. Joint prediction of future coordinates or
-unit sizes is a separate planning experiment recorded in
-[Positive Ideas](POSITIVE_IDEAS.md), not part of this causal input adapter.
+adjacent sine and cosine replicas. Coordinate-addressed lookup is a separate
+training task recorded in [Positive Ideas](POSITIVE_IDEAS.md), not an assumption
+of this causal input adapter.
 
 ## 2026-08-07 — Separate literal-byte identity from semantic source position
 
