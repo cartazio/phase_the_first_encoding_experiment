@@ -8,6 +8,21 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-07 — Intern candidate experiment stack
+
+The following assistant-originated candidates remain plausible but are not
+Carter-locked first-treatment requirements: explicit sine/cosine replicas after
+the raw interval-coordinate baseline; Unicode-codepoint or grapheme adapters;
+chapter and part hierarchy recovery; and a trained sentence segmenter used only
+if the lazy deterministic splitter shows a material failure.
+
+Architecture candidates include antipodally neutral phase-only voters when a
+true zero magnitude is unavailable, multi-byte token packing, coordinate-output
+consistency objectives, self-feedback schedules for predicted hierarchy values,
+and larger coordinate-addressed lookup panels. These stay independently
+selectable so a useful candidate can graduate without dragging the whole stack
+into one treatment.
+
 ## 2026-08-07 — Soft hierarchy and completion coordinates
 
 Treat hierarchy coordinates as smooth positional and completion-pressure
