@@ -16,6 +16,19 @@ After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.
 
+The stable, newest-first project journals are:
+
+- [`POSITIVE_IDEAS.md`](POSITIVE_IDEAS.md) for promising mechanisms not yet
+  established;
+- [`DESIGN_JOURNAL.md`](DESIGN_JOURNAL.md) for explicit representation and
+  architecture laws;
+- [`EXPERIMENT_JOURNAL.md`](EXPERIMENT_JOURNAL.md) for runs that actually
+  occurred and their observed outcomes.
+
+Keep each journal entry to one to three paragraphs. Longer treatments live in
+timestamped, content-addressed files under `notes/`; journals retain stable,
+descriptive links to them.
+
 Observed mechanism combinations and the runs supporting each search decision
 live in [`experiments/COMBINATION_LEDGER.toml`](experiments/COMBINATION_LEDGER.toml).
 
@@ -55,15 +68,17 @@ cache, including the expensive PyTorch installation.
 
 ## Current observed result
 
-The latest complete language-model run is the eight-layer, amplitude-free,
-depth-scaled phase residual model with centered orthogonal byte-bit rays and a
-disjoint neutral output bank. Its squared ray projections define an intrinsic
-normalized byte distribution, trained by byte negative log likelihood.
+The latest complete language-model run is the eight-layer, width-256,
+amplitude-free phase-residual model trained on the 11.45 GB full-Gitenberg
+snapshot. It retains centered orthogonal byte-bit input rays but replaces the
+earlier independent-bit readout with a nonfactorized categorical score over all
+256 byte arrangements.
 
-At 10,000 updates / 81.92 million targets it reached 3.461 train BPB, 3.729 IID
-validation BPB, and 3.603 held-book validation BPB. IID exact-byte accuracy was
-0.396 and IID bit error was 0.162. All validation traces were still improving;
-this is a positive working construction, not evidence of superiority to every
+At 200,000 updates / 1.6384 billion target bytes it reached 2.599 train BPB,
+2.760 IID validation BPB, and 2.751 held-book validation BPB, representing
+0.16885 effective corpus passes. Validation was still improving at the end,
+while the cosine learning-rate schedule had reached its floor. This is a
+positive working construction, not evidence of superiority to every
 real-valued alternative.
 
 The training journal and checkpoints are the empirical record. The repository
