@@ -154,7 +154,8 @@ class DocumentSampler:
     def _for_model(self, value: Tensor) -> Tensor:
         return value if value.device == self.device else value.to(self.device)
 
-    def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    def sample_source(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        """Sample on the corpus device without transferring to the model device."""
         segment = torch.multinomial(
             self.segment_probability,
             batch_size,
@@ -172,10 +173,19 @@ class DocumentSampler:
         tokens = self.corpus[corpus_position].to(torch.long)
         document_position = self.document_offset[segment, None] + segment_position
         return (
-            self._for_model(tokens[:, :-1]),
-            self._for_model(tokens[:, 1:]),
-            self._for_model(document_position[:, :-1]),
-            self._for_model(self.global_document[segment]),
+            tokens[:, :-1],
+            tokens[:, 1:],
+            document_position[:, :-1],
+            self.global_document[segment],
+        )
+
+    def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        tokens, targets, document_position, document = self.sample_source(batch_size)
+        return (
+            self._for_model(tokens),
+            self._for_model(targets),
+            self._for_model(document_position),
+            self._for_model(document),
         )
 
     def state_dict(self) -> dict[str, Tensor]:
@@ -232,7 +242,8 @@ class DocumentRunSampler(DocumentSampler):
                 self.epoch += 1
         return torch.cat(selected)
 
-    def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    def sample_source(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        """Sample one run-aligned batch without a model-device transfer."""
         if self.lane_segment is None or self.lane_position is None:
             self.lane_segment = self._next_segments(batch_size)
             self.lane_position = torch.zeros(
@@ -261,9 +272,18 @@ class DocumentRunSampler(DocumentSampler):
         document = self.global_document[self.lane_segment].clone()
         self.lane_position += self.sequence_length
         return (
-            self._for_model(tokens[:, :-1]),
-            self._for_model(tokens[:, 1:]),
-            self._for_model(document_position[:, :-1]),
+            tokens[:, :-1],
+            tokens[:, 1:],
+            document_position[:, :-1],
+            document,
+        )
+
+    def sample(self, batch_size: int) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        tokens, targets, document_position, document = self.sample_source(batch_size)
+        return (
+            self._for_model(tokens),
+            self._for_model(targets),
+            self._for_model(document_position),
             self._for_model(document),
         )
 

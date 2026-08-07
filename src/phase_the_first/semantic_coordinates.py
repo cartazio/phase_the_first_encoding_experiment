@@ -23,6 +23,17 @@ OPEN_ARC_DENOMINATOR = CONTEXT_POSITIONS + 2
 SEMANTIC_CLASS_DENOMINATOR = 9
 
 
+def require_device_predicate(predicate: Tensor, message: str) -> None:
+    """Check a scalar predicate without forcing CUDA work back to the host."""
+    if predicate.device.type == "cuda":
+        # PyTorch exposes the CUDA-native assertion but omits it from its type stub.
+        torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
+            predicate, message
+        )
+    elif not bool(predicate):
+        raise ValueError(message)
+
+
 class ByteSemanticClass(IntEnum):
     """Seven semantic states plus the undefined/unavailable zero sentinel."""
 
@@ -67,8 +78,9 @@ class LayerSequencePosition:
         radians = self.context.phase.radians
         if radians.shape[-1] != 1:
             raise ValueError("sequence position must contain exactly one phase lane")
-        if not bool(torch.isfinite(radians).all()):
-            raise ValueError("sequence position phase must be finite")
+        require_device_predicate(
+            torch.isfinite(radians).all(), "sequence position phase must be finite"
+        )
         return radians
 
 
@@ -94,8 +106,9 @@ class TokenInputFacts:
                 raise ValueError("every token input fact must have one aligned lane")
             if value.device != device:
                 raise ValueError("token input facts must share one device")
-            if not bool(torch.isfinite(value).all()):
-                raise ValueError("token input fact phases must be finite")
+            require_device_predicate(
+                torch.isfinite(value).all(), "token input fact phases must be finite"
+            )
         return Phase(torch.cat(phase_tensors, dim=-1))
 
 

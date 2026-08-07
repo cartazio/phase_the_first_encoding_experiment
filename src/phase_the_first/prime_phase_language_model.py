@@ -29,7 +29,11 @@ from .geometry import Phase, retract_phase
 from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
 from .phase_codebooks import centered_orthogonal_bit_byte_codebook
 from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
-from .semantic_coordinates import LayerSequencePosition, TokenInputFacts
+from .semantic_coordinates import (
+    LayerSequencePosition,
+    TokenInputFacts,
+    require_device_predicate,
+)
 
 ARCHITECTURE_KEY = "prime_phase_coordinate_lm.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
@@ -290,8 +294,10 @@ class PrimePhaseLanguageModel(nn.Module):
             or tokens.is_complex()
         ):
             raise TypeError("byte tokens must use a non-boolean integer dtype")
-        if bool(((tokens < 0) | (tokens > 255)).any()):
-            raise ValueError("byte tokens must lie in 0..255")
+        require_device_predicate(
+            ((tokens >= 0) & (tokens <= 255)).all(),
+            "byte tokens must lie in 0..255",
+        )
         bits = self.token_codebook[tokens.to(torch.int64)]
         facts = input_facts.phase_lanes().radians.to(
             device=bits.device, dtype=bits.dtype
