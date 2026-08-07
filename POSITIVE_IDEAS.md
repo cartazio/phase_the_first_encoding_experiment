@@ -8,6 +8,28 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-07 — Minibatch-level document-coordinate dropout
+
+On a configured fraction of training minibatches, replace the entire available
+document-coordinate bundle with its zero/unavailable state. Sample one decision
+for the whole logical batch and reuse it across every physical microbatch; never
+let gradient accumulation silently change the training distribution. The model
+should be able to reason without provenance—document coordinates are optional
+help, not mandatory substrate. This is not part of the first prime
+phase-coordinate run. The bundle can grow from the currently implemented
+word-in-sentence and sentence-in-paragraph facts to later paragraph,
+document-position, and document-identity coordinates without changing the
+dropout law.
+
+## 2026-08-07 — Intern idea: predicted coordinate readouts
+
+Explore whether explicitly predicting structural coordinates provides useful
+training pressure, and if so compare circular regression, categorical readout,
+phase-derived categorical scoring, and multi-character codes. This is an
+assistant-originated future experiment, not part of the active architecture.
+The active model already receives explicit sequence position, so a predicted
+sequence-coordinate objective must earn its complexity empirically.
+
 ## 2026-08-07 — Soft coordinate trajectories as writing-style control
 
 Use generated hierarchy-coordinate trajectories as continuous style controls.

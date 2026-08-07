@@ -69,6 +69,10 @@ from .packing import (
     minimum_off_diagonal_distance,
     tensor_content_hash,
 )
+from .parameter_geometry import (
+    CompactIntervalParameterModule,
+    PhaseAngleParameterModule,
+)
 
 ARCHITECTURE_KEY = "phase_scalar_hybrid.v0"
 ARCHITECTURE_SCHEMA_VERSION = 1
@@ -571,14 +575,6 @@ class ParameterGeometry(str, Enum):
     SCALAR_GAIN = "scalar_gain"
 
 
-class PhaseAngleParameterModule(nn.Module):
-    """Marker for modules whose direct parameters are angles on the circle."""
-
-
-class CompactIntervalParameterModule(nn.Module):
-    """Marker for modules whose direct parameters live in a closed interval."""
-
-
 class ClassifiedParameter(NamedTuple):
     name: str
     parameter: nn.Parameter
@@ -755,9 +751,7 @@ def partition_corpus(
                     f"training document {span.document_id} has only "
                     f"{document_length} bytes"
                 )
-            train.append(
-                whole_document_segment(span, document_index)
-            )
+            train.append(whole_document_segment(span, document_index))
             continue
 
         holdouts: list[tuple[int, int]] = []

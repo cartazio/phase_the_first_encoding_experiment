@@ -7,6 +7,36 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-07 — Fresh prime phase-coordinate model is active
+
+The active build is the newly initialized
+[Fresh Prime Phase-Coordinate Model](notes/fresh_prime_phase_coordinate_model_v4_20260807T161059NYC_0e572f64474b.md),
+not checkpoint augmentation. It uses a 263-phase residual, 11 blocks, independent
+`13 * 37` attention geometry, a 577-wide phase SwiGLU, and batch 41. Initial
+residual lanes are eight centered-orthogonal byte phases, word-in-sentence,
+sentence-in-paragraph, one seven-way CP1252 class phase, and 252 zero-reference
+workspace phases. Every residual lane is mutable from the first block.
+
+Exact context-window position is a separate angle supplied directly to Q and K
+at every block as `theta_t = (pi/2)(t+1)/259`; it is not rectangularized through
+a learned sine/cosine adapter. Document hierarchy and byte class are initial
+token facts only. The output is one joint 256-way byte distribution with no
+active coordinate objective. Intrinsic angle parameters are circular and compact
+gains remain compact; ordinary mixers remain honestly Euclidean rather than being
+mislabeled as phase weights.
+
+## 2026-08-07 — Direct state plus small character convolutions
+
+The 481-wide attention carrier contains all 263 residual phases directly plus 218
+derived phases from three- or five-tap integer character convolutions. Distinct
+head dilations expose different coordinate scales; layer-specific center rotations
+spread coverage through depth. The original phases remain present, so the carrier
+is an injective embedding rather than a learned compression.
+
+Pack each 37-lane head with both kinds of state: three heads receive `21 + 16` and
+ten receive `20 + 17` direct/convolved lanes. Q and K share the same carrier frame
+inside a head before receiving their learned turns.
+
 ## 2026-08-07 — Active checkpoint-compatible soft-coordinate treatment
 
 The first build is specified in

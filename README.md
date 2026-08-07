@@ -29,10 +29,14 @@ Keep each journal entry to one to three paragraphs. Longer treatments live in
 timestamped, content-addressed files under `notes/`; journals retain stable,
 descriptive links to them.
 
-The active checkpoint-augmentation contract is
-[Checkpoint-Compatible Soft Coordinate Treatment](notes/checkpoint_soft_coordinate_treatment_v1_20260807T113411NYC_ccd2869dfeb2.md).
-It is a proposed treatment, not a claim that the coordinate path is already
-implemented.
+The active implementation contract is
+[Fresh Prime Phase-Coordinate Model](notes/fresh_prime_phase_coordinate_model_v4_20260807T161059NYC_0e572f64474b.md).
+It specifies a newly initialized 11-layer model. Exact byte identity, two
+document-structure coordinates, and one seven-way CP1252 semantic class directly
+initialize mutable phase lanes. Exact context-window position is supplied
+separately to every block. The model predicts only the next byte through one
+joint 256-way categorical law; coordinate readouts remain future experiments.
+The older checkpoint-compatible treatment is historical, not the active build.
 
 Observed mechanism combinations and the runs supporting each search decision
 live in [`experiments/COMBINATION_LEDGER.toml`](experiments/COMBINATION_LEDGER.toml).

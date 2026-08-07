@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from typing import NamedTuple, cast
 
 import torch
-import torch.nn.functional as F
 from torch import Tensor, nn
 
 from .byte_language_model import ByteLanguageModel
@@ -36,6 +35,7 @@ from .geometry import (
     derive_layout,
     observe_phase,
 )
+from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
 from .phase_scalar_hybrid import (
     Config,
     InitializationFlavor,
@@ -45,7 +45,6 @@ from .phase_scalar_hybrid import (
 
 ARCHITECTURE_KEY = "coupled_phase_scalar_lm.v0"
 ARCHITECTURE_SCHEMA_VERSION = 2
-LEDGER_VALUES_PER_HEAD = 6
 
 
 @dataclass(frozen=True)
@@ -71,24 +70,6 @@ class CoupledConfig(Config):
 class CoupledBlockTelemetry(NamedTuple):
     phase_attention_entropy: Tensor
     real_attention_entropy: Tensor
-
-
-class TypedSwiGLU(nn.Module):
-    """One Euclidean computation whose target geometry is explicit at the edge."""
-
-    def __init__(
-        self,
-        input_dimensions: int,
-        hidden_dimensions: int,
-        output_dimensions: int,
-    ) -> None:
-        super().__init__()
-        self.gate_value = nn.Linear(input_dimensions, 2 * hidden_dimensions)
-        self.output = nn.Linear(hidden_dimensions, output_dimensions, bias=False)
-
-    def forward(self, features: Tensor) -> Tensor:
-        gate, value = self.gate_value(features).chunk(2, dim=-1)
-        return self.output(F.silu(gate) * value)
 
 
 class CoupledPhaseScalarBlock(nn.Module):
@@ -160,7 +141,9 @@ class CoupledPhaseScalarByteLanguageModel(ByteLanguageModel):
         self.config = config
         self.layout = derive_layout(config)
         if self.layout.phase_dimensions != 2 * self.layout.scalar_dimensions:
-            raise ValueError("coupled v0 requires exactly two phase lanes per scalar lane")
+            raise ValueError(
+                "coupled v0 requires exactly two phase lanes per scalar lane"
+            )
         self.input_embedding = PhaseInputEmbedding(config, self.layout, document_count)
         self.blocks = nn.ModuleList(
             CoupledPhaseScalarBlock(config) for _ in range(config.layers)
@@ -191,9 +174,7 @@ class CoupledPhaseScalarByteLanguageModel(ByteLanguageModel):
     ) -> HybridResidual:
         return self.input_embedding(tokens, position, document)
 
-    def set_attention_path_treatment(
-        self, treatment: AttentionPathTreatment
-    ) -> None:
+    def set_attention_path_treatment(self, treatment: AttentionPathTreatment) -> None:
         """Apply one inference lesion uniformly without changing checkpoint state."""
         self.set_attention_path_schedule((treatment,) * len(self.blocks))
 

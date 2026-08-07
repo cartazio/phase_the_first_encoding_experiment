@@ -17,6 +17,7 @@ phase-the-first = "phase_the_first.phase_scalar_hybrid:main"
 phase-dashboard = "phase_the_first.experiment_dashboard.server:main"
 phase-overlap-index = "phase_the_first.corpora.content_overlap:main"
 phase-gitenberg-full = "phase_the_first.corpora.gitenberg_full:main"
+phase-semantic-index = "phase_the_first.semantic_index:main"
 
 [dependency-groups]
 dev = [

@@ -1,0 +1,63 @@
+"""Fixed byte-to-phase codebooks independent of any model architecture.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import math
+
+import torch
+from torch import Tensor
+
+from .byte_language_model import binary_phase_targets, fixed_bit_targets
+from .geometry import Phase, retract_phase
+
+PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
+
+
+def quarter_turn_set_bit_phases() -> Tensor:
+    """The homogeneous quarter-turn representative for all eight set bits."""
+    return torch.full((8,), 0.5 * math.pi, dtype=torch.float32)
+
+
+def prime_binary_set_bit_phases() -> Tensor:
+    """A different prime fraction of one turn for each binary-bit slot."""
+    orders = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
+    return math.tau / orders
+
+
+def centered_orthogonal_bit_phases() -> tuple[Tensor, Tensor]:
+    """Return symmetric representatives of two orthogonal projective rays."""
+    zero = torch.full((8,), -0.25 * math.pi, dtype=torch.float32)
+    one = torch.full((8,), 0.25 * math.pi, dtype=torch.float32)
+    return zero, one
+
+
+def bit_phase_byte_codebook(set_bit_radians: Tensor) -> Tensor:
+    """Construct all 256 vectors from one independently encoded slot per bit."""
+    return fixed_bit_targets(torch.arange(256, dtype=torch.int64), set_bit_radians)
+
+
+def binary_bit_byte_codebook() -> Tensor:
+    """Encode one byte bit per phase slot as orthogonal real-plane directions."""
+    return bit_phase_byte_codebook(quarter_turn_set_bit_phases())
+
+
+def prime_binary_bit_byte_codebook() -> Tensor:
+    """Encode each byte bit in its slot using a distinct prime fraction."""
+    return bit_phase_byte_codebook(prime_binary_set_bit_phases())
+
+
+def centered_orthogonal_bit_byte_codebook() -> Tensor:
+    """Encode byte bits as symmetric rays at minus/plus one eighth turn."""
+    zero, one = centered_orthogonal_bit_phases()
+    return binary_phase_targets(torch.arange(256, dtype=torch.int64), zero, one)
+
+
+def coprime_residue_byte_codebook() -> Tensor:
+    """Inject bytes into eight phase circles using pairwise-coprime orders."""
+    moduli = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
+    byte = torch.arange(256, dtype=torch.float32)[:, None]
+    angles = math.tau * torch.remainder(byte, moduli[None, :]) / moduli[None, :]
+    return retract_phase(Phase(angles)).radians

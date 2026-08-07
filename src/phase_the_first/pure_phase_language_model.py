@@ -23,11 +23,10 @@ from .byte_language_model import (
     FixedBitPhaseCoordinates,
     OrthogonalRayBitCoordinates,
     binary_phase_targets,
-    fixed_bit_targets,
     projective_ray_distance,
     shortest_arc_distance,
 )
-from .coupled_language_model import LEDGER_VALUES_PER_HEAD, CoupledConfig, TypedSwiGLU
+from .coupled_language_model import CoupledConfig
 from .geometry import (
     DecoderLogits,
     HybridResidual,
@@ -39,11 +38,18 @@ from .geometry import (
     observe_phase,
     retract_phase,
 )
+from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
+from .phase_codebooks import (
+    bit_phase_byte_codebook,
+    centered_orthogonal_bit_phases,
+    coprime_residue_byte_codebook,
+    prime_binary_set_bit_phases,
+    quarter_turn_set_bit_phases,
+)
+from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
 from .phase_scalar_hybrid import (
-    CompactIntervalParameterModule,
     InitializationFlavor,
     MixedPhaseScalarDecoder,
-    PhaseAngleParameterModule,
     PhaseInputEmbedding,
 )
 
@@ -117,60 +123,6 @@ class PurePhaseConfig(CoupledConfig):
     attention_score_harmonics: tuple[int, ...] = ()
 
 
-PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
-
-
-def quarter_turn_set_bit_phases() -> Tensor:
-    """The homogeneous quarter-turn representative for all eight set bits."""
-    return torch.full((8,), 0.5 * math.pi, dtype=torch.float32)
-
-
-def prime_binary_set_bit_phases() -> Tensor:
-    """A different prime fraction of one turn for each binary-bit slot."""
-    orders = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
-    return math.tau / orders
-
-
-def centered_orthogonal_bit_phases() -> tuple[Tensor, Tensor]:
-    """Return symmetric representatives of two orthogonal projective rays."""
-    zero = torch.full((8,), -0.25 * math.pi, dtype=torch.float32)
-    one = torch.full((8,), 0.25 * math.pi, dtype=torch.float32)
-    return zero, one
-
-
-def bit_phase_byte_codebook(set_bit_radians: Tensor) -> Tensor:
-    """Construct all 256 vectors from one independently encoded slot per bit."""
-    return fixed_bit_targets(torch.arange(256, dtype=torch.int64), set_bit_radians)
-
-
-def binary_bit_byte_codebook() -> Tensor:
-    """Encode one byte bit per phase slot as orthogonal real-plane directions.
-
-    Lane zero is the least-significant bit.  A zero bit is angle zero and a
-    one bit is the quarter turn, pi/2.
-    """
-    return bit_phase_byte_codebook(quarter_turn_set_bit_phases())
-
-
-def prime_binary_bit_byte_codebook() -> Tensor:
-    """Encode each byte bit in its own slot using a distinct prime fraction."""
-    return bit_phase_byte_codebook(prime_binary_set_bit_phases())
-
-
-def centered_orthogonal_bit_byte_codebook() -> Tensor:
-    """Encode byte bits as the symmetric rays at minus/plus one eighth turn."""
-    zero, one = centered_orthogonal_bit_phases()
-    return binary_phase_targets(torch.arange(256, dtype=torch.int64), zero, one)
-
-
-def coprime_residue_byte_codebook() -> Tensor:
-    """Inject bytes into eight phase circles using pairwise-coprime orders."""
-    moduli = torch.tensor((5, 7, 11, 13, 17, 19, 23, 29), dtype=torch.float32)
-    byte = torch.arange(256, dtype=torch.float32)[:, None]
-    angles = math.tau * torch.remainder(byte, moduli[None, :]) / moduli[None, :]
-    return retract_phase(Phase(angles)).radians
-
-
 class PurePhaseAttentionTelemetry(NamedTuple):
     entropy: Tensor
     interference_ledger: Tensor
@@ -179,42 +131,6 @@ class PurePhaseAttentionTelemetry(NamedTuple):
 class PurePhaseAttentionResult(NamedTuple):
     increment: Tensor
     telemetry: PurePhaseAttentionTelemetry
-
-
-class CircularPhaseOffsets(PhaseAngleParameterModule):
-    """A tensor of learned offsets on a product of circles."""
-
-    values: nn.Parameter
-
-    def __init__(self, shape: tuple[int, ...]) -> None:
-        super().__init__()
-        if not shape or any(dimension < 1 for dimension in shape):
-            raise ValueError("circular phase offsets need nonempty axes")
-        self.values = nn.Parameter(torch.empty(shape).uniform_(-math.pi, math.pi))
-
-    @torch.no_grad()
-    def retract_parameters_(self) -> None:
-        self.values.copy_(
-            torch.remainder(self.values.float() + math.pi, math.tau) - math.pi
-        )
-
-
-class CompactSignedAmplitudes(CompactIntervalParameterModule):
-    """Learned signed amplitudes with literal closed-interval support."""
-
-    values: nn.Parameter
-
-    def __init__(self, shape: tuple[int, ...], initial: float = 0.0) -> None:
-        super().__init__()
-        if not shape or any(dimension < 1 for dimension in shape):
-            raise ValueError("compact amplitudes need nonempty axes")
-        if not -1.0 <= initial <= 1.0:
-            raise ValueError("initial compact amplitude must be in [-1, 1]")
-        self.values = nn.Parameter(torch.full(shape, initial, dtype=torch.float32))
-
-    @torch.no_grad()
-    def project_parameters_(self) -> None:
-        self.values.clamp_(-1.0, 1.0)
 
 
 class PhaseWeightedSequenceAdjustment(nn.Module):

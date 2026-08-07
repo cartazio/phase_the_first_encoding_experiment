@@ -1,0 +1,354 @@
+"""Prime-width phase-native blocks with explicit input-fact lifetimes.
+
+This module intentionally does not inherit the legacy divisible-width attention.
+Its attention workspace is a direct-plus-character carrier with independent width.
+
+Author: Carter Schonwald
+Architecture: ``prime_phase_coordinate_lm.v0``
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import NamedTuple, cast
+
+import torch
+from torch import Tensor, nn
+
+from .byte_language_model import projective_ray_distance
+from .character_convolution import (
+    ATTENTION_HEADS,
+    ATTENTION_PHASES,
+    MODEL_LAYERS,
+    PHASES_PER_HEAD,
+    RESIDUAL_PHASES,
+    DirectCharacterConvolutionCarrier,
+)
+from .geometry import Phase, retract_phase
+from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
+from .phase_codebooks import centered_orthogonal_bit_byte_codebook
+from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
+from .semantic_coordinates import LayerSequencePosition, TokenInputFacts
+
+ARCHITECTURE_KEY = "prime_phase_coordinate_lm.v0"
+ARCHITECTURE_SCHEMA_VERSION = 1
+PHASE_HIDDEN_DIMENSIONS = 577
+BYTE_INPUT_PHASES = 8
+BYTE_OUTPUT_PHASES = 8
+TOKEN_INPUT_FACT_PHASES = 3
+BYTE_DISTANCE_LOGITS_PER_RADIAN = 4.0
+
+
+@dataclass(frozen=True)
+class ByteCategoricalLogits:
+    values: Tensor
+
+
+@dataclass(frozen=True)
+class PrimePhasePrediction:
+    byte: ByteCategoricalLogits
+
+
+class PrimePhaseAttentionTelemetry(NamedTuple):
+    entropy: Tensor
+    interference_ledger: Tensor
+
+
+class PrimePhaseAttentionResult(NamedTuple):
+    increment: Tensor
+    telemetry: PrimePhaseAttentionTelemetry
+
+
+class PrimePhaseAttention(nn.Module):
+    """Phase agreement over direct state and small integer characters."""
+
+    def __init__(self, layer_index: int) -> None:
+        super().__init__()
+        residual_observations = 2 * RESIDUAL_PHASES
+        self.carrier = DirectCharacterConvolutionCarrier(layer_index)
+        self.content_turns = nn.Linear(residual_observations, 3 * ATTENTION_PHASES)
+        self.oriented_real_value = nn.Linear(
+            residual_observations, ATTENTION_PHASES, bias=False
+        )
+        self.output = nn.Linear(2 * ATTENTION_PHASES, RESIDUAL_PHASES, bias=False)
+        self.harmonic_amplitude = CompactSignedAmplitudes((ATTENTION_HEADS, 1))
+        self.harmonic_offset = CircularPhaseOffsets((ATTENTION_HEADS, 1))
+
+    @staticmethod
+    def _causal_weights(scores: Tensor) -> Tensor:
+        query_length = scores.shape[-2]
+        key_length = scores.shape[-1]
+        mask = torch.ones(
+            query_length, key_length, dtype=torch.bool, device=scores.device
+        ).tril()
+        return torch.softmax(scores.masked_fill(~mask, float("-inf")).float(), dim=-1)
+
+    @staticmethod
+    def _heads(values: Tensor) -> Tensor:
+        batch, length, dimensions = values.shape
+        if dimensions != ATTENTION_PHASES:
+            raise ValueError("attention tensor does not contain 481 phase lanes")
+        return values.view(batch, length, ATTENTION_HEADS, PHASES_PER_HEAD).transpose(
+            1, 2
+        )
+
+    @staticmethod
+    def _flat_heads(values: Tensor) -> Tensor:
+        batch, heads, length, dimensions = values.shape
+        if (heads, dimensions) != (ATTENTION_HEADS, PHASES_PER_HEAD):
+            raise ValueError("head tensor does not match 13 by 37 geometry")
+        return values.transpose(1, 2).reshape(batch, length, ATTENTION_PHASES)
+
+    def forward(
+        self, residual: Phase, sequence_position: LayerSequencePosition
+    ) -> PrimePhaseAttentionResult:
+        residual_radians = residual.radians.float()
+        if residual_radians.shape[-1] != RESIDUAL_PHASES:
+            raise ValueError("prime phase attention requires a 263-phase residual")
+        residual_features = torch.cat(
+            (torch.sin(residual_radians), torch.cos(residual_radians)), dim=-1
+        )
+        sequence_radians = sequence_position.radians()
+        if sequence_radians.shape[:-1] != residual_radians.shape[:-1]:
+            raise ValueError("sequence position and residual token axes must align")
+
+        carrier = self.carrier(residual).radians.float()
+        content_q, content_k, content_v = self.content_turns(residual_features).chunk(
+            3, dim=-1
+        )
+        sequence_turn = sequence_radians.unsqueeze(-1)
+        query = carrier + self._heads(content_q).transpose(1, 2) + sequence_turn
+        key = carrier + self._heads(content_k).transpose(1, 2) + sequence_turn
+        value = carrier + self._heads(content_v).transpose(1, 2)
+
+        query_cosine = torch.cos(query).transpose(1, 2)
+        query_sine = torch.sin(query).transpose(1, 2)
+        key_cosine = torch.cos(key).transpose(1, 2)
+        key_sine = torch.sin(key).transpose(1, 2)
+        value_cosine = torch.cos(value).transpose(1, 2)
+        value_sine = torch.sin(value).transpose(1, 2)
+        payload = self._heads(self.oriented_real_value(residual_features))
+
+        first_harmonic = (
+            torch.matmul(query_cosine, key_cosine.transpose(-2, -1))
+            + torch.matmul(query_sine, key_sine.transpose(-2, -1))
+        ) / math.sqrt(PHASES_PER_HEAD)
+
+        query_double = 2.0 * query
+        key_double = 2.0 * key
+        double_cosine = (
+            torch.matmul(
+                torch.cos(query_double).transpose(1, 2),
+                torch.cos(key_double).transpose(1, 2).transpose(-2, -1),
+            )
+            + torch.matmul(
+                torch.sin(query_double).transpose(1, 2),
+                torch.sin(key_double).transpose(1, 2).transpose(-2, -1),
+            )
+        ) / math.sqrt(PHASES_PER_HEAD)
+        double_sine = (
+            torch.matmul(
+                torch.sin(query_double).transpose(1, 2),
+                torch.cos(key_double).transpose(1, 2).transpose(-2, -1),
+            )
+            - torch.matmul(
+                torch.cos(query_double).transpose(1, 2),
+                torch.sin(key_double).transpose(1, 2).transpose(-2, -1),
+            )
+        ) / math.sqrt(PHASES_PER_HEAD)
+        amplitude = self.harmonic_amplitude.values[:, 0][None, :, None, None]
+        offset = self.harmonic_offset.values[:, 0][None, :, None, None]
+        shifted_double = double_cosine * torch.cos(offset)
+        shifted_double = shifted_double + double_sine * torch.sin(offset)
+        scores = (first_harmonic + amplitude * shifted_double) / torch.sqrt(
+            1.0 + amplitude.square()
+        )
+        weights = self._causal_weights(scores)
+
+        attended_real = torch.matmul(weights, payload * value_cosine)
+        attended_imaginary = torch.matmul(weights, payload * value_sine)
+        parallel = query_cosine * attended_real + query_sine * attended_imaginary
+        transverse = query_cosine * attended_imaginary - query_sine * attended_real
+        source = torch.cat(
+            (self._flat_heads(parallel), self._flat_heads(transverse)), dim=-1
+        )
+        increment = self.output(source).float()
+
+        payload_mass = torch.matmul(weights, payload.abs()).mean(dim=-1)
+        magnitude_floor = 1.0e-6
+        resultant = (
+            torch.sqrt(
+                attended_real.float().square()
+                + attended_imaginary.float().square()
+                + magnitude_floor**2
+            )
+            - magnitude_floor
+        ).mean(dim=-1)
+        canceled_mass = (payload_mass - resultant).clamp_min(0.0)
+        coherence = resultant / payload_mass.clamp_min(1.0e-6)
+        entropy = -(weights * torch.log(weights.clamp_min(1.0e-9))).sum(dim=-1)
+        valid_keys = torch.arange(
+            1, scores.shape[-2] + 1, device=scores.device, dtype=torch.float32
+        )
+        masked_scores = scores.masked_fill(
+            ~torch.ones_like(scores, dtype=torch.bool).tril(), float("-inf")
+        )
+        log_mean_exp = torch.logsumexp(masked_scores.float(), dim=-1)
+        log_mean_exp = log_mean_exp - torch.log(valid_keys)[None, None, :]
+        ledger = torch.stack(
+            (payload_mass, resultant, canceled_mass, coherence, entropy, log_mean_exp),
+            dim=-1,
+        ).transpose(1, 2)
+        return PrimePhaseAttentionResult(
+            increment,
+            PrimePhaseAttentionTelemetry(entropy.mean(), ledger),
+        )
+
+
+class PrimePhaseBlock(nn.Module):
+    """One carrier-attention write followed by a sequence-aware phase SwiGLU."""
+
+    def __init__(self, layer_index: int) -> None:
+        super().__init__()
+        self.attention = PrimePhaseAttention(layer_index)
+        mlp_features = 2 * RESIDUAL_PHASES + ATTENTION_HEADS * LEDGER_VALUES_PER_HEAD
+        self.mlp = TypedSwiGLU(mlp_features, PHASE_HIDDEN_DIMENSIONS, RESIDUAL_PHASES)
+
+    def forward(
+        self, residual: Phase, sequence_position: LayerSequencePosition
+    ) -> Phase:
+        attended = self.attention(residual, sequence_position)
+        residual = retract_phase(Phase(residual.radians + attended.increment))
+        radians = residual.radians.float()
+        ledger = attended.telemetry.interference_ledger.flatten(start_dim=-2)
+        features = torch.cat(
+            (
+                torch.sin(radians),
+                torch.cos(radians),
+                ledger,
+            ),
+            dim=-1,
+        )
+        increment = self.mlp(features).float()
+        return retract_phase(Phase(radians + increment))
+
+
+class PrimePhaseOutputHead(nn.Module):
+    """Read mutable phase state into one joint distribution over 256 bytes."""
+
+    byte_arrangements: Tensor
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.phase_readout = nn.Linear(2 * RESIDUAL_PHASES, BYTE_OUTPUT_PHASES)
+        self.register_buffer(
+            "byte_arrangements",
+            centered_orthogonal_bit_byte_codebook(),
+            persistent=True,
+        )
+
+    def forward(self, residual: Phase) -> PrimePhasePrediction:
+        radians = residual.radians.float()
+        observations = torch.cat((torch.sin(radians), torch.cos(radians)), dim=-1)
+        byte_phase = retract_phase(Phase(self.phase_readout(observations))).radians
+        byte_distance = projective_ray_distance(
+            byte_phase[..., None, :], self.byte_arrangements
+        )
+        joint_distance = cast(Tensor, torch.linalg.vector_norm(byte_distance, dim=-1))
+        byte_logits = -BYTE_DISTANCE_LOGITS_PER_RADIAN * joint_distance
+        return PrimePhasePrediction(byte=ByteCategoricalLogits(byte_logits))
+
+
+class PrimePhaseLanguageModel(nn.Module):
+    """Fresh byte-initialized model; no byte lanes are protected through depth."""
+
+    token_codebook: Tensor
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.register_buffer(
+            "token_codebook",
+            centered_orthogonal_bit_byte_codebook(),
+            persistent=True,
+        )
+        self.blocks = nn.ModuleList(
+            PrimePhaseBlock(index) for index in range(MODEL_LAYERS)
+        )
+        self.output = PrimePhaseOutputHead()
+        for module in self.blocks:
+            if not isinstance(module, PrimePhaseBlock):
+                raise TypeError("prime model contains a non-prime block")
+            initialize_prime_phase_block(module)
+        nn.init.xavier_normal_(self.output.phase_readout.weight, gain=math.sqrt(2.0))
+        nn.init.zeros_(self.output.phase_readout.bias)
+
+    def embed(self, tokens: Tensor, input_facts: TokenInputFacts) -> Phase:
+        if (
+            tokens.dtype == torch.bool
+            or tokens.is_floating_point()
+            or tokens.is_complex()
+        ):
+            raise TypeError("byte tokens must use a non-boolean integer dtype")
+        if bool(((tokens < 0) | (tokens > 255)).any()):
+            raise ValueError("byte tokens must lie in 0..255")
+        bits = self.token_codebook[tokens.to(torch.int64)]
+        facts = input_facts.phase_lanes().radians.to(
+            device=bits.device, dtype=bits.dtype
+        )
+        if (
+            facts.shape[:-1] != tokens.shape
+            or facts.shape[-1] != TOKEN_INPUT_FACT_PHASES
+        ):
+            raise ValueError("token input facts must provide three aligned phase lanes")
+        workspace = torch.zeros(
+            (
+                *tokens.shape,
+                RESIDUAL_PHASES - BYTE_INPUT_PHASES - TOKEN_INPUT_FACT_PHASES,
+            ),
+            device=tokens.device,
+            dtype=bits.dtype,
+        )
+        return Phase(torch.cat((bits, facts, workspace), dim=-1))
+
+    def forward(
+        self,
+        tokens: Tensor,
+        input_facts: TokenInputFacts,
+        sequence_position: LayerSequencePosition,
+    ) -> PrimePhasePrediction:
+        phase = self.embed(tokens, input_facts)
+        for module in self.blocks:
+            if not isinstance(module, PrimePhaseBlock):
+                raise TypeError("prime model contains a non-prime block")
+            phase = module(phase, sequence_position)
+        return self.output(phase)
+
+    @torch.no_grad()
+    def project_parameters_(self) -> None:
+        project_prime_phase_parameters_(self)
+
+
+@torch.no_grad()
+def initialize_prime_phase_block(block: PrimePhaseBlock) -> None:
+    """Apply wild Euclidean initialization with depth-scaled residual outputs."""
+    for module in block.modules():
+        if not isinstance(module, nn.Linear):
+            continue
+        nn.init.xavier_normal_(module.weight, gain=math.sqrt(2.0))
+        bias = cast(nn.Parameter | None, module.bias)
+        if bias is not None:
+            nn.init.zeros_(bias)
+    residual_scale = 1.0 / math.sqrt(2.0 * MODEL_LAYERS)
+    block.attention.output.weight.mul_(residual_scale)
+    block.mlp.output.weight.mul_(residual_scale)
+
+
+@torch.no_grad()
+def project_prime_phase_parameters_(module: nn.Module) -> None:
+    """Return every declared circular or compact parameter to its support."""
+    for child in module.modules():
+        if isinstance(child, CircularPhaseOffsets):
+            child.retract_parameters_()
+        elif isinstance(child, CompactSignedAmplitudes):
+            child.project_parameters_()
