@@ -17,8 +17,8 @@ looked up from observed context; it is not a requested generation length.
 Sample query positions throughout each prefix and score exact returned content.
 This directly trains whether the coordinate representation supports addressing,
 routing, and copying. The first treatment uses only causal coordinate fields;
-normalization by the eventual size of an unfinished inner unit is excluded
-because it would disclose that unit's target size.
+size intent is a separate conditioning field rather than something inferred
+silently from retrospective source normalization.
 
 ## 2026-08-07 — First causal hierarchy uses completed-boundary counters
 
@@ -43,12 +43,11 @@ word-within-sentence, and sentence-within-paragraph. Convert those rationals to
 phase observations only at the model boundary, while retaining the interval
 coordinate itself beside derived sine and cosine mappings.
 
-The autoregressive path may use only coordinates calculable from the source
-prefix. Normalizing by the eventual number of characters, words, or sentences
-in an unfinished parent would leak future boundaries and is therefore excluded
-from model input. Candidate smooth rational maps must depend only on elapsed
-ordinal and fixed declared scales; completed-parent normalization remains an
-offline diagnostic or a coordinate-prediction target. For checkpoint-compatible
-work, literal prediction remains byte-level and Unicode-derived coordinates are
-broadcast onto constituent UTF-8 bytes. The concrete follow-up is tracked in
-[Positive Ideas](POSITIVE_IDEAS.md).
+The unconditioned autoregressive path may use only coordinates calculable from
+the source prefix. An intent-conditioned path may additionally receive desired
+sentence or response extent, provided the same field is supplied by the request
+or a model-generated plan at inference. Candidate smooth rational maps for
+causal progress depend only on elapsed ordinal and fixed declared scales. For
+checkpoint-compatible work, literal prediction remains byte-level and
+Unicode-derived coordinates are broadcast onto constituent UTF-8 bytes. The
+concrete follow-up is tracked in [Positive Ideas](POSITIVE_IDEAS.md).
