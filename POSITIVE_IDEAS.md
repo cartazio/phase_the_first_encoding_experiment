@@ -8,6 +8,16 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-07 — Soft coordinate trajectories as writing-style control
+
+Use generated hierarchy-coordinate trajectories as continuous style controls.
+Accelerating word-in-sentence progress can encourage terse sentences; slowing
+it can encourage longer clauses. Sentence-in-paragraph progress can similarly
+shape paragraph density and rhetorical cadence. At generation time, blend the
+model's predicted coordinate with a requested style trajectory rather than
+imposing an exact word or sentence count, preserving the coordinates' intended
+soft-vibe semantics.
+
 ## 2026-08-07 — Intern candidate experiment stack
 
 The following assistant-originated candidates remain plausible but are not
