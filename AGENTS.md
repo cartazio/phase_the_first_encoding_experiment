@@ -19,3 +19,14 @@ Before substantive work in this repository:
 Use native Windows and UV. Preserve dirty state and data. Make coherent work
 durable in descriptively named branches and atomic commits before context can
 evaporate.
+
+## Compaction versus fresh sessions
+
+After context compaction, recover and continue the active work at the preceding
+session's actual time scale—normally the last 10–60 minutes. Read `REBOOT.md`,
+recent commits, diffs, processes, logs, and artifacts; do not reset the task or
+pretend compaction created a fresh session.
+
+In a genuinely fresh session, read the continuity files and inspect state, then
+surface the recovered interpretation to Carter and obtain his confirmation
+before substantive edits, launches, process changes, or commits.
