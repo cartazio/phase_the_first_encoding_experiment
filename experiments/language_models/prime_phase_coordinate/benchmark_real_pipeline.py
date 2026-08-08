@@ -23,7 +23,6 @@ from phase_the_first.phase_scalar_hybrid import (
     parse_spans,
     partition_corpus,
 )
-from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_batches import SemanticTokenFactAdapter
 from phase_the_first.semantic_coordinates import (
     ByteClassPhase,
@@ -38,6 +37,7 @@ from phase_the_first.semantic_index import SemanticCoordinateIndex
 from torch import Tensor
 
 from phase_the_first.corpus_sampling import DocumentRunSampler, map_corpus
+from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 
 LOGICAL_BATCH_SIZE = 41
 SEQUENCE_LENGTH = 257
