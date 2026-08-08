@@ -92,6 +92,7 @@ def main() -> None:
     environment["PYTHONUNBUFFERED"] = "1"
     environment["PYTHONPATH"] = str(ROOT / "src")
     environment["VIRTUAL_ENV"] = str(PINNED_ENVIRONMENT)
+    environment["UV_EXECUTABLE"] = UV
     with stdout_path.open("xb") as stdout, stderr_path.open("xb") as stderr:
         process = subprocess.Popen(
             arguments,

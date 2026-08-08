@@ -8,17 +8,21 @@ from __future__ import annotations
 import json
 import math
 import os
+import platform
 import random
+import sys
+import threading
 import time
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
-from typing import NamedTuple, Protocol, cast
+from typing import NamedTuple, Protocol, TextIO, cast
 
 import safetensors.torch
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
+from torch._inductor.runtime.cache_dir_utils import cache_dir as inductor_cache_dir
 
 from .corpus_sampling import DocumentSampler, Segment, pack_corpus
 from .phase_scalar_hybrid import (
@@ -56,6 +60,52 @@ class LoadFile(Protocol):
 
 
 load_file = cast(LoadFile, safetensors.torch.load_file)
+
+
+def _build_cache_snapshot(root: Path) -> dict[Path, tuple[int, int]]:
+    snapshot: dict[Path, tuple[int, int]] = {}
+    for path in root.rglob("*"):
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        if path.is_file():
+            snapshot[path] = (stat.st_mtime_ns, stat.st_size)
+    return snapshot
+
+
+def _publish_build_activity(
+    log: TextIO,
+    stop: threading.Event,
+    started: float,
+    cpu_started: float,
+    cache_root: Path,
+    cache_baseline: dict[Path, tuple[int, int]],
+) -> None:
+    while not stop.wait(5.0):
+        current = _build_cache_snapshot(cache_root)
+        materialized = {
+            path: signature
+            for path, signature in current.items()
+            if cache_baseline.get(path) != signature
+        }
+        record = {
+            "event": "build_activity",
+            "step": 0,
+            "build/artifacts_materialized": len(materialized),
+            "build/artifact_bytes": sum(size for _, size in materialized.values()),
+            "build/autotune_configs_materialized": sum(
+                path.suffix == ".best_config" for path in materialized
+            ),
+            "time/build_cpu_seconds": time.process_time() - cpu_started,
+            "time/build_seconds": time.perf_counter() - started,
+        }
+        try:
+            log.write(json.dumps(record, sort_keys=True) + "\n")
+            log.flush()
+            print(json.dumps(record, sort_keys=True), flush=True)
+        except (OSError, ValueError):
+            return
 
 
 class InputTreatment(str, Enum):
@@ -481,7 +531,22 @@ def run(config: TrainingConfig, paths: TrainingPaths) -> None:
         "backbone_parameters": parameter_count(raw_model.backbone),
         "optimizer": {"name": "AdamW", "betas": [0.9, 0.95]},
         "schedule": "10-step linear ramp then cosine decay",
-        "precision": f"{config.dtype} parameters and autocast",
+        "precision": (
+            "float32 parameters; autocast disabled"
+            if training_dtype is torch.float32
+            else f"{config.dtype} parameters; autocast enabled"
+        ),
+        "runtime": {
+            "python": sys.version,
+            "python_executable": sys.executable,
+            "platform": platform.platform(),
+            "torch": torch.__version__,
+            "torch_git": torch.version.git_version,
+            "cuda": torch.version.cuda,
+            "cudnn": torch.backends.cudnn.version(),
+            "virtual_environment": os.environ.get("VIRTUAL_ENV"),
+            "uv_executable": os.environ.get("UV_EXECUTABLE"),
+        },
         "data": prepared.data_identity,
         "device": torch.cuda.get_device_name(),
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
@@ -507,6 +572,24 @@ def run(config: TrainingConfig, paths: TrainingPaths) -> None:
     with paths.output.open("x", encoding="utf-8") as log:
         log.write(json.dumps(metadata, sort_keys=True) + "\n")
         log.flush()
+        build_activity_stop = threading.Event()
+        build_activity_thread: threading.Thread | None = None
+        if config.compile_model:
+            cache_root = Path(inductor_cache_dir())
+            build_activity_thread = threading.Thread(
+                target=_publish_build_activity,
+                args=(
+                    log,
+                    build_activity_stop,
+                    time.perf_counter(),
+                    time.process_time(),
+                    cache_root,
+                    _build_cache_snapshot(cache_root),
+                ),
+                name="qwen3-build-activity",
+                daemon=True,
+            )
+            build_activity_thread.start()
         for step in range(start_step + 1, config.steps + 1):
             batch = prepared.train.sample(config.batch_size)
             rate = learning_rate(config, step)
@@ -569,6 +652,10 @@ def run(config: TrainingConfig, paths: TrainingPaths) -> None:
                     record["bpb/validation_ood"] = evaluate_bpb(
                         model, prepared.ood, config, device
                     )
+                if build_activity_thread is not None:
+                    build_activity_stop.set()
+                    build_activity_thread.join()
+                    build_activity_thread = None
                 log.write(json.dumps(record, sort_keys=True) + "\n")
                 now = time.perf_counter()
                 if now - last_publish >= 2.0 or step in validation_events:
