@@ -4,12 +4,9 @@ Author: Carter Schonwald
 
 ## Goal and continuation point
 
-Stand up and launch the 1,000-update micro-Qwen3 treatment on the existing
-Math+SciFi corpus using the pretrained `Qwen/Qwen3-0.6B-Base` tokenizer and a
-frozen selected subset of its input-embedding rows. Continue by validating the
-integrated Qwen files, committing them, preparing the content-addressed token
-manifest and embedding subset, smoking the FP32 compiled treatment, and then
-launching it with durable logs.
+The 1,000-update pretrained-input micro-Qwen3 FP32 treatment is complete and
+green. Continue from its durable journal and dashboard for comparisons or the
+next explicitly authorized treatment; do not relaunch or alter its artifacts.
 
 ## Carter corrections
 
@@ -39,6 +36,15 @@ launching it with durable logs.
   `C:\tmp\phase_prime_1k_worktree`, branch
   `carters_intern/qwen3-three-inputs-1k`, HEAD `ac975fc`; the original worktree
   remains unchanged.
+- Prepared-input manifest SHA3-256:
+  `df34f39c0d1093445174a94ae84e21569ff9682ca0469c96d4c2d1793f2e81b8`.
+- Accepted run:
+  `qwen3_nano_pretrained_embedding_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-08_19-10-49_NYC`.
+- It completed step 1,000 in 299.77 seconds wall time with terminal BPB 1.8290
+  train, 1.9414 IID validation, and 1.8039 OOD validation.
+- Dashboard: `http://127.0.0.1:6014/`; the accepted run is indexed complete
+  with zero parse errors. Commits `6398c25` and `67b52b3` add its launcher and
+  NDJSON journal compatibility.
 
 ## Decisions and evidence
 
@@ -61,21 +67,22 @@ launching it with durable logs.
 - Do not conflate measurement, validation, and checkpoint cadence.
 - Do not deserialize arbitrary checkpoint pickle code.
 
-## Not done
+## Remaining explicit debt
 
-- Static checks after the FP32/cadence edits.
-- Commit of the integrated Qwen source and launcher.
-- Download/verification of the exact Qwen model revision and embedding shard.
-- Prepared token manifest under `data/qwen3_pretrained_inputs_v1`.
-- FP32 eager/compiled smoke and full 1K launch.
+- Generated prepared-input directories remain deliberately untracked data:
+  `data/phase_prime_inputs_v1/` and `data/qwen3_pretrained_inputs_v1/`.
+- The shared typed experiment-runtime extraction remains open in
+  `DEBT_JOURNAL.md`.
+- Not all local branches are pushed. Do not claim otherwise; push only after
+  Carter explicitly requests that Git operation.
 
 ## Admission gate
 
-A Qwen run counts only after the manifest hashes verify; source and launcher are
-committed; UV reports the pinned patched Torch/CUDA runtime; eager/compiled
-forward-loss-gradient agreement passes in FP32; the detached compiled process
-emits a start record and first finite measurement; and its dashboard/log path is
-reported.
+The accepted run passed every gate: prepared manifest hashes verified; source
+and launcher were committed; UV selected the pinned patched Torch/CUDA runtime;
+the FP32 eager/compiled loss-gradient comparison passed; all 1,000 measurements
+and terminal validations were finite; and the dashboard indexes the NDJSON
+journal without parse errors.
 
 ## First commands after restart
 
