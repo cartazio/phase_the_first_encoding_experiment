@@ -255,7 +255,11 @@ class RunStore:
 
     def refresh(self) -> bool:
         changed = False
-        for path in sorted(self.log_directory.glob("*.jsonl")):
+        journals = (
+            *self.log_directory.glob("*.jsonl"),
+            *self.log_directory.glob("*.ndjson"),
+        )
+        for path in sorted(journals):
             resolved = path.resolve()
             run = self._runs.get(resolved.stem)
             if run is None:
