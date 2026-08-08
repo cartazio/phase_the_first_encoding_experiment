@@ -2,7 +2,7 @@
 
 Author: Carter Schonwald
 
-Updated: 2026-08-08 10:35 America/New_York
+Updated: 2026-08-08 10:42 America/New_York
 
 This is an operational continuation sheet, not authority. After restart, read
 `CLANKER_HYGIENE.md` and this file completely, reload Carter's preferences and
@@ -18,10 +18,11 @@ width 1179 (18,847,488 parameters under the current local block law). After that
 run, return to the separate Prime phase-native treatments, replacing the
 compact cosine matrix proposal with a sine-centered proposal before testing it.
 
-Current continuation point: preserve and push the existing partial Prime/FP16
-work, isolate the vanilla-Qwen work on a clean branch, make the Qwen runner
-truthfully resumable, verify its corpus/configuration and tiny GPU update, then
-launch the 1,000-update run.
+Current continuation point: the partial Prime/FP16 work is preserved and pushed,
+and the worktree is now on the clean vanilla-Qwen branch. Resolve the exact
+meaning of “vanilla Qwen3” after surfacing the architecture cross-check, then
+make the selected Qwen runner truthfully resumable, verify its corpus/config and
+tiny GPU update, and launch the 1,000-update run.
 
 ## Carter's hard corrections
 
@@ -65,11 +66,12 @@ launch the 1,000-update run.
 ### Verified
 
 - Worktree: `C:\tmp\phase_prime_1k_worktree`.
-- Branch: `carters_intern/fp16-compact-matrix-weights`.
-- HEAD: `f893ef158068fdc9a51f135f57f7be05543b96b2`.
+- Branch: `carters_intern/qwen3-vanilla-18m-1k`.
+- HEAD before this sheet update: `bf09fff`.
 - Origin: `git@github.com:cartazio/phase_the_first_encoding_experiment.git`.
-- The worktree contains uncommitted Prime/FP16/compact-matrix changes plus the
-  new `CLANKER_HYGIENE.md` and README pointer.
+- `bf09fff` commits the local reboot/clanker protocol and README pointer.
+- `c0e7484` preserves the unverified Prime/FP16/compact-matrix WIP on
+  `carters_intern/fp16-compact-matrix-weights`; that branch is pushed to origin.
 - One `git stash push --include-untracked` attempt exited 1 with no diagnostic;
   the working tree remained unchanged and no stash was created. Do not repeat
   it without a new diagnosis.
@@ -77,6 +79,11 @@ launch the 1,000-update run.
   L12/W208/I667, and L12/W256/I807 presets. L12/W352/I1179 has not yet been
   added.
 - No Qwen edit, GPU smoke, or training run has been launched in this continuation.
+- Windows Torch reports `2.13.0+cu130`, source SHA `cf30153c...`, and CUDA
+  availability. It is not built from Carter's fork SHA, but its installed
+  `torch/_inductor/ir.py` contains Carter's exact noncontiguous-reshape layout
+  freezing fix. The existing eager-vs-compiled gradient reproducer passed on
+  the RTX 3060 after Ruff and Pyright passed.
 - Corpus:
   `C:\tmp\phase_prime_1k_data\exact_training_corpora\gitenberg_math_scifi_v1.bin`
   is 101,996,433 bytes.
@@ -104,9 +111,7 @@ launch the 1,000-update run.
 
 ### Not done
 
-- The partial Prime/FP16 state is not committed or pushed.
-- The hygiene/README changes are not committed or pushed.
-- A clean vanilla-Qwen branch has not been created.
+- The clean vanilla-Qwen branch has not yet been pushed.
 - L12/W352/I1179 is not a Qwen runner preset.
 - Qwen resume/loading and intermediate checkpoint schedule are not implemented
   or tested.
