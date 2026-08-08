@@ -410,7 +410,7 @@ def main() -> None:
                 "ready_wait_seconds_mean": fmean(measured_ready_wait),
                 **profile_artifacts,
                 "semantic_index": str(index_path),
-                "target_bytes_per_second": targets / total_measured_seconds,
+                "target_byte_tokens_per_second": targets / total_measured_seconds,
                 "training_seconds_mean": fmean(measured_update),
                 "training_segments": len(train_segments),
                 "warmup_updates": warmup_updates,
