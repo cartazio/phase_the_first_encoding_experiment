@@ -10,6 +10,8 @@ dependencies = [
     "tensorboard>=2.21.0",
     "torch>=2.13.0",
     "torchlens>=2.33.0",
+    "transformers>=4.51,<5",
+    "triton-windows>=3.7.1.post27; sys_platform == 'win32'",
 ]
 
 [project.scripts]
@@ -18,6 +20,14 @@ phase-dashboard = "phase_the_first.experiment_dashboard.server:main"
 phase-overlap-index = "phase_the_first.corpora.content_overlap:main"
 phase-gitenberg-full = "phase_the_first.corpora.gitenberg_full:main"
 phase-semantic-index = "phase_the_first.semantic_index:main"
+
+[tool.uv.sources]
+# Carter's Inductor reshape-layout correctness fix; do not substitute upstream.
+torch = { git = "ssh://git@github.com/cartazio/pytorch.git", rev = "b1b3de07761d51bdaedde6ecb192761e40712cff" }
+
+[tool.uv.extra-build-dependencies]
+# PyTorch's source build invokes Ninja but does not declare it to PEP 517.
+torch = ["ninja"]
 
 [dependency-groups]
 dev = [
