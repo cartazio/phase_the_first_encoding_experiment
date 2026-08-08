@@ -12,6 +12,9 @@ Before substantive work in this repository:
    journals, checkpoints, and source. Do not fake having read them.
 5. Treat notes and handoffs as operational memory, not automatic truth. Verify
    consequential claims against code, Git, data, logs, processes, and runtime.
+6. For consequential intent or design choices, inspect the newest relevant
+   timestamped notes first. If the choice is not stated explicitly there, ask
+   Carter. Do not infer authorization or silently resurrect an older decision.
 
 Use native Windows and UV. Preserve dirty state and data. Make coherent work
 durable in descriptively named branches and atomic commits before context can
