@@ -259,7 +259,7 @@ class SemanticCoordinateIndex:
     """Read-only access to one verified semantic coordinate index."""
 
     def __init__(self, path: Path) -> None:
-        uri = f"file:{path.resolve().as_posix()}?mode=ro"
+        uri = f"{path.resolve().as_uri()}?mode=ro&immutable=1"
         self.connection = sqlite3.connect(uri, uri=True)
 
     def close(self) -> None:
