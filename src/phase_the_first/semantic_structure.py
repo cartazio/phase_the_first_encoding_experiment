@@ -208,8 +208,8 @@ def parse_semantic_runs(document: bytes) -> SemanticRunTable:
         if run_index > 0 and kinds[run_index - 1] == SemanticRunKind.SYMBOLIC:
             prior = byte_values[starts[run_index - 1] : ends[run_index - 1]]
             prior_is_terminal = bool(np.isin(prior, _SENTENCE_TERMINALS).any())
-        paragraph_start[run_index] = opens_paragraph
-        sentence_start[run_index] = opens_paragraph or prior_is_terminal
+        paragraph_start[run_index] |= opens_paragraph
+        sentence_start[run_index] |= opens_paragraph or prior_is_terminal
 
     sentence_id = np.cumsum(sentence_start, dtype=np.int64) - 1
     paragraph_id = np.cumsum(paragraph_start, dtype=np.int64) - 1

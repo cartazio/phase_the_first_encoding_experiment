@@ -67,6 +67,15 @@ def main() -> None:
     if parsed_paragraph.sentences_in_paragraph.tolist() != [1, 1, 1, 1]:
         raise AssertionError("paragraph sentence counts changed")
 
+    leading = b" \nHello."
+    leading_words, leading_word_indices, leading_sentence_indices = _words(leading)
+    if leading_words != [b" \n", b"Hello", b"."]:
+        raise AssertionError("leading whitespace word ownership changed")
+    if leading_word_indices != [0, 1, 2]:
+        raise AssertionError("leading whitespace is not the first semantic word")
+    if leading_sentence_indices != [0, 0, 0]:
+        raise AssertionError("leading whitespace created an invalid sentence ordinal")
+
     only_whitespace = parse_semantic_runs(b" \n\t")
     if only_whitespace.starts.size != 0 or only_whitespace.tail_formatting_start != 0:
         raise AssertionError("whitespace-only document acquired semantic hierarchy")
@@ -78,6 +87,7 @@ def main() -> None:
                 "eof_tail_available": False,
                 "mixed_punctuation_words": [word.decode("cp1252") for word in words],
                 "sentence_indices": sentence_indices,
+                "single_leading_whitespace_sentence": leading_sentence_indices,
                 "whitespace_ownership": "forward",
             },
             indent=2,
