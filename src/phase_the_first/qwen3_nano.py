@@ -1,4 +1,4 @@
-"""Parameter-matched Qwen3-nano models with vanilla or phase input embeddings.
+"""Parameter-matched Qwen3-nano models with explicit input laws.
 
 The Transformer backbone is intentionally identical between variants.  Only the
 map from byte/document coordinates into the real residual stream changes:
@@ -322,6 +322,32 @@ class Qwen3Block(nn.Module):
         return hidden + self.mlp(self.mlp_norm(hidden))
 
 
+def initialize_qwen3_module(module: nn.Module) -> None:
+    """Apply the Qwen-style normal law to trainable dense coefficients."""
+    if isinstance(module, nn.Linear):
+        nn.init.normal_(module.weight, mean=0.0, std=0.02)
+
+
+class Qwen3NanoBackbone(nn.Module):
+    """The token-alphabet-independent Qwen3-style residual transform."""
+
+    def __init__(self, config: Config) -> None:
+        super().__init__()
+        config.validate()
+        self.config = config
+        self.blocks = nn.ModuleList(Qwen3Block(config) for _ in range(config.layers))
+        self.final_norm = nn.RMSNorm(config.model_width, eps=config.rms_norm_epsilon)
+
+    def forward(self, hidden: Tensor) -> Tensor:
+        relative_position = torch.arange(
+            hidden.shape[1], device=hidden.device, dtype=torch.float32
+        )[None].expand(hidden.shape[0], -1)
+        for block_module in self.blocks:
+            block = cast(Qwen3Block, block_module)
+            hidden = block(hidden, relative_position)
+        return self.final_norm(hidden)
+
+
 class Qwen3NanoByteLanguageModel(nn.Module):
     def __init__(self, config: Config, document_count: int) -> None:
         super().__init__()
@@ -333,15 +359,11 @@ class Qwen3NanoByteLanguageModel(nn.Module):
             self.input_embedding = TypedPhaseByteEmbedding(config, document_count)
         else:
             raise ValueError(f"unknown embedding flavor {config.embedding_flavor!r}")
-        self.blocks = nn.ModuleList(Qwen3Block(config) for _ in range(config.layers))
-        self.final_norm = nn.RMSNorm(config.model_width, eps=config.rms_norm_epsilon)
+        self.backbone = Qwen3NanoBackbone(config)
         self.decoder = nn.Linear(config.model_width, BYTE_VOCABULARY_SIZE, bias=False)
-        self.apply(self._initialize)
-
-    @staticmethod
-    def _initialize(module: nn.Module) -> None:
-        if isinstance(module, (nn.Linear, nn.Embedding)):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+        self.apply(initialize_qwen3_module)
+        if isinstance(self.input_embedding, VanillaByteEmbedding):
+            nn.init.normal_(self.input_embedding.table.weight, mean=0.0, std=0.02)
 
     def embed(self, tokens: Tensor, position: Tensor, document: Tensor) -> Tensor:
         embedding = cast(
@@ -353,13 +375,7 @@ class Qwen3NanoByteLanguageModel(nn.Module):
         self, tokens: Tensor, position: Tensor, document: Tensor
     ) -> LanguageModelLogits:
         hidden = self.embed(tokens, position, document)
-        relative_position = torch.arange(
-            tokens.shape[1], device=tokens.device, dtype=torch.float32
-        )[None].expand(tokens.shape[0], -1)
-        for block_module in self.blocks:
-            block = cast(Qwen3Block, block_module)
-            hidden = block(hidden, relative_position)
-        return LanguageModelLogits(self.decoder(self.final_norm(hidden)))
+        return LanguageModelLogits(self.decoder(self.backbone(hidden)))
 
     @torch.no_grad()
     def retract_phase_parameters_(self) -> None:
@@ -367,5 +383,50 @@ class Qwen3NanoByteLanguageModel(nn.Module):
             self.input_embedding.retract_parameters_()
 
 
+class Qwen3NanoPretrainedEmbeddingLanguageModel(nn.Module):
+    """A nano backbone reading a selected frozen Qwen token-embedding table.
+
+    Token IDs are compact corpus-local classes. Row ``i`` of
+    ``pretrained_embeddings`` must correspond to row ``i`` of the recorded
+    active-vocabulary map. The output decoder is intentionally fresh and
+    352-wide: the treatment tests pretrained input geometry without turning the
+    1,024-wide source table into the dominant output matrix multiplication.
+    """
+
+    def __init__(self, config: Config, pretrained_embeddings: Tensor) -> None:
+        super().__init__()
+        config.validate()
+        if pretrained_embeddings.ndim != 2:
+            raise ValueError("pretrained embeddings must be a matrix")
+        if pretrained_embeddings.shape[0] < 2:
+            raise ValueError("the active token vocabulary must contain two classes")
+        if not pretrained_embeddings.is_floating_point():
+            raise TypeError("pretrained embeddings must have a floating dtype")
+        self.config = config
+        self.input_embedding = nn.Embedding.from_pretrained(
+            pretrained_embeddings, freeze=True
+        )
+        source_width = pretrained_embeddings.shape[1]
+        self.input_projection = nn.Linear(source_width, config.model_width, bias=False)
+        self.backbone = Qwen3NanoBackbone(config)
+        self.decoder = nn.Linear(
+            config.model_width, pretrained_embeddings.shape[0], bias=False
+        )
+        self.apply(initialize_qwen3_module)
+
+    def forward(
+        self, tokens: Tensor, position: Tensor, document: Tensor
+    ) -> LanguageModelLogits:
+        del position, document
+        hidden = self.input_projection(self.input_embedding(tokens))
+        return LanguageModelLogits(self.decoder(self.backbone(hidden)))
+
+
 def parameter_count(model: nn.Module) -> int:
     return sum(parameter.numel() for parameter in model.parameters())
+
+
+def trainable_parameter_count(model: nn.Module) -> int:
+    return sum(
+        parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+    )
