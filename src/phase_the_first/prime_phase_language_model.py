@@ -134,33 +134,35 @@ class PrimePhaseAttention(nn.Module):
         value_sine = torch.sin(value).transpose(1, 2)
         payload = self._heads(self.oriented_real_value(residual_features))
 
-        first_harmonic = (
-            torch.matmul(query_cosine, key_cosine.transpose(-2, -1))
-            + torch.matmul(query_sine, key_sine.transpose(-2, -1))
+        first_harmonic_query = torch.cat((query_cosine, query_sine), dim=-1)
+        first_harmonic_key = torch.cat((key_cosine, key_sine), dim=-1)
+        # The packed axis is one complex phase observation, so normalization
+        # remains the phase-lane count rather than its two-channel real width.
+        first_harmonic = torch.matmul(
+            first_harmonic_query,
+            first_harmonic_key.transpose(-2, -1),
         ) / math.sqrt(PHASES_PER_HEAD)
 
         query_double = 2.0 * query
         key_double = 2.0 * key
-        double_cosine = (
-            torch.matmul(
-                torch.cos(query_double).transpose(1, 2),
-                torch.cos(key_double).transpose(1, 2).transpose(-2, -1),
-            )
-            + torch.matmul(
-                torch.sin(query_double).transpose(1, 2),
-                torch.sin(key_double).transpose(1, 2).transpose(-2, -1),
-            )
+        query_double_cosine = torch.cos(query_double).transpose(1, 2)
+        query_double_sine = torch.sin(query_double).transpose(1, 2)
+        key_double_cosine = torch.cos(key_double).transpose(1, 2)
+        key_double_sine = torch.sin(key_double).transpose(1, 2)
+        double_harmonic_key = torch.cat((key_double_cosine, key_double_sine), dim=-1)
+        double_harmonic_query = torch.cat(
+            (
+                torch.cat((query_double_cosine, query_double_sine), dim=-1),
+                torch.cat((query_double_sine, -query_double_cosine), dim=-1),
+            ),
+            dim=-2,
+        )
+        # Stacking query rows obtains cosine and sine differences in one BMM.
+        double_harmonic = torch.matmul(
+            double_harmonic_query,
+            double_harmonic_key.transpose(-2, -1),
         ) / math.sqrt(PHASES_PER_HEAD)
-        double_sine = (
-            torch.matmul(
-                torch.sin(query_double).transpose(1, 2),
-                torch.cos(key_double).transpose(1, 2).transpose(-2, -1),
-            )
-            - torch.matmul(
-                torch.cos(query_double).transpose(1, 2),
-                torch.sin(key_double).transpose(1, 2).transpose(-2, -1),
-            )
-        ) / math.sqrt(PHASES_PER_HEAD)
+        double_cosine, double_sine = double_harmonic.chunk(2, dim=-2)
         amplitude = self.harmonic_amplitude.values[:, 0][None, :, None, None]
         offset = self.harmonic_offset.values[:, 0][None, :, None, None]
         shifted_double = double_cosine * torch.cos(offset)
@@ -170,8 +172,14 @@ class PrimePhaseAttention(nn.Module):
         )
         weights = self._causal_weights(scores)
 
-        attended_real = torch.matmul(weights, payload * value_cosine)
-        attended_imaginary = torch.matmul(weights, payload * value_sine)
+        oriented_payload = torch.cat(
+            (payload * value_cosine, payload * value_sine, payload.abs()),
+            dim=-1,
+        )
+        # All three ledgers share attention weights; apply those weights once.
+        attended_real, attended_imaginary, attended_payload_mass = torch.matmul(
+            weights, oriented_payload
+        ).chunk(3, dim=-1)
         parallel = query_cosine * attended_real + query_sine * attended_imaginary
         transverse = query_cosine * attended_imaginary - query_sine * attended_real
         source = torch.cat(
@@ -179,7 +187,7 @@ class PrimePhaseAttention(nn.Module):
         )
         increment = self.output(source).float()
 
-        payload_mass = torch.matmul(weights, payload.abs()).mean(dim=-1)
+        payload_mass = attended_payload_mass.mean(dim=-1)
         magnitude_floor = 1.0e-6
         resultant = (
             torch.sqrt(
