@@ -1,0 +1,479 @@
+"""Real-corpus training for the fresh PrimePhase coordinate language model.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import queue
+import random
+import threading
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import cast
+
+import torch
+from torch import Tensor, nn
+
+from .corpus_sampling import (
+    DocumentRunSampler,
+    DocumentSampler,
+    Segment,
+    exposure_budget,
+    map_corpus,
+)
+from .phase_scalar_hybrid import (
+    checkpoint_provenance,
+    file_sha3_256,
+    optimizer_parameter_groups,
+    parameter_group_record,
+    parse_spans,
+    partition_corpus,
+)
+from .prime_phase_language_model import (
+    ARCHITECTURE_KEY,
+    ARCHITECTURE_SCHEMA_VERSION,
+    PrimePhaseLanguageModel,
+)
+from .prime_phase_pipeline import (
+    PinnedBatchSlot,
+    PrimePhaseTrainingObjective,
+    ProducerFailure,
+    ReadyMessage,
+    ReadySlot,
+    chunk_ranges,
+)
+from .semantic_batches import SemanticTokenFactAdapter
+from .semantic_index import SemanticCoordinateIndex
+from .training_schedule import logarithmic_event_steps, periodic_event_steps
+
+
+@dataclass(frozen=True)
+class PrimePhaseTrainingConfig:
+    """The deliberately small first real PrimePhase treatment."""
+
+    seed: int = 1_847_293_651
+    steps: int = 1_000
+    logical_batch_size: int = 41
+    sequence_length: int = 257
+    physical_cap: int = 18
+    host_slots: int = 2
+    learning_rate: float = 3.0e-4
+    weight_decay: float = 0.1
+    grad_clip: float = 1.0
+    validation_interval: int = 250
+    eval_batches: int = 4
+    compile_model: bool = True
+
+    @property
+    def targets_per_update(self) -> int:
+        return self.logical_batch_size * self.sequence_length
+
+
+def _validate_config(config: PrimePhaseTrainingConfig) -> None:
+    if config.steps < 1:
+        raise ValueError("training steps must be positive")
+    if config.logical_batch_size < 1 or config.sequence_length < 1:
+        raise ValueError("batch and sequence lengths must be positive")
+    if not 1 <= config.physical_cap <= config.logical_batch_size:
+        raise ValueError("physical cap must lie inside the logical batch")
+    if not 1 <= config.host_slots <= 8:
+        raise ValueError("host slots must lie in 1..8")
+    if config.validation_interval < 1 or config.eval_batches < 1:
+        raise ValueError("validation settings must be positive")
+
+
+def _file_sha3(path: Path) -> str:
+    digest = hashlib.sha3_256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+@torch.no_grad()
+def _evaluate(
+    model: PrimePhaseLanguageModel,
+    objective: PrimePhaseTrainingObjective,
+    sampler: DocumentSampler,
+    adapter: SemanticTokenFactAdapter,
+    config: PrimePhaseTrainingConfig,
+    device: torch.device,
+) -> float:
+    was_training = model.training
+    model.eval()
+    sampler_state = sampler.state_dict()
+    sampler.reset()
+    slot = PinnedBatchSlot(config.logical_batch_size, config.sequence_length)
+    chunks = chunk_ranges(config.logical_batch_size, config.physical_cap)
+    total = 0.0
+    for _ in range(config.eval_batches):
+        tokens, targets, document_position, document = sampler.sample_source(
+            config.logical_batch_size
+        )
+        slot.fill(tokens, targets, adapter, document_position, document)
+        logical_loss = 0.0
+        for start, stop in chunks:
+            batch = slot.device_chunk(start, stop, device)
+            weight = (stop - start) / config.logical_batch_size
+            logical_loss += weight * float(objective(*batch).detach())
+        total += logical_loss
+    sampler.load_state_dict(sampler_state)
+    model.train(was_training)
+    return total / config.eval_batches / math.log(2.0)
+
+
+def _save_checkpoint(
+    path: Path,
+    model: PrimePhaseLanguageModel,
+    optimizer: torch.optim.Optimizer,
+    train_sampler: DocumentRunSampler,
+    config: PrimePhaseTrainingConfig,
+    metadata: dict[str, object],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    torch.save(
+        {
+            "architecture_key": ARCHITECTURE_KEY,
+            "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+            "config": asdict(config),
+            "metadata": metadata,
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "sampler": train_sampler.state_dict(),
+            "step": config.steps,
+            "torch_rng": torch.get_rng_state(),
+            "cuda_rng": torch.cuda.get_rng_state_all(),
+            "python_rng": random.getstate(),
+        },
+        temporary,
+    )
+    os.replace(temporary, path)
+
+
+def run(
+    config: PrimePhaseTrainingConfig,
+    corpus_path: Path,
+    spans_path: Path,
+    semantic_index_path: Path,
+    output_path: Path,
+    checkpoint_path: Path,
+) -> None:
+    """Train once from scratch and leave an exact terminal checkpoint."""
+    _validate_config(config)
+    if not torch.cuda.is_available():
+        raise RuntimeError("PrimePhase real training requires CUDA")
+    if output_path.exists() or checkpoint_path.exists():
+        raise FileExistsError("a new run requires new output and checkpoint paths")
+
+    device = torch.device("cuda")
+    torch.set_float32_matmul_precision("high")
+    random.seed(config.seed)
+    torch.manual_seed(config.seed)
+    torch.cuda.manual_seed_all(config.seed)
+
+    packed = map_corpus(corpus_path, device, force_host=True)
+    spans = parse_spans(spans_path)
+    partitions = partition_corpus(spans, config.sequence_length, 0.05, 4)
+    with SemanticCoordinateIndex(semantic_index_path) as index:
+        index_metadata = index.metadata()
+        available_documents = frozenset(index.document_indices())
+    if index_metadata.get("corpus_sha3_256") != packed.sha3_256:
+        raise ValueError("semantic index and corpus hashes differ")
+    if index_metadata.get("spans_sha3_256") != _file_sha3(spans_path):
+        raise ValueError("semantic index and spans hashes differ")
+
+    def indexed(segments: list[Segment]) -> list[Segment]:
+        return [
+            segment
+            for segment in segments
+            if segment.document_index in available_documents
+        ]
+
+    train_segments = indexed(partitions.train)
+    iid_segments = indexed(partitions.iid_validation)
+    ood_segments = indexed(partitions.ood_validation)
+    if not train_segments or not iid_segments or not ood_segments:
+        raise RuntimeError("semantic index misses a required corpus partition")
+
+    train = DocumentRunSampler(
+        packed,
+        train_segments,
+        "indexed real training documents",
+        config.sequence_length,
+        device,
+        config.seed + 1,
+    )
+    iid_validation = DocumentSampler(
+        packed,
+        iid_segments,
+        "indexed IID validation",
+        config.sequence_length,
+        device,
+        config.seed + 2,
+    )
+    ood_validation = DocumentSampler(
+        packed,
+        ood_segments,
+        "indexed held-book validation",
+        config.sequence_length,
+        device,
+        config.seed + 3,
+    )
+
+    slots = tuple(
+        PinnedBatchSlot(config.logical_batch_size, config.sequence_length)
+        for _ in range(config.host_slots)
+    )
+    free_slots: queue.Queue[int] = queue.Queue()
+    ready_slots: queue.Queue[ReadyMessage] = queue.Queue(maxsize=config.host_slots)
+    for slot_index in range(config.host_slots):
+        free_slots.put(slot_index)
+
+    def produce() -> None:
+        try:
+            with SemanticCoordinateIndex(semantic_index_path) as producer_index:
+                adapter = SemanticTokenFactAdapter(
+                    producer_index, cache_documents=2 * config.logical_batch_size
+                )
+                for _ in range(config.steps):
+                    slot_index = free_slots.get()
+                    started = time.perf_counter()
+                    sample = train.sample_source(config.logical_batch_size)
+                    slots[slot_index].fill(
+                        sample[0], sample[1], adapter, sample[2], sample[3]
+                    )
+                    ready_slots.put(
+                        ReadySlot(slot_index, time.perf_counter() - started)
+                    )
+        except Exception as error:  # noqa: BLE001 - ferry failures to consumer
+            ready_slots.put(ProducerFailure(error))
+
+    producer = threading.Thread(target=produce, name="prime-batch-producer", daemon=True)
+    producer.start()
+
+    model = PrimePhaseLanguageModel().to(device)
+    eager_objective = PrimePhaseTrainingObjective(model)
+    training_objective: nn.Module = eager_objective
+    if config.compile_model:
+        training_objective = cast(
+            nn.Module,
+            torch.compile(
+                eager_objective,
+                fullgraph=True,
+                dynamic=False,
+                mode="default",
+            ),
+        )
+    optimizer = torch.optim.AdamW(
+        optimizer_parameter_groups(model, config.weight_decay),
+        lr=config.learning_rate,
+        betas=(0.9, 0.95),
+        fused=True,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    provenance = checkpoint_provenance(
+        root, root / "src" / "phase_the_first" / "prime_phase_language_model.py"
+    )
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    exposure = exposure_budget(train_segments, config.sequence_length)
+    metadata: dict[str, object] = {
+        "event": "start",
+        "architecture_key": ARCHITECTURE_KEY,
+        "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
+        "config": asdict(config),
+        "corpus_content_hash": packed.sha3_256,
+        "corpus_content_hash_source": packed.sha3_256_source,
+        "spans_content_hash": file_sha3_256(spans_path),
+        "semantic_index_content_hash": file_sha3_256(semantic_index_path),
+        "semantic_index_metadata": index_metadata,
+        "parameters": parameter_count,
+        "parameter_groups_and_regularizers": parameter_group_record(
+            model, config.weight_decay
+        ),
+        "optimizer": {"name": "AdamW", "betas": [0.9, 0.95]},
+        "schedule": "fixed",
+        "precision": "float32_high",
+        "chunks": chunk_ranges(config.logical_batch_size, config.physical_cap),
+        "training_exposure": exposure._asdict(),
+        "device": torch.cuda.get_device_name(),
+        "runner_source_sha3_256": file_sha3_256(Path(__file__)),
+        **provenance.payload(),
+    }
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    training_events = frozenset(logarithmic_event_steps(config.steps, 3))
+    validation_events = frozenset(
+        {1, *periodic_event_steps(config.steps, config.validation_interval)}
+    )
+    chunks = chunk_ranges(config.logical_batch_size, config.physical_cap)
+    training_seconds = 0.0
+    steady_training_seconds = 0.0
+    experiment_started = time.perf_counter()
+    torch.cuda.reset_peak_memory_stats()
+
+    with (
+        output_path.open("x", encoding="utf-8") as log,
+        SemanticCoordinateIndex(semantic_index_path) as evaluation_index,
+    ):
+        evaluation_adapter = SemanticTokenFactAdapter(
+            evaluation_index, cache_documents=2 * config.logical_batch_size
+        )
+        log.write(json.dumps(metadata, sort_keys=True) + "\n")
+        log.flush()
+        for step in range(1, config.steps + 1):
+            wait_started = time.perf_counter()
+            message = ready_slots.get()
+            ready_wait = time.perf_counter() - wait_started
+            match message:
+                case ProducerFailure(error):
+                    raise RuntimeError("real batch producer failed") from error
+                case ReadySlot():
+                    pass
+            slot = slots[message.index]
+            torch.cuda.synchronize()
+            update_started = time.perf_counter()
+            optimizer.zero_grad(set_to_none=True)
+            logical_loss = torch.zeros((), device=device)
+            for start, stop in chunks:
+                batch = slot.device_chunk(start, stop, device)
+                chunk_loss = cast(Tensor, training_objective(*batch))
+                weight = (stop - start) / config.logical_batch_size
+                (weight * chunk_loss).backward()
+                logical_loss += weight * chunk_loss.detach()
+            gradient_norm = torch.nn.utils.clip_grad_norm_(
+                model.parameters(), config.grad_clip, error_if_nonfinite=True
+            )
+            optimizer.step()
+            model.project_parameters_()
+            torch.cuda.synchronize()
+            update_seconds = time.perf_counter() - update_started
+            training_seconds += update_seconds
+            if step > 1:
+                steady_training_seconds += update_seconds
+            train_bpb = float(logical_loss) / math.log(2.0)
+            free_slots.put(message.index)
+
+            if step in training_events or step in validation_events:
+                targets_seen = step * config.targets_per_update
+                record: dict[str, object] = {
+                    "event": "measurement",
+                    "step": step,
+                    "bpb/train": train_bpb,
+                    "optimization/gradient_norm": float(gradient_norm),
+                    "optimization/learning_rate": config.learning_rate,
+                    "data/targets_seen": targets_seen,
+                    "data/effective_passes": (
+                        targets_seen / exposure.sampleable_targets_per_pass
+                    ),
+                    "data/target_bytes_per_parameter": targets_seen / parameter_count,
+                    "performance/update_seconds": update_seconds,
+                    "performance/targets_per_training_second": (
+                        targets_seen / training_seconds
+                    ),
+                    "performance/steady_targets_per_second": (
+                        0.0
+                        if step == 1
+                        else (step - 1)
+                        * config.targets_per_update
+                        / steady_training_seconds
+                    ),
+                    "performance/cpu_preparation_seconds": (
+                        message.preparation_seconds
+                    ),
+                    "performance/ready_wait_seconds": ready_wait,
+                    "performance/peak_memory_reserved_gib": (
+                        torch.cuda.max_memory_reserved() / (1024**3)
+                    ),
+                    "time/training_seconds": training_seconds,
+                    "time/experiment_seconds": (
+                        time.perf_counter() - experiment_started
+                    ),
+                }
+                if step in validation_events:
+                    record["bpb/validation_iid"] = _evaluate(
+                        model,
+                        eager_objective,
+                        iid_validation,
+                        evaluation_adapter,
+                        config,
+                        device,
+                    )
+                    record["bpb/validation_ood"] = _evaluate(
+                        model,
+                        eager_objective,
+                        ood_validation,
+                        evaluation_adapter,
+                        config,
+                        device,
+                    )
+                log.write(json.dumps(record, sort_keys=True) + "\n")
+                log.flush()
+                print(json.dumps(record, sort_keys=True), flush=True)
+
+    producer.join(timeout=30.0)
+    if producer.is_alive():
+        raise RuntimeError("real batch producer did not finish")
+    _save_checkpoint(
+        checkpoint_path, model, optimizer, train, config, metadata
+    )
+    terminal = {
+        "event": "complete",
+        "step": config.steps,
+        "checkpoint": str(checkpoint_path),
+        "checkpoint_sha3_256": _file_sha3(checkpoint_path),
+        "experiment_seconds": time.perf_counter() - experiment_started,
+    }
+    with output_path.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(terminal, sort_keys=True) + "\n")
+    print(json.dumps(terminal, sort_keys=True), flush=True)
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corpus", type=Path, required=True)
+    parser.add_argument("--spans", type=Path, required=True)
+    parser.add_argument("--semantic-index", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--steps", type=int, default=1_000)
+    parser.add_argument("--seed", type=int, default=1_847_293_651)
+    parser.add_argument("--physical-cap", type=int, default=18)
+    parser.add_argument("--host-slots", type=int, default=2)
+    parser.add_argument("--eval-batches", type=int, default=4)
+    parser.add_argument("--validation-interval", type=int, default=250)
+    parser.add_argument("--eager", action="store_true")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = arguments()
+    config = PrimePhaseTrainingConfig(
+        seed=cast(int, args.seed),
+        steps=cast(int, args.steps),
+        physical_cap=cast(int, args.physical_cap),
+        host_slots=cast(int, args.host_slots),
+        eval_batches=cast(int, args.eval_batches),
+        validation_interval=cast(int, args.validation_interval),
+        compile_model=not cast(bool, args.eager),
+    )
+    run(
+        config,
+        cast(Path, args.corpus),
+        cast(Path, args.spans),
+        cast(Path, args.semantic_index),
+        cast(Path, args.output),
+        cast(Path, args.checkpoint),
+    )
+
+
+if __name__ == "__main__":
+    main()

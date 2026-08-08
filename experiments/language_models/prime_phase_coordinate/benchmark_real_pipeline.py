@@ -10,124 +10,35 @@ import json
 import queue
 import threading
 import time
-from dataclasses import dataclass
 from pathlib import Path
 from statistics import fmean
 from typing import cast
 
 import torch
-import torch.nn.functional as F
-from phase_the_first.geometry import Phase
+
+from phase_the_first.corpus_sampling import DocumentRunSampler, map_corpus
 from phase_the_first.phase_scalar_hybrid import (
     optimizer_parameter_groups,
     parse_spans,
     partition_corpus,
 )
+from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
+from phase_the_first.prime_phase_pipeline import (
+    PinnedBatchSlot,
+    PrimePhaseTrainingObjective,
+    ProducerFailure,
+    ReadyMessage,
+    ReadySlot,
+    chunk_ranges,
+)
 from phase_the_first.semantic_batches import SemanticTokenFactAdapter
 from phase_the_first.semantic_coordinates import (
-    ByteClassPhase,
-    ContextPositionPhase,
-    LayerSequencePosition,
-    SentenceInParagraphPhase,
-    TokenInputFacts,
-    WordInSentencePhase,
     require_device_predicate,
 )
 from phase_the_first.semantic_index import SemanticCoordinateIndex
-from torch import Tensor
-
-from phase_the_first.corpus_sampling import DocumentRunSampler, map_corpus
-from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 
 LOGICAL_BATCH_SIZE = 41
 SEQUENCE_LENGTH = 257
-
-
-@dataclass(frozen=True)
-class ReadySlot:
-    index: int
-    preparation_seconds: float
-
-
-@dataclass(frozen=True)
-class ProducerFailure:
-    error: Exception
-
-
-ReadyMessage = ReadySlot | ProducerFailure
-
-
-class PrimePhaseTrainingObjective(torch.nn.Module):
-    """Keep byte cross-entropy inside the same compiled graph as the model."""
-
-    def __init__(self, model: PrimePhaseLanguageModel) -> None:
-        super().__init__()
-        self.model = model
-
-    def forward(
-        self,
-        tokens: Tensor,
-        targets: Tensor,
-        facts: TokenInputFacts,
-        context: LayerSequencePosition,
-    ) -> Tensor:
-        prediction = self.model(tokens, facts, context)
-        return F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
-
-
-class PinnedBatchSlot:
-    """One reusable pinned logical batch, including already-built phase facts."""
-
-    def __init__(self) -> None:
-        token_shape = (LOGICAL_BATCH_SIZE, SEQUENCE_LENGTH)
-        phase_shape = (*token_shape, 1)
-        self.tokens = torch.empty(token_shape, dtype=torch.int64, pin_memory=True)
-        self.targets = torch.empty(token_shape, dtype=torch.int64, pin_memory=True)
-        self.word_phase = torch.empty(phase_shape, pin_memory=True)
-        self.sentence_phase = torch.empty(phase_shape, pin_memory=True)
-        self.class_phase = torch.empty(phase_shape, pin_memory=True)
-        self.context_phase = torch.empty(phase_shape, pin_memory=True)
-
-    def fill(
-        self,
-        tokens: Tensor,
-        targets: Tensor,
-        adapter: SemanticTokenFactAdapter,
-        document_position: Tensor,
-        document: Tensor,
-    ) -> None:
-        if any(
-            value.device.type != "cpu"
-            for value in (tokens, targets, document_position, document)
-        ):
-            raise ValueError("real pipeline producer requires host corpus samples")
-        inputs = adapter.build(tokens, document_position, document)
-        self.tokens.copy_(tokens)
-        self.targets.copy_(targets)
-        self.word_phase.copy_(inputs.token_facts.word_in_sentence.phase.radians)
-        self.sentence_phase.copy_(
-            inputs.token_facts.sentence_in_paragraph.phase.radians
-        )
-        self.class_phase.copy_(inputs.token_facts.byte_class.phase.radians)
-        self.context_phase.copy_(inputs.context_position.context.phase.radians)
-
-    def device_chunk(
-        self, start: int, stop: int, device: torch.device
-    ) -> tuple[Tensor, Tensor, TokenInputFacts, LayerSequencePosition]:
-        section = slice(start, stop)
-
-        def copied(value: Tensor) -> Tensor:
-            return value[section].to(device=device, non_blocking=True)
-
-        facts = TokenInputFacts(
-            WordInSentencePhase(Phase(copied(self.word_phase))),
-            SentenceInParagraphPhase(Phase(copied(self.sentence_phase))),
-            ByteClassPhase(Phase(copied(self.class_phase))),
-        )
-        context = LayerSequencePosition(
-            ContextPositionPhase(Phase(copied(self.context_phase)))
-        )
-        return copied(self.tokens), copied(self.targets), facts, context
 
 
 def arguments() -> argparse.Namespace:
@@ -162,13 +73,6 @@ def arguments() -> argparse.Namespace:
         default=data / "semantic_coordinates_cp1252_v1.sqlite3",
     )
     return parser.parse_args()
-
-
-def _chunks(cap: int) -> tuple[tuple[int, int], ...]:
-    return tuple(
-        (start, min(start + cap, LOGICAL_BATCH_SIZE))
-        for start in range(0, LOGICAL_BATCH_SIZE, cap)
-    )
 
 
 def main() -> None:
@@ -216,7 +120,10 @@ def main() -> None:
         seed=0xC0FFEF,
     )
 
-    slots = tuple(PinnedBatchSlot() for _ in range(host_slots))
+    slots = tuple(
+        PinnedBatchSlot(LOGICAL_BATCH_SIZE, SEQUENCE_LENGTH)
+        for _ in range(host_slots)
+    )
     free_slots: queue.Queue[int] = queue.Queue()
     ready_slots: queue.Queue[ReadyMessage] = queue.Queue(maxsize=host_slots)
     for slot_index in range(host_slots):
@@ -271,7 +178,7 @@ def main() -> None:
         betas=(0.9, 0.95),
         fused=True,
     )
-    chunk_ranges = _chunks(physical_cap)
+    chunks = chunk_ranges(LOGICAL_BATCH_SIZE, physical_cap)
     measured_preparation: list[float] = []
     measured_ready_wait: list[float] = []
     measured_update: list[float] = []
@@ -317,7 +224,7 @@ def main() -> None:
         logical_loss = torch.zeros((), device=device)
         h2d_events: list[tuple[torch.cuda.Event, torch.cuda.Event]] = []
         h2d_enqueue_seconds = 0.0
-        for start, stop in chunk_ranges:
+        for start, stop in chunks:
             copy_started = torch.cuda.Event(enable_timing=True)
             copy_finished = torch.cuda.Event(enable_timing=True)
             enqueue_started = time.perf_counter()
@@ -388,7 +295,7 @@ def main() -> None:
         json.dumps(
             {
                 "available_index_documents": len(available_documents),
-                "chunks": chunk_ranges,
+                "chunks": chunks,
                 "corpus_residency": "host",
                 "cpu_preparation_seconds_mean": fmean(measured_preparation),
                 "device": torch.cuda.get_device_name(),
