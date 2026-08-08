@@ -292,7 +292,7 @@ class PrimePhaseLanguageModel(nn.Module):
             if not isinstance(module, PrimePhaseBlock):
                 raise TypeError("prime model contains a non-prime block")
             initialize_prime_phase_block(module)
-        nn.init.xavier_normal_(self.output.phase_readout.weight, gain=math.sqrt(2.0))
+        nn.init.zeros_(self.output.phase_readout.weight)
         nn.init.zeros_(self.output.phase_readout.bias)
 
     def embed(self, tokens: Tensor, input_facts: TokenInputFacts) -> Phase:
