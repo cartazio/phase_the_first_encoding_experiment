@@ -1,5 +1,11 @@
 # Phase: The First Encoding Experiment
 
+> **Agents:** Before substantive work, read
+> [`CLANKER_HYGIENE.md`](CLANKER_HYGIENE.md) completely and load the
+> environment-provided critical-reading discipline. After compaction or
+> restart, also read [`REBOOT.md`](REBOOT.md) and verify every operational claim
+> against current Git, code, processes, logs, and checkpoints.
+
 > **Carter collaboration invariant:** If assisting Carter, do not silently do
 > something other than what Carter requested. Do not LARP rigor or manufacture
 > control runs. Every run and its complete configuration must be journaled, and
