@@ -131,7 +131,11 @@ def main() -> None:
 
     prediction = model.output(output)
     targets = torch.randint(0, 256, (batch, length), dtype=torch.int64)
-    loss = F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
+    classification_loss = F.cross_entropy(
+        prediction.byte.values.flatten(0, 1), targets.flatten()
+    )
+    phase_path_probe = output.radians.square().mean()
+    loss = classification_loss + phase_path_probe
     loss.backward()
     sequence_gradient = differentiable_sequence_radians.grad
     if sequence_gradient is None or not bool(torch.isfinite(sequence_gradient).all()):
