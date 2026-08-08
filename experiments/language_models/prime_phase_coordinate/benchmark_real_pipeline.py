@@ -144,6 +144,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--warmup-updates", type=int, default=1)
     parser.add_argument("--measured-updates", type=int, default=3)
     parser.add_argument(
+        "--profile-trace",
+        type=Path,
+        help="capture the first measured update as a Kineto Chrome trace",
+    )
+    parser.add_argument(
         "--corpus", type=Path, default=data / "gitenberg_english_snapshot_v1.bin"
     )
     parser.add_argument(
@@ -173,6 +178,7 @@ def main() -> None:
     execution_mode = cast(str, args.execution_mode)
     warmup_updates = cast(int, args.warmup_updates)
     measured_updates = cast(int, args.measured_updates)
+    profile_trace = cast(Path | None, args.profile_trace)
     corpus_path = cast(Path, args.corpus)
     spans_path = cast(Path, args.spans)
     index_path = cast(Path, args.semantic_index)
@@ -274,11 +280,26 @@ def main() -> None:
     measured_h2d_milliseconds: list[float] = []
     measured_h2d_enqueue: list[float] = []
     measured_final_barrier_wait: list[float] = []
+    profiler = (
+        torch.profiler.profile(
+            activities=(
+                torch.profiler.ProfilerActivity.CPU,
+                torch.profiler.ProfilerActivity.CUDA,
+            ),
+            profile_memory=True,
+            record_shapes=True,
+            with_stack=False,
+        )
+        if profile_trace is not None
+        else None
+    )
 
     for update in range(total_updates):
         profile_update = update == warmup_updates
         if profile_update:
             torch.cuda.reset_peak_memory_stats()
+            if profiler is not None:
+                profiler.start()
             torch.cuda.nvtx.range_push("prime_measured_update")
         end_to_end_started = time.perf_counter()
         wait_started = time.perf_counter()
@@ -328,6 +349,8 @@ def main() -> None:
         free_slots.put(message.index)
         if profile_update:
             torch.cuda.nvtx.range_pop()
+            if profiler is not None:
+                profiler.stop()
         end_to_end_seconds = time.perf_counter() - end_to_end_started
         if update >= warmup_updates:
             measured_preparation.append(message.preparation_seconds)
@@ -344,6 +367,23 @@ def main() -> None:
         raise RuntimeError("real batch producer did not finish")
     total_measured_seconds = sum(measured_end_to_end)
     targets = measured_updates * LOGICAL_BATCH_SIZE * SEQUENCE_LENGTH
+    profile_artifacts: dict[str, str] = {}
+    if profiler is not None and profile_trace is not None:
+        profile_trace.parent.mkdir(parents=True, exist_ok=True)
+        profiler.export_chrome_trace(str(profile_trace))
+        table_path = profile_trace.with_suffix(profile_trace.suffix + ".table.txt")
+        table_text = cast(
+            str,
+            profiler.key_averages().table(
+                sort_by="self_cuda_time_total",
+                row_limit=100,
+            ),
+        )
+        table_path.write_text(table_text, encoding="utf-8")
+        profile_artifacts = {
+            "profile_table": str(table_path),
+            "profile_trace": str(profile_trace),
+        }
     print(
         json.dumps(
             {
@@ -368,6 +408,7 @@ def main() -> None:
                 "peak_memory_reserved_gib": torch.cuda.max_memory_reserved()
                 / (1024**3),
                 "ready_wait_seconds_mean": fmean(measured_ready_wait),
+                **profile_artifacts,
                 "semantic_index": str(index_path),
                 "target_bytes_per_second": targets / total_measured_seconds,
                 "training_seconds_mean": fmean(measured_update),
