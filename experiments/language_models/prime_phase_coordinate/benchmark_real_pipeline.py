@@ -17,9 +17,6 @@ from typing import cast
 
 import torch
 import torch.nn.functional as F
-from torch import Tensor
-
-from phase_the_first.corpus_sampling import DocumentRunSampler, map_corpus
 from phase_the_first.geometry import Phase
 from phase_the_first.phase_scalar_hybrid import (
     optimizer_parameter_groups,
@@ -38,6 +35,9 @@ from phase_the_first.semantic_coordinates import (
     require_device_predicate,
 )
 from phase_the_first.semantic_index import SemanticCoordinateIndex
+from torch import Tensor
+
+from phase_the_first.corpus_sampling import DocumentRunSampler, map_corpus
 
 LOGICAL_BATCH_SIZE = 41
 SEQUENCE_LENGTH = 257
@@ -273,11 +273,12 @@ def main() -> None:
     measured_loss: list[float] = []
     measured_h2d_milliseconds: list[float] = []
     measured_h2d_enqueue: list[float] = []
-    measured_tail_sync: list[float] = []
+    measured_final_barrier_wait: list[float] = []
 
     for update in range(total_updates):
         profile_update = update == warmup_updates
         if profile_update:
+            torch.cuda.reset_peak_memory_stats()
             torch.cuda.nvtx.range_push("prime_measured_update")
         end_to_end_started = time.perf_counter()
         wait_started = time.perf_counter()
@@ -316,9 +317,9 @@ def main() -> None:
         )
         optimizer.step()
         model.project_parameters_()
-        tail_sync_started = time.perf_counter()
+        final_barrier_started = time.perf_counter()
         torch.cuda.synchronize()
-        tail_sync_seconds = time.perf_counter() - tail_sync_started
+        final_barrier_wait_seconds = time.perf_counter() - final_barrier_started
         update_seconds = time.perf_counter() - update_started
         h2d_milliseconds = sum(
             started.elapsed_time(finished) for started, finished in h2d_events
@@ -336,7 +337,7 @@ def main() -> None:
             measured_loss.append(loss_value)
             measured_h2d_milliseconds.append(h2d_milliseconds)
             measured_h2d_enqueue.append(h2d_enqueue_seconds)
-            measured_tail_sync.append(tail_sync_seconds)
+            measured_final_barrier_wait.append(final_barrier_wait_seconds)
 
     producer.join(timeout=5.0)
     if producer.is_alive():
@@ -354,6 +355,7 @@ def main() -> None:
                 "dtype_storage": "float32",
                 "end_to_end_seconds_mean": fmean(measured_end_to_end),
                 "execution_mode": execution_mode,
+                "final_barrier_wait_seconds_mean": fmean(measured_final_barrier_wait),
                 "logical_batch": LOGICAL_BATCH_SIZE,
                 "loss_mean": fmean(measured_loss),
                 "h2d_enqueue_seconds_mean": fmean(measured_h2d_enqueue),
@@ -361,10 +363,13 @@ def main() -> None:
                 "measured_updates": measured_updates,
                 "physical_cap": physical_cap,
                 "pinned_host_slots": host_slots,
+                "peak_memory_allocated_gib": torch.cuda.max_memory_allocated()
+                / (1024**3),
+                "peak_memory_reserved_gib": torch.cuda.max_memory_reserved()
+                / (1024**3),
                 "ready_wait_seconds_mean": fmean(measured_ready_wait),
                 "semantic_index": str(index_path),
                 "target_bytes_per_second": targets / total_measured_seconds,
-                "tail_sync_seconds_mean": fmean(measured_tail_sync),
                 "training_seconds_mean": fmean(measured_update),
                 "training_segments": len(train_segments),
                 "warmup_updates": warmup_updates,
