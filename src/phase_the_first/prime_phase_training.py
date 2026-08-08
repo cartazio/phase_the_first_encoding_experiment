@@ -21,6 +21,7 @@ from typing import cast
 import torch
 from torch import Tensor, nn
 
+from .compact_matrix import MatrixParameterization
 from .corpus_sampling import (
     DocumentRunSampler,
     DocumentSampler,
@@ -70,6 +71,8 @@ class PrimePhaseTrainingConfig:
     validation_interval: int = 250
     eval_batches: int = 4
     compile_model: bool = True
+    matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN
+    phase_dtype: str = "float16"
 
     @property
     def targets_per_update(self) -> int:
@@ -87,6 +90,8 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         raise ValueError("host slots must lie in 1..8")
     if config.validation_interval < 1 or config.eval_batches < 1:
         raise ValueError("validation settings must be positive")
+    if config.phase_dtype != "float16":
+        raise ValueError("this treatment intentionally requires float16 throughout")
 
 
 def _file_sha3(path: Path) -> str:
@@ -120,7 +125,7 @@ def _evaluate(
         slot.fill(tokens, targets, adapter, document_position, document)
         logical_loss = 0.0
         for start, stop in chunks:
-            batch = slot.device_chunk(start, stop, device)
+            batch = slot.device_chunk(start, stop, device, torch.float16)
             weight = (stop - start) / config.logical_batch_size
             logical_loss += weight * float(objective(*batch).detach())
         total += logical_loss
@@ -133,7 +138,8 @@ def _save_checkpoint(
     path: Path,
     model: PrimePhaseLanguageModel,
     optimizer: torch.optim.Optimizer,
-    train_sampler: DocumentRunSampler,
+    sampler_state: dict[str, Tensor],
+    completed_step: int,
     config: PrimePhaseTrainingConfig,
     metadata: dict[str, object],
 ) -> None:
@@ -147,8 +153,8 @@ def _save_checkpoint(
             "metadata": metadata,
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
-            "sampler": train_sampler.state_dict(),
-            "step": config.steps,
+            "sampler": sampler_state,
+            "step": completed_step,
             "torch_rng": torch.get_rng_state(),
             "cuda_rng": torch.cuda.get_rng_state_all(),
             "python_rng": random.getstate(),
@@ -291,12 +297,18 @@ def run(
                         sample[0], sample[1], adapter, sample[2], sample[3]
                     )
                     ready_slots.put(
-                        ReadySlot(slot_index, time.perf_counter() - started)
+                        ReadySlot(
+                            slot_index,
+                            time.perf_counter() - started,
+                            train.state_dict(),
+                        )
                     )
         except Exception as error:  # noqa: BLE001 - ferry failures to consumer
             ready_slots.put(ProducerFailure(error))
 
-    model = PrimePhaseLanguageModel().to(device)
+    model = PrimePhaseLanguageModel(config.matrix_parameterization).to(
+        device=device, dtype=torch.float16
+    )
     eager_objective = PrimePhaseTrainingObjective(model)
     training_objective: nn.Module = eager_objective
     if config.compile_model:
@@ -347,7 +359,8 @@ def run(
         ),
         "optimizer": {"name": "AdamW", "betas": [0.9, 0.95]},
         "schedule": "fixed",
-        "precision": "float32_high",
+        "precision": "float16_parameters_compute_and_loss",
+        "matrix_parameterization": config.matrix_parameterization.value,
         "chunks": chunk_ranges(config.logical_batch_size, config.physical_cap),
         "training_exposure": exposure._asdict(),
         "device": torch.cuda.get_device_name(),
@@ -378,6 +391,7 @@ def run(
     steady_training_seconds = 0.0
     experiment_started = time.perf_counter()
     torch.cuda.reset_peak_memory_stats()
+    consumed_sampler_state = train.state_dict()
 
     with (
         output_path.open("x", encoding="utf-8") as log,
@@ -401,9 +415,9 @@ def run(
             torch.cuda.synchronize()
             update_started = time.perf_counter()
             optimizer.zero_grad(set_to_none=True)
-            logical_loss = torch.zeros((), device=device)
+            logical_loss = torch.zeros((), device=device, dtype=torch.float16)
             for start, stop in chunks:
-                batch = slot.device_chunk(start, stop, device)
+                batch = slot.device_chunk(start, stop, device, torch.float16)
                 chunk_loss = cast(Tensor, training_objective(*batch))
                 weight = (stop - start) / config.logical_batch_size
                 (weight * chunk_loss).backward()
@@ -420,6 +434,7 @@ def run(
             if completed_updates > 1:
                 steady_training_seconds += update_seconds
             train_bpb = float(logical_loss) / math.log(2.0)
+            consumed_sampler_state = message.sampler_state
             free_slots.put(message.index)
 
             if step in training_events or step in validation_events:
@@ -484,7 +499,13 @@ def run(
     if producer.is_alive():
         raise RuntimeError("real batch producer did not finish")
     _save_checkpoint(
-        checkpoint_path, model, optimizer, train, config, metadata
+        checkpoint_path,
+        model,
+        optimizer,
+        consumed_sampler_state,
+        config.steps,
+        config,
+        metadata,
     )
     terminal = {
         "event": "complete",
@@ -513,6 +534,11 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--eval-batches", type=int, default=4)
     parser.add_argument("--validation-interval", type=int, default=250)
     parser.add_argument("--eager", action="store_true")
+    parser.add_argument(
+        "--matrix-parameterization",
+        choices=tuple(item.value for item in MatrixParameterization),
+        default=MatrixParameterization.EUCLIDEAN.value,
+    )
     return parser.parse_args()
 
 
@@ -526,6 +552,9 @@ def main() -> None:
         eval_batches=cast(int, args.eval_batches),
         validation_interval=cast(int, args.validation_interval),
         compile_model=not cast(bool, args.eager),
+        matrix_parameterization=MatrixParameterization(
+            cast(str, args.matrix_parameterization)
+        ),
     )
     run(
         config,

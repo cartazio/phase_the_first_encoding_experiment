@@ -129,12 +129,12 @@ class DirectCharacterConvolutionCarrier(nn.Module):
         )
 
     def forward(self, residual: Phase) -> Phase:
-        radians = residual.radians.float()
+        radians = residual.radians
         if radians.shape[-1] != RESIDUAL_PHASES:
             raise ValueError(f"carrier requires exactly {RESIDUAL_PHASES} phases")
         direct = radians.index_select(-1, self.direct_indices)
         selected = radians[..., self.convolution_indices]
-        coefficient = self.convolution_coefficients.to(dtype=torch.float32)
+        coefficient = self.convolution_coefficients.to(dtype=radians.dtype)
         convolved = retract_phase(Phase((selected * coefficient).sum(dim=-1))).radians
 
         heads: list[Tensor] = []

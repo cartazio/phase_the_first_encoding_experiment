@@ -30,6 +30,7 @@ class ReadySlot:
 
     index: int
     preparation_seconds: float
+    sampler_state: dict[str, Tensor]
 
 
 @dataclass(frozen=True)
@@ -99,20 +100,25 @@ class PinnedBatchSlot:
         self.context_phase.copy_(inputs.context_position.context.phase.radians)
 
     def device_chunk(
-        self, start: int, stop: int, device: torch.device
+        self, start: int, stop: int, device: torch.device, phase_dtype: torch.dtype
     ) -> tuple[Tensor, Tensor, TokenInputFacts, LayerSequencePosition]:
         section = slice(start, stop)
 
         def copied(value: Tensor) -> Tensor:
             return value[section].to(device=device, non_blocking=True)
 
+        def copied_phase(value: Tensor) -> Tensor:
+            return value[section].to(
+                device=device, dtype=phase_dtype, non_blocking=True
+            )
+
         facts = TokenInputFacts(
-            WordInSentencePhase(Phase(copied(self.word_phase))),
-            SentenceInParagraphPhase(Phase(copied(self.sentence_phase))),
-            ByteClassPhase(Phase(copied(self.class_phase))),
+            WordInSentencePhase(Phase(copied_phase(self.word_phase))),
+            SentenceInParagraphPhase(Phase(copied_phase(self.sentence_phase))),
+            ByteClassPhase(Phase(copied_phase(self.class_phase))),
         )
         context = LayerSequencePosition(
-            ContextPositionPhase(Phase(copied(self.context_phase)))
+            ContextPositionPhase(Phase(copied_phase(self.context_phase)))
         )
         return copied(self.tokens), copied(self.targets), facts, context
 

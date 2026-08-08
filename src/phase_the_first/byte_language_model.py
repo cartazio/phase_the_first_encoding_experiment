@@ -40,7 +40,7 @@ class ObjectiveMeasurement(NamedTuple):
 
 def shortest_arc_distance(left: Tensor, right: Tensor) -> Tensor:
     """Unsigned length of the shorter arc between two angles."""
-    remainder = torch.remainder(torch.abs(left.float() - right.float()), math.tau)
+    remainder = torch.remainder(torch.abs(left - right), math.tau)
     return torch.minimum(remainder, math.tau - remainder)
 
 

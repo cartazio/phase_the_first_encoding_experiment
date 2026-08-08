@@ -70,6 +70,7 @@ from .packing import (
     tensor_content_hash,
 )
 from .parameter_geometry import (
+    CircularMatrixParameterModule,
     CompactIntervalParameterModule,
     PhaseAngleParameterModule,
 )
@@ -603,6 +604,13 @@ def classify_parameters(model: nn.Module) -> list[ClassifiedParameter]:
                     if local_name == "bias"
                     else ParameterGeometry.EUCLIDEAN_WEIGHT
                 )
+            elif isinstance(module, CircularMatrixParameterModule):
+                if local_name == "angles":
+                    geometry = ParameterGeometry.PHASE_ANGLE
+                elif local_name == "bias":
+                    geometry = ParameterGeometry.SCALAR_BIAS
+                else:
+                    raise ValueError(f"unclassified circular matrix parameter {full_name}")
             elif isinstance(module, nn.RMSNorm):
                 geometry = ParameterGeometry.NORMALIZATION_GAIN
             elif isinstance(module, PhaseAngleParameterModule):

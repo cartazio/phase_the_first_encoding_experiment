@@ -150,7 +150,11 @@ def main() -> None:
                         document,
                     )
                     ready_slots.put(
-                        ReadySlot(slot_index, time.perf_counter() - started)
+                        ReadySlot(
+                            slot_index,
+                            time.perf_counter() - started,
+                            sampler.state_dict(),
+                        )
                     )
         except Exception as error:  # noqa: BLE001 - ferry thread failures to consumer
             ready_slots.put(ProducerFailure(error))
@@ -229,7 +233,9 @@ def main() -> None:
             copy_finished = torch.cuda.Event(enable_timing=True)
             enqueue_started = time.perf_counter()
             copy_started.record()
-            tokens, targets, facts, context = slot.device_chunk(start, stop, device)
+            tokens, targets, facts, context = slot.device_chunk(
+                start, stop, device, torch.float32
+            )
             copy_finished.record()
             h2d_enqueue_seconds += time.perf_counter() - enqueue_started
             h2d_events.append((copy_started, copy_finished))

@@ -25,6 +25,11 @@ from .character_convolution import (
     RESIDUAL_PHASES,
     DirectCharacterConvolutionCarrier,
 )
+from .compact_matrix import (
+    CompactPhaseLinear,
+    MatrixParameterization,
+    replace_linear_matrices_,
+)
 from .geometry import Phase, retract_phase
 from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
 from .phase_codebooks import centered_orthogonal_bit_byte_codebook
@@ -86,7 +91,7 @@ class PrimePhaseAttention(nn.Module):
         mask = torch.ones(
             query_length, key_length, dtype=torch.bool, device=scores.device
         ).tril()
-        return torch.softmax(scores.masked_fill(~mask, float("-inf")).float(), dim=-1)
+        return torch.softmax(scores.masked_fill(~mask, float("-inf")), dim=-1)
 
     @staticmethod
     def _heads(values: Tensor) -> Tensor:
@@ -107,7 +112,7 @@ class PrimePhaseAttention(nn.Module):
     def forward(
         self, residual: Phase, sequence_position: LayerSequencePosition
     ) -> PrimePhaseAttentionResult:
-        residual_radians = residual.radians.float()
+        residual_radians = residual.radians
         if residual_radians.shape[-1] != RESIDUAL_PHASES:
             raise ValueError("prime phase attention requires a 263-phase residual")
         residual_features = torch.cat(
@@ -117,11 +122,11 @@ class PrimePhaseAttention(nn.Module):
         if sequence_radians.shape[:-1] != residual_radians.shape[:-1]:
             raise ValueError("sequence position and residual token axes must align")
 
-        carrier = self.carrier(residual).radians.float()
+        carrier = self.carrier(residual).radians
         content_q, content_k, content_v = self.content_turns(residual_features).chunk(
             3, dim=-1
         )
-        sequence_turn = sequence_radians.unsqueeze(-1)
+        sequence_turn = sequence_radians.to(dtype=residual_radians.dtype).unsqueeze(-1)
         query = carrier + self._heads(content_q).transpose(1, 2) + sequence_turn
         key = carrier + self._heads(content_k).transpose(1, 2) + sequence_turn
         value = carrier + self._heads(content_v).transpose(1, 2)
@@ -185,28 +190,32 @@ class PrimePhaseAttention(nn.Module):
         source = torch.cat(
             (self._flat_heads(parallel), self._flat_heads(transverse)), dim=-1
         )
-        increment = self.output(source).float()
+        increment = self.output(source)
 
         payload_mass = attended_payload_mass.mean(dim=-1)
-        magnitude_floor = 1.0e-6
+        magnitude_floor = torch.finfo(attended_real.dtype).eps
         resultant = (
             torch.sqrt(
-                attended_real.float().square()
-                + attended_imaginary.float().square()
+                attended_real.square()
+                + attended_imaginary.square()
                 + magnitude_floor**2
             )
             - magnitude_floor
         ).mean(dim=-1)
         canceled_mass = (payload_mass - resultant).clamp_min(0.0)
         coherence = resultant / payload_mass.clamp_min(1.0e-6)
-        entropy = -(weights * torch.log(weights.clamp_min(1.0e-9))).sum(dim=-1)
+        probability_epsilon = torch.finfo(weights.dtype).eps
+        interior_weights = probability_epsilon + (
+            1.0 - 2.0 * probability_epsilon
+        ) * weights
+        entropy = -(weights * torch.log(interior_weights)).sum(dim=-1)
         valid_keys = torch.arange(
-            1, scores.shape[-2] + 1, device=scores.device, dtype=torch.float32
+            1, scores.shape[-2] + 1, device=scores.device, dtype=scores.dtype
         )
         masked_scores = scores.masked_fill(
             ~torch.ones_like(scores, dtype=torch.bool).tril(), float("-inf")
         )
-        log_mean_exp = torch.logsumexp(masked_scores.float(), dim=-1)
+        log_mean_exp = torch.logsumexp(masked_scores, dim=-1)
         log_mean_exp = log_mean_exp - torch.log(valid_keys)[None, None, :]
         ledger = torch.stack(
             (payload_mass, resultant, canceled_mass, coherence, entropy, log_mean_exp),
@@ -232,7 +241,7 @@ class PrimePhaseBlock(nn.Module):
     ) -> Phase:
         attended = self.attention(residual, sequence_position)
         residual = retract_phase(Phase(residual.radians + attended.increment))
-        radians = residual.radians.float()
+        radians = residual.radians
         ledger = attended.telemetry.interference_ledger.flatten(start_dim=-2)
         features = torch.cat(
             (
@@ -242,7 +251,7 @@ class PrimePhaseBlock(nn.Module):
             ),
             dim=-1,
         )
-        increment = self.mlp(features).float()
+        increment = self.mlp(features)
         return retract_phase(Phase(radians + increment))
 
 
@@ -261,7 +270,7 @@ class PrimePhaseOutputHead(nn.Module):
         )
 
     def forward(self, residual: Phase) -> PrimePhasePrediction:
-        radians = residual.radians.float()
+        radians = residual.radians
         observations = torch.cat((torch.sin(radians), torch.cos(radians)), dim=-1)
         byte_phase = retract_phase(Phase(self.phase_readout(observations))).radians
         byte_distance = projective_ray_distance(
@@ -277,7 +286,10 @@ class PrimePhaseLanguageModel(nn.Module):
 
     token_codebook: Tensor
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN,
+    ) -> None:
         super().__init__()
         self.register_buffer(
             "token_codebook",
@@ -294,6 +306,8 @@ class PrimePhaseLanguageModel(nn.Module):
             initialize_prime_phase_block(module)
         nn.init.zeros_(self.output.phase_readout.weight)
         nn.init.zeros_(self.output.phase_readout.bias)
+        replace_linear_matrices_(self, matrix_parameterization)
+        self.matrix_parameterization = matrix_parameterization
 
     def embed(self, tokens: Tensor, input_facts: TokenInputFacts) -> Phase:
         if (
@@ -366,3 +380,5 @@ def project_prime_phase_parameters_(module: nn.Module) -> None:
             child.retract_parameters_()
         elif isinstance(child, CompactSignedAmplitudes):
             child.project_parameters_()
+        elif isinstance(child, CompactPhaseLinear):
+            child.retract_parameters_()
