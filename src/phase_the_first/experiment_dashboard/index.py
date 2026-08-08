@@ -30,6 +30,7 @@ NON_METRICS = frozenset(
     }
 )
 ACTIVE_WINDOW_NS = 30_000_000_000
+JOURNAL_SUFFIXES = frozenset({".jsonl", ".ndjson"})
 
 
 def _integer_list(value: object) -> list[int]:
@@ -255,7 +256,12 @@ class RunStore:
 
     def refresh(self) -> bool:
         changed = False
-        for path in sorted(self.log_directory.glob("*.jsonl")):
+        journal_paths = (
+            path
+            for path in self.log_directory.iterdir()
+            if path.is_file() and path.suffix.lower() in JOURNAL_SUFFIXES
+        )
+        for path in sorted(journal_paths):
             resolved = path.resolve()
             run = self._runs.get(resolved.stem)
             if run is None:
