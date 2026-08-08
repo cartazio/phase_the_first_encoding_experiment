@@ -138,7 +138,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--host-slots", type=int, default=2)
     parser.add_argument(
         "--execution-mode",
-        choices=("eager", "compile-reduce-overhead"),
+        choices=("eager", "compile"),
         default="eager",
     )
     parser.add_argument("--warmup-updates", type=int, default=1)
@@ -189,7 +189,7 @@ def main() -> None:
     torch.set_float32_matmul_precision("high")
     torch.manual_seed(0xC0FFEE)
     torch.cuda.manual_seed_all(0xC0FFEE)
-    packed = map_corpus(corpus_path, device)
+    packed = map_corpus(corpus_path, device, force_host=True)
     spans = parse_spans(spans_path)
     partitions = partition_corpus(spans, SEQUENCE_LENGTH, 0.05, 4)
     with SemanticCoordinateIndex(index_path) as index:
@@ -256,7 +256,7 @@ def main() -> None:
             objective,
             fullgraph=True,
             dynamic=False,
-            mode="reduce-overhead",
+            mode="default",
         )
     )
     optimizer = torch.optim.AdamW(
@@ -265,11 +265,6 @@ def main() -> None:
         betas=(0.9, 0.95),
         fused=True,
     )
-    stable_gradient_buffers = execution_mode == "compile-reduce-overhead"
-    if stable_gradient_buffers:
-        for parameter in model.parameters():
-            if parameter.requires_grad:
-                parameter.grad = torch.zeros_like(parameter)
     chunk_ranges = _chunks(physical_cap)
     measured_preparation: list[float] = []
     measured_ready_wait: list[float] = []
@@ -296,7 +291,7 @@ def main() -> None:
         slot = slots[message.index]
         torch.cuda.synchronize()
         update_started = time.perf_counter()
-        optimizer.zero_grad(set_to_none=not stable_gradient_buffers)
+        optimizer.zero_grad(set_to_none=True)
         logical_loss = torch.zeros((), device=device)
         h2d_events: list[tuple[torch.cuda.Event, torch.cuda.Event]] = []
         h2d_enqueue_seconds = 0.0
@@ -353,6 +348,7 @@ def main() -> None:
             {
                 "available_index_documents": len(available_documents),
                 "chunks": chunk_ranges,
+                "corpus_residency": "host",
                 "cpu_preparation_seconds_mean": fmean(measured_preparation),
                 "device": torch.cuda.get_device_name(),
                 "dtype_storage": "float32",

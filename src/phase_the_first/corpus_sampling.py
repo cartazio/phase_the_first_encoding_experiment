@@ -88,8 +88,10 @@ def _manifest_corpus_digest(corpus_path: Path) -> tuple[str, str] | None:
     return digest_value, f"manifest:{manifest_path.name}:sha3_256:{manifest_digest}"
 
 
-def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
-    """Map a corpus once; retain small corpora on-device and large ones on-host."""
+def map_corpus(
+    corpus_path: Path, device: torch.device, *, force_host: bool = False
+) -> PackedByteCorpus:
+    """Map a corpus once; optionally retain it on host regardless of its size."""
     with corpus_path.open("rb") as stream:
         mapping = mmap.mmap(stream.fileno(), length=0, access=mmap.ACCESS_COPY)
     values = torch.frombuffer(mapping, dtype=torch.uint8)
@@ -99,14 +101,15 @@ def map_corpus(corpus_path: Path, device: torch.device) -> PackedByteCorpus:
         digest_source = "computed_from_mmap"
     else:
         digest, digest_source = manifest_digest
-    maximum_device_bytes = (
-        cast(int, torch.cuda.get_device_properties(device).total_memory) // 4
-    )
-    if values.numel() <= maximum_device_bytes:
-        device_values = values.to(device)
-        del values
-        mapping.close()
-        return PackedByteCorpus(device_values, digest, digest_source)
+    if not force_host:
+        maximum_device_bytes = (
+            cast(int, torch.cuda.get_device_properties(device).total_memory) // 4
+        )
+        if values.numel() <= maximum_device_bytes:
+            device_values = values.to(device)
+            del values
+            mapping.close()
+            return PackedByteCorpus(device_values, digest, digest_source)
     return PackedByteCorpus(values, digest, digest_source, mapping)
 
 
