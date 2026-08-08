@@ -18,6 +18,14 @@ phase-dashboard = "phase_the_first.experiment_dashboard.server:main"
 phase-overlap-index = "phase_the_first.corpora.content_overlap:main"
 phase-gitenberg-full = "phase_the_first.corpora.gitenberg_full:main"
 phase-semantic-index = "phase_the_first.semantic_index:main"
+phase-cpu-run = "phase_the_first.cpu_budget:main"
+
+[tool.uv]
+concurrent-builds = 1
+concurrent-installs = 8
+
+[tool.uv.extra-build-variables]
+torch = { MAX_JOBS = "8", CMAKE_BUILD_PARALLEL_LEVEL = "8" }
 
 [dependency-groups]
 dev = [
