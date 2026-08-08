@@ -158,6 +158,42 @@ def _save_checkpoint(
     os.replace(temporary, path)
 
 
+PythonRandomState = tuple[int, tuple[int, ...], float | None]
+
+
+def _restore_checkpoint(
+    path: Path,
+    model: PrimePhaseLanguageModel,
+    optimizer: torch.optim.Optimizer,
+    train_sampler: DocumentRunSampler,
+    config: PrimePhaseTrainingConfig,
+) -> tuple[int, dict[str, object]]:
+    """Restore persisted training state for a longer target step count."""
+    payload = cast(
+        dict[str, object], torch.load(path, map_location="cpu", weights_only=True)
+    )
+    if payload.get("architecture_key") != ARCHITECTURE_KEY:
+        raise ValueError("resume checkpoint architecture differs")
+    if payload.get("architecture_schema_version") != ARCHITECTURE_SCHEMA_VERSION:
+        raise ValueError("resume checkpoint architecture schema differs")
+
+    saved_config = cast(dict[str, object], payload["config"])
+    for key, value in asdict(config).items():
+        if key != "steps" and saved_config.get(key) != value:
+            raise ValueError(f"resume configuration differs at {key}")
+    start_step = cast(int, payload["step"])
+    if config.steps <= start_step:
+        raise ValueError("target steps must exceed the resume checkpoint step")
+
+    model.load_state_dict(cast(dict[str, Tensor], payload["model"]), strict=True)
+    optimizer.load_state_dict(cast(dict[str, object], payload["optimizer"]))
+    train_sampler.load_state_dict(cast(dict[str, Tensor], payload["sampler"]))
+    torch.set_rng_state(cast(Tensor, payload["torch_rng"]))
+    torch.cuda.set_rng_state_all(cast(list[Tensor], payload["cuda_rng"]))
+    random.setstate(cast(PythonRandomState, payload["python_rng"]))
+    return start_step, cast(dict[str, object], payload["metadata"])
+
+
 def run(
     config: PrimePhaseTrainingConfig,
     corpus_path: Path,
@@ -165,13 +201,16 @@ def run(
     semantic_index_path: Path,
     output_path: Path,
     checkpoint_path: Path,
+    resume_path: Path | None = None,
 ) -> None:
-    """Train once from scratch and leave an exact terminal checkpoint."""
+    """Train from scratch or resume persisted state to a larger terminal step."""
     _validate_config(config)
     if not torch.cuda.is_available():
         raise RuntimeError("PrimePhase real training requires CUDA")
     if output_path.exists() or checkpoint_path.exists():
         raise FileExistsError("a new run requires new output and checkpoint paths")
+    if resume_path is not None and not resume_path.is_file():
+        raise FileNotFoundError(resume_path)
 
     device = torch.device("cuda")
     torch.set_float32_matmul_precision("high")
@@ -236,6 +275,7 @@ def run(
     ready_slots: queue.Queue[ReadyMessage] = queue.Queue(maxsize=config.host_slots)
     for slot_index in range(config.host_slots):
         free_slots.put(slot_index)
+    updates_to_run = config.steps
 
     def produce() -> None:
         try:
@@ -243,7 +283,7 @@ def run(
                 adapter = SemanticTokenFactAdapter(
                     producer_index, cache_documents=2 * config.logical_batch_size
                 )
-                for _ in range(config.steps):
+                for _ in range(updates_to_run):
                     slot_index = free_slots.get()
                     started = time.perf_counter()
                     sample = train.sample_source(config.logical_batch_size)
@@ -255,9 +295,6 @@ def run(
                     )
         except Exception as error:  # noqa: BLE001 - ferry failures to consumer
             ready_slots.put(ProducerFailure(error))
-
-    producer = threading.Thread(target=produce, name="prime-batch-producer", daemon=True)
-    producer.start()
 
     model = PrimePhaseLanguageModel().to(device)
     eager_objective = PrimePhaseTrainingObjective(model)
@@ -278,6 +315,15 @@ def run(
         betas=(0.9, 0.95),
         fused=True,
     )
+    start_step = 0
+    resumed_metadata: dict[str, object] | None = None
+    if resume_path is not None:
+        start_step, resumed_metadata = _restore_checkpoint(
+            resume_path, model, optimizer, train, config
+        )
+    updates_to_run = config.steps - start_step
+    producer = threading.Thread(target=produce, name="prime-batch-producer", daemon=True)
+    producer.start()
 
     root = Path(__file__).resolve().parents[2]
     provenance = checkpoint_provenance(
@@ -308,11 +354,24 @@ def run(
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
         **provenance.payload(),
     }
+    if resume_path is not None:
+        assert resumed_metadata is not None
+        metadata["resume"] = {
+            "checkpoint": str(resume_path.resolve()),
+            "checkpoint_sha3_256": _file_sha3(resume_path),
+            "step": start_step,
+            "source_git_commit": resumed_metadata.get("git_commit", "unavailable"),
+        }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    training_events = frozenset(logarithmic_event_steps(config.steps, 3))
+    training_events = frozenset(
+        {start_step + 1, *logarithmic_event_steps(config.steps, 3)}
+    )
     validation_events = frozenset(
-        {1, *periodic_event_steps(config.steps, config.validation_interval)}
+        {
+            start_step + 1,
+            *periodic_event_steps(config.steps, config.validation_interval),
+        }
     )
     chunks = chunk_ranges(config.logical_batch_size, config.physical_cap)
     training_seconds = 0.0
@@ -329,7 +388,7 @@ def run(
         )
         log.write(json.dumps(metadata, sort_keys=True) + "\n")
         log.flush()
-        for step in range(1, config.steps + 1):
+        for step in range(start_step + 1, config.steps + 1):
             wait_started = time.perf_counter()
             message = ready_slots.get()
             ready_wait = time.perf_counter() - wait_started
@@ -357,13 +416,15 @@ def run(
             torch.cuda.synchronize()
             update_seconds = time.perf_counter() - update_started
             training_seconds += update_seconds
-            if step > 1:
+            completed_updates = step - start_step
+            if completed_updates > 1:
                 steady_training_seconds += update_seconds
             train_bpb = float(logical_loss) / math.log(2.0)
             free_slots.put(message.index)
 
             if step in training_events or step in validation_events:
                 targets_seen = step * config.targets_per_update
+                segment_targets_seen = completed_updates * config.targets_per_update
                 record: dict[str, object] = {
                     "event": "measurement",
                     "step": step,
@@ -377,12 +438,12 @@ def run(
                     "data/target_bytes_per_parameter": targets_seen / parameter_count,
                     "performance/update_seconds": update_seconds,
                     "performance/targets_per_training_second": (
-                        targets_seen / training_seconds
+                        segment_targets_seen / training_seconds
                     ),
                     "performance/steady_targets_per_second": (
                         0.0
-                        if step == 1
-                        else (step - 1)
+                        if completed_updates == 1
+                        else (completed_updates - 1)
                         * config.targets_per_update
                         / steady_training_seconds
                     ),
@@ -444,6 +505,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--semantic-index", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--resume", type=Path)
     parser.add_argument("--steps", type=int, default=1_000)
     parser.add_argument("--seed", type=int, default=1_847_293_651)
     parser.add_argument("--physical-cap", type=int, default=18)
@@ -472,6 +534,7 @@ def main() -> None:
         cast(Path, args.semantic_index),
         cast(Path, args.output),
         cast(Path, args.checkpoint),
+        cast(Path | None, args.resume),
     )
 
 
