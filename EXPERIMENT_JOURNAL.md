@@ -29,12 +29,13 @@ remain intact. Commit `67b3a4c` makes one primitive-only config record feed
 checkpoint config, resume comparison, and metadata; Ruff, strict Pyright, and
 three UV tests passed, including a zero-unsafe-global restricted-load test.
 
-At 21:58:27 NYC the admitted run had emitted every measurement through step 62.
-Train BPB was `7.23726`; the latest step-50 validation was `7.22413` IID and
-`7.23084` OOD. Gradient norm was finite at `0.7851`, normalized circular
-coherence was `0.9638`, learned scale was `0.00387379`, and steady throughput
-was approximately 15,624 target bytes/second. These are an early trajectory
-snapshot, not a terminal treatment result.
+At the 1,000-update comparison point (22:12 NYC), train BPB was `6.86397`, IID
+validation `6.86223`, and OOD validation `6.85866`. This covered 10,537,000
+target bytes / `0.12353` effective corpus passes. Gradient norm was finite at
+`0.89749`; normalized circular coherence was `0.99157`, learned scale was
+`0.00513220`, effective concentration was `1.33839`, and steady throughput was
+approximately 15,592 target bytes/second. These are a trajectory milestone,
+not a terminal treatment result.
 
 ## 2026-08-08 — Pretrained-input micro-Qwen3 FP32 run completed
 

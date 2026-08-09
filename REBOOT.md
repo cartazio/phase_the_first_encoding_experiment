@@ -37,16 +37,18 @@ replaces every persisted config representation with the tested
 `weights_only=True`; Ruff format/check, strict Pyright, and all three selected
 UV unit tests passed. Do not weaken the loader or erase the failed row.
 
-At 21:58:27 NYC the full run was at step 62: train BPB `7.237258`, latest
-step-50 validation `7.224130` IID / `7.230837` OOD, gradient norm `0.785125`,
-normalized coherence `0.963809`, learned scale `0.003873787`, and steady
-throughput about 15,624 targets/second. Measurement is every update, validation
-every 25, publication about every two seconds, and checkpoints follow the
-independent logarithmic schedule. Early values are trajectory only. Continue
-monitoring finite metrics, validation slope, scale/coherence, process liveness,
-dashboard parse errors, and terminal restricted checkpoint verification. Do not
-fork the next treatment until this admitted cell reaches a verified terminal
-board state or has a preserved, diagnosed failure.
+At the 1,000-update comparison point (22:12 NYC), the full run reported train
+BPB `6.863967`, IID `6.862230`, OOD `6.858664`, gradient norm `0.897488`,
+normalized coherence `0.991568`, resultant `260.782/263`, learned scale
+`0.005132204`, and effective concentration `1.338388`. It had consumed
+10,537,000 target bytes / `0.123531` effective passes; steady throughput was
+about 15,592 targets/second. Measurement is every update, validation every 25,
+publication about every two seconds, and checkpoints follow the independent
+logarithmic schedule. These values are trajectory only. Continue monitoring
+finite metrics, validation slope, scale/coherence, process liveness, dashboard
+parse errors, and terminal restricted checkpoint verification. Do not fork the
+next treatment until this admitted cell reaches a verified terminal board state
+or has a preserved, diagnosed failure.
 
 ## 2026-08-08 21:42 NYC — First treatment admitted; launch is next
 
