@@ -2,6 +2,21 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:41:20 NYC — Live run remains healthy through step 1,250
+
+The immutable positive-mass worker from source commit `4fb55a0` remains active.
+At step 1,250 its train/IID/OOD BPB was `6.8018959554 / 6.7961353546 /
+6.7945697294`; same-step summed cosine was `6.7943328464 / 6.7961326952 /
+6.7907444409`. IID is now equal within `0.0000027` BPB, while positive mass
+remains `0.0038253` worse OOD and has still collapsed more strongly
+(`0.9966993` versus `0.9935030` coherence). Dashboard state is active with zero
+parse errors. Continue the 10K row; this is not terminal evidence.
+
+The prepared projective-output input-isolation cell remains unlaunched. Do not
+run its full-model eager/compiled CUDA parity until the current worker releases
+the GPU; after release, parity is the mandatory next gate before admission and
+launch.
+
 ## 2026-08-08 23:37:12 NYC — Positive-mass 1K milestone confirms chorus regime
 
 The positive-mass run is still active from source commit `4fb55a0`. At step

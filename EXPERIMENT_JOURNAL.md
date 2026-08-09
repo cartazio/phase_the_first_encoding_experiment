@@ -9,6 +9,22 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:41:20 NYC — Positive mass converges to summed cosine at step 1,250
+
+At the same-seed step-1,250 validation, positive mass reported train/IID/OOD
+BPB `6.8018959554 / 6.7961353546 / 6.7945697294`; summed cosine reported
+`6.7943328464 / 6.7961326952 / 6.7907444409`. Their IID difference was only
+`+0.0000026594` BPB for positive mass, while positive mass remained
+`+0.0038252885` worse OOD and `+0.0075631091` worse on the sampled training
+batch.
+
+Positive-mass voter coherence was `0.9966992736` versus `0.9935030341` for
+summed cosine, with effective concentrations `1.4547920227` and
+`1.4444682598` respectively. The dashboard independently indexed the live
+journal as active with zero parse errors. This is another trajectory milestone
+supporting the exchangeable-chorus account; the admitted positive-mass run is
+still active and has not produced a terminal 10K result.
+
 ## 2026-08-08 23:37:12 NYC — Positive mass reaches the same 1K regime
 
 At step 1,000, the live positive-mass treatment reported train/IID/OOD BPB
