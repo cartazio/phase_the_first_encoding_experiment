@@ -7,6 +7,28 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 23:00 NYC — Positive circular mass preserves multiple voter modes
+
+The next circular decoder converts each final residual phase's oriented cosine
+affinity into full-support positive mass before aggregating voters:
+`w_j(x)=exp(kappa*cos(phi_j-theta_x))`, then `p(x)` is globally normalized
+`sum_j w_j(x)`. This is a circular radial kernel because
+`exp(kappa*cos(delta))` is proportional to
+`exp(-kappa*d_chord(delta)^2/2)`. Unlike the retired signed-score sum, opposing
+or multimodal voters cannot destructively erase one another before category
+decoding; all voter/candidate affinities retain nonzero signed cross-entropy
+feedback.
+
+The admitted concentration is one learned positive global `kappa`, initialized
+at one and excluded from weight decay. Global positive-mass normalization,
+per-voter equal-soft-ballot normalization, and exact two-neighbor barycentric
+votes are distinct aggregation/kernel cells. The last has local support and is
+not silently substituted for this full-support treatment. Exact scope, runtime,
+proofs, and gates are fixed in
+[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md),
+SHA3-256
+`52199fced424f74f00185281be1127f58c302ef42e877869e7ba71ada30bcc96`.
+
 ## 2026-08-08 22:38 NYC — Direct summed circular output is rank two
 
 The active direct summed-cosine output head factors exactly through one complex

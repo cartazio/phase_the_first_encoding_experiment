@@ -2,6 +2,35 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:00 NYC — Positive-mass circular decoder admitted, not launched yet
+
+Carter corrected the next decoder identity after the summed-cosine cell was
+killed: keep singleton bytes and repeated fixed root-257 input, but let every
+one of the 263 final phases emit full-support positive circular category mass,
+sum that mass, and normalize globally. This is the direct accumulated-positive-
+vote interaction cell, not the learned projective-bit control, equal-soft-ballot
+normalization, two-neighbor pro-rata interpolation, class-run packing, or the
+later double-nested design.
+
+Implementation commit `cdf1a2b` is on
+`carter/wip/productofmadnese/root257-singleton-positive-circular-votes`. The
+content-addressed admission is
+`root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md`,
+full SHA3-256
+`52199fced424f74f00185281be1127f58c302ef42e877869e7ba71ada30bcc96`.
+The head uses stable centered log-mean-exp logits, a learned positive shared
+concentration initialized at one, FP32 compiled execution, physical cap 10,
+logical batch 41 by sequence 257, every-step measurement, validation every 25,
+and independent logarithmic checkpoints.
+
+Pre-admission Ruff, formatting, strict Pyright, numerical smoke, five unit
+tests, decoder-only CUDA parity, and full 11-block CUDA parity passed. Full-model
+eager/compiled loss was exactly `5.621910095214844`; gradient cosine was
+`0.9999995232`, relative L2 `3.369802e-4`, and maximum absolute difference
+`4.524481e-7`. No experiment-board row or trainer exists yet. Commit this
+admission/journal snapshot, verify tracked cleanliness, then launch only through
+the top-level positive-vote UV launcher and monitor its one-step preflight.
+
 ## 2026-08-08 22:40 NYC — Summed-cosine cell killed; other decoder is next
 
 Carter terminated the first circular diagonal at step 2,918 because its direct

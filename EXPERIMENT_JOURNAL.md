@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:00 NYC — Positive-mass decoder pre-admission CUDA parity passed
+
+The direct accumulated-positive-circular-vote implementation passed its
+synthetic pre-admission gates on the pinned custom Torch environment with host
+threads fixed at one. The executable root-257 smoke proved exact agreement with
+a candidate-at-a-time scalar positive-mass oracle, normalized positive
+probabilities, finite gradients to every residual voter, and target-attractive/
+non-target-repulsive feedback for every voter/candidate affinity. Five restricted
+checkpoint, board, and dashboard unit tests also passed.
+
+At physical cap 10, the decoder-only eager and Inductor losses were both
+`5.777191162109375`; gradient relative L2 was `7.041942e-8`. With all 11 blocks,
+both losses were `5.621910095214844`; gradient cosine was `0.9999995232`, relative
+L2 `3.369802e-4`, and maximum absolute difference `4.524481e-7`. These are
+random-batch correctness/feasibility measurements, not language-model quality
+results. No board row or training process had been launched when this entry was
+written. Full admission details and exact scope are in
+[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md).
+
 ## 2026-08-08 22:40 NYC — Direct summed-cosine decoder terminated
 
 Carter stopped the repeated-root-257-input/direct-summed-cosine-output cell at
