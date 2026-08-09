@@ -2,6 +2,126 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 21:00 NYC — Active product-of-madness continuation
+
+### Goal
+
+Run the root-257 / circular-vote / semantic-class-run experiment product grid,
+track every admitted treatment carefully, and preserve complete stamped design,
+branch, provenance, board, journal, checkpoint, and result state. The grid size
+and per-treatment update count are provisional; every treatment must be fully
+named and live on exactly one dedicated branch.
+
+### Governing artifacts, newest correction first
+
+- [Product-of-Madness Treatment Identity and Branch Law](productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md),
+  SHA3-256
+  `5cd746626d91a05afe6fa35a3c7e2209228e14b905f57822f1fbd38a749d1ca1`.
+- [Root-257 Input/Output Axes and Exact Resultant Law](root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md),
+  SHA3-256
+  `f8c90e0bde94b602cccb8621b7362932293cae2814c999f9557139921217a2c1`.
+- [Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md),
+  SHA3-256
+  `8d309cbae07205243c207001cf75f826d3de10c6458b486cd02dc2f567f7c92c`.
+- [Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md),
+  SHA3-256
+  `cfad55eabd484eec666563170be7ba14e69f016d85a3346a5fd68f0b50b03037`.
+
+The newer treatment-identity note supersedes firm-count and old branch-namespace
+language in its parents without erasing their product-space content.
+
+### Hard accepted laws
+
+- Branch per treatment:
+  `carter/wip/productofmadnese/<descriptive-treatment-slug>`.
+- Root 0 of the 257 roots of unity is null/nope/padding/unavailable.
+- Literal byte `b` uses root `b+1`, for roots 1 through 256.
+- Input and output encoding, trainability, sharing, residual use, output kernel,
+  aggregation, scale, segmentation, packing, and output unit are independent
+  axes.
+- Root-257 input may repeat coherent byte phases in parallel; echoes are not
+  presumed wasted. Available exposure is expected to be sufficient to learn
+  coherence.
+- Summed circular logits and accumulated positive circular votes are separate
+  treatments, not one prematurely chosen law.
+- The summed circular treatment admits an exact `O(R+V)` resultant reduction:
+  `A=sum cos(phi_j)`, `B=sum sin(phi_j)`,
+  `V(x)=kappa*(A*cos(theta_x)+B*sin(theta_x))`, then byte softmax.
+- Learned input/output codebooks are independent options. The preferred learned
+  geometry starts from uniform root-257 and learns 257 positive normalized gaps,
+  preserving order, wrapping, root-0 null, and collision freedom.
+- Singleton byte and semantic-class-run packing are separate treatments. Packed
+  runs retain ordered literal bytes, explicit width/mask, and root-0 padding.
+- Every output slot remains an exact-byte distribution unless a separately named
+  holistic next-run metric treatment is admitted.
+- Use UV always. Use native Windows. Do not commit generated corpus data.
+
+### Current treatment and branch
+
+```text
+treatment: root257-singleton-summed-circular-logits
+branch: carter/wip/productofmadnese/root257-singleton-summed-circular-logits
+design HEAD before model edits: 49ad122
+```
+
+This first executable cell currently means:
+
+```text
+source unit: singleton byte
+input: 260 repeated fixed root-257 byte phases + 3 existing semantic facts
+output: all 263 final residual phases cast summed oriented-circular votes
+aggregation: sum candidate logits, then ordinary 256-way softmax
+implementation: exact resultant reduction, no 263-by-256 materialization
+scale: one positive global scale, proposed initialization 1/263; not yet admitted
+precision/runtime: FP32, compiled, pinned patched Torch, UV
+```
+
+### Exact working-tree frontier
+
+No product-grid treatment has launched yet. Two model files contain uncommitted,
+unverified implementation work:
+
+- `src/phase_the_first/phase_codebooks.py`: added `ROOT257_ORDER = 257` and
+  `root257_ordered_byte_codebook()`, mapping bytes to roots 1 through 256.
+- `src/phase_the_first/prime_phase_language_model.py`: added independent named
+  input/output enums, repeated-root input, direct summed circular resultant
+  output, positive log-scale parameter initialized to `1/263`, and readout
+  telemetry fields. This edit has not yet passed Ruff, Pyright, CPU/CUDA tests,
+  or eager/compiled comparison and must not be represented as working.
+
+Generated directories remain deliberately untracked:
+
+```text
+data/phase_prime_inputs_v1/
+data/qwen3_pretrained_inputs_v1/
+```
+
+### Next implementation steps
+
+1. Finish threading input/output treatment enums through
+   `prime_phase_training.py`, checkpoint primitives, CLI, metadata, and launcher.
+2. Return readout telemetry through the compiled objective and log coherence,
+   concentration, logit RMS, entropy, and scale every update.
+3. Add exact tests: 257-root law, root-0 exclusion, repeated layout, independent
+   input/output cells, explicit-vote versus resultant equality, probability sum,
+   gradients, and checkpoint configuration.
+4. Run UV Ruff, Ruff format-check, strict Pyright, CPU forward/backward, CUDA
+   smoke, and FP32 eager/compiled loss-gradient agreement.
+5. Fix the treatment's admitted exposure and scale in a stamped treatment record;
+   commit verified source and top-level launcher on this treatment branch.
+6. Build the durable experiment board before launch. A row exists before its
+   process starts and records treatment, branch, commit, axes, admitted exposure,
+   seed, state, paths, timestamps, return code, metrics, and hashes.
+7. Launch through UV, verify finite first measurements and dashboard visibility,
+   then monitor through terminal completion. Only afterward fork the next named
+   treatment branch.
+
+### Evidence boundary
+
+The earlier completed pretrained-input Qwen run remains valid evidence but is not
+a product-grid treatment. Its dashboard remains `http://127.0.0.1:6014/`. Do not
+conflate its tokenizer/input-embedding result with the unrun root-257 hypotheses.
+
 ## Goal and continuation point
 
 The 1,000-update pretrained-input micro-Qwen3 FP32 treatment is complete and
