@@ -15,10 +15,13 @@ from phase_the_first.compact_matrix import MatrixParameterization
 from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
+    PrimePhaseLanguageModel,
     PrimePhaseOutputHead,
+    PrimePhaseProjectiveReadoutInitialization,
     PrimePhaseRoot257ScaleLaw,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
+    initialize_projective_readout_,
 )
 from phase_the_first.prime_phase_training import (
     PrimePhaseTrainingConfig,
@@ -28,6 +31,39 @@ from phase_the_first.prime_phase_training import (
 
 
 class PrimePhaseCheckpointTests(unittest.TestCase):
+    def test_projective_readout_initialization_laws_are_distinct(self) -> None:
+        zero = PrimePhaseOutputHead()
+        initialize_projective_readout_(
+            zero,
+            PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO,
+        )
+        self.assertEqual(int(torch.count_nonzero(zero.phase_readout.weight)), 0)
+        self.assertEqual(int(torch.count_nonzero(zero.phase_readout.bias)), 0)
+
+        torch.manual_seed(0xC0FFEE)
+        historical = PrimePhaseOutputHead()
+        initialize_projective_readout_(
+            historical,
+            PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2,
+        )
+        self.assertGreater(int(torch.count_nonzero(historical.phase_readout.weight)), 0)
+        self.assertEqual(int(torch.count_nonzero(historical.phase_readout.bias)), 0)
+
+    def test_model_records_selected_projective_initialization(self) -> None:
+        model = PrimePhaseLanguageModel(
+            projective_readout_initialization=(
+                PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
+            )
+        )
+        self.assertEqual(
+            model.projective_readout_initialization,
+            PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2,
+        )
+        assert isinstance(model.output, PrimePhaseOutputHead)
+        self.assertGreater(
+            int(torch.count_nonzero(model.output.phase_readout.weight)), 0
+        )
+
     def test_every_output_head_exposes_exact_candidate_codebook(self) -> None:
         projective = output_byte_codebook(PrimePhaseOutputHead())
         summed = output_byte_codebook(Root257SummedCircularOutputHead())

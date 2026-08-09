@@ -46,6 +46,7 @@ from .prime_phase_language_model import (
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
     PrimePhaseOutputHead,
+    PrimePhaseProjectiveReadoutInitialization,
     PrimePhaseRoot257ScaleLaw,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
@@ -87,6 +88,9 @@ class PrimePhaseTrainingConfig:
     root257_scale_law: PrimePhaseRoot257ScaleLaw = (
         PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
     )
+    projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
+        PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+    )
 
     @property
     def targets_per_update(self) -> int:
@@ -119,6 +123,14 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
     ):
         raise ValueError("positive root-257 votes require unit concentration")
+    if (
+        config.byte_output is not PrimePhaseByteOutput.PROJECTIVE_BITS
+        and config.projective_readout_initialization
+        is not PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+    ):
+        raise ValueError(
+            "historical projective initialization requires projective byte output"
+        )
 
 
 def _torch_dtype(name: str) -> torch.dtype:
@@ -272,6 +284,9 @@ def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, obje
     record["byte_input"] = config.byte_input.value
     record["byte_output"] = config.byte_output.value
     record["root257_scale_law"] = config.root257_scale_law.value
+    record["projective_readout_initialization"] = (
+        config.projective_readout_initialization.value
+    )
     return record
 
 
@@ -418,10 +433,11 @@ def run(
     if phase_dtype is torch.bfloat16 and not torch.cuda.is_bf16_supported():
         raise RuntimeError("bfloat16 training requires CUDA BF16 support")
     model = PrimePhaseLanguageModel(
-        config.matrix_parameterization,
-        config.byte_input,
-        config.byte_output,
-        config.root257_scale_law,
+        matrix_parameterization=config.matrix_parameterization,
+        byte_input=config.byte_input,
+        byte_output=config.byte_output,
+        root257_scale_law=config.root257_scale_law,
+        projective_readout_initialization=(config.projective_readout_initialization),
     ).to(device=device, dtype=phase_dtype)
     eager_objective = PrimePhaseTrainingObjective(model)
     training_objective: nn.Module = eager_objective
@@ -483,6 +499,9 @@ def run(
         "byte_input": config.byte_input.value,
         "byte_output": config.byte_output.value,
         "root257_scale_law": config.root257_scale_law.value,
+        "projective_readout_initialization": (
+            config.projective_readout_initialization.value
+        ),
         "input_byte_codebook": {
             "sha3_256": tensor_content_hash(model.token_codebook),
             "shape": list(model.token_codebook.shape),
@@ -755,6 +774,11 @@ def arguments() -> argparse.Namespace:
         choices=tuple(item.value for item in PrimePhaseRoot257ScaleLaw),
         default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
     )
+    parser.add_argument(
+        "--projective-readout-initialization",
+        choices=tuple(item.value for item in PrimePhaseProjectiveReadoutInitialization),
+        default=(PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO.value),
+    )
     return parser.parse_args()
 
 
@@ -775,6 +799,9 @@ def main() -> None:
         byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
         byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
         root257_scale_law=PrimePhaseRoot257ScaleLaw(cast(str, args.root257_scale_law)),
+        projective_readout_initialization=PrimePhaseProjectiveReadoutInitialization(
+            cast(str, args.projective_readout_initialization)
+        ),
     )
     run(
         config,

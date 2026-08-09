@@ -75,6 +75,13 @@ class PrimePhaseByteOutput(str, Enum):
     )
 
 
+class PrimePhaseProjectiveReadoutInitialization(str, Enum):
+    """Named initialization laws for the learned projective byte observer."""
+
+    UNIFORM_LOGITS_ZERO = "uniform_logits_zero"
+    HISTORICAL_XAVIER_NORMAL_SQRT2 = "historical_xavier_normal_sqrt2"
+
+
 class PrimePhaseRoot257ScaleLaw(str, Enum):
     """Named scale parameterizations for root-257 circular candidate logits."""
 
@@ -342,6 +349,22 @@ class PrimePhaseOutputHead(nn.Module):
         return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
 
 
+@torch.no_grad()
+def initialize_projective_readout_(
+    output: PrimePhaseOutputHead,
+    initialization: PrimePhaseProjectiveReadoutInitialization,
+) -> None:
+    """Initialize the learned observer under one explicit treatment law."""
+    if (
+        initialization
+        is PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
+    ):
+        nn.init.xavier_normal_(output.phase_readout.weight, gain=math.sqrt(2.0))
+    else:
+        nn.init.zeros_(output.phase_readout.weight)
+    nn.init.zeros_(output.phase_readout.bias)
+
+
 class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
     """Use every residual phase as a root-257 circular logit voter."""
 
@@ -482,11 +505,15 @@ class PrimePhaseLanguageModel(nn.Module):
         root257_scale_law: PrimePhaseRoot257ScaleLaw = (
             PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
         ),
+        projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
+            PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+        ),
     ) -> None:
         super().__init__()
         self.byte_input = byte_input
         self.byte_output = byte_output
         self.root257_scale_law = root257_scale_law
+        self.projective_readout_initialization = projective_readout_initialization
         token_codebook = (
             centered_orthogonal_bit_byte_codebook()
             if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
@@ -518,8 +545,9 @@ class PrimePhaseLanguageModel(nn.Module):
                 raise TypeError("prime model contains a non-prime block")
             initialize_prime_phase_block(module)
         if isinstance(self.output, PrimePhaseOutputHead):
-            nn.init.zeros_(self.output.phase_readout.weight)
-            nn.init.zeros_(self.output.phase_readout.bias)
+            initialize_projective_readout_(
+                self.output, projective_readout_initialization
+            )
         replace_linear_matrices_(self, matrix_parameterization)
         self.matrix_parameterization = matrix_parameterization
 

@@ -56,8 +56,9 @@ HOST_SLOTS = 2
 VALIDATION_INTERVAL = 25
 EVALUATION_BATCHES = 4
 BYTE_INPUT = "repeated_root257"
-BYTE_OUTPUT = "summed_root257_circular_logits"
+BYTE_OUTPUT: str = "summed_root257_circular_logits"
 SCALE_LAW = "learned_raw_inverse_residual"
+PROJECTIVE_READOUT_INITIALIZATION = "uniform_logits_zero"
 PREFLIGHT_EXPECTED_SCALE = 1.0 / 263.0
 MATRIX_PARAMETERIZATION = "euclidean"
 PHASE_DTYPE = "float32"
@@ -140,6 +141,8 @@ def stage_arguments(
         BYTE_OUTPUT,
         "--root257-scale-law",
         SCALE_LAW,
+        "--projective-readout-initialization",
+        PROJECTIVE_READOUT_INITIALIZATION,
     ]
 
 
@@ -200,6 +203,7 @@ def verify_checkpoint(path: Path, expected_step: int) -> dict[str, object]:
         "byte_input": BYTE_INPUT,
         "byte_output": BYTE_OUTPUT,
         "root257_scale_law": SCALE_LAW,
+        "projective_readout_initialization": PROJECTIVE_READOUT_INITIALIZATION,
         "phase_dtype": PHASE_DTYPE,
         "matrix_parameterization": MATRIX_PARAMETERIZATION,
     }
@@ -242,6 +246,7 @@ def verify_stage(
         "byte_input": BYTE_INPUT,
         "byte_output": BYTE_OUTPUT,
         "root257_scale_law": SCALE_LAW,
+        "projective_readout_initialization": PROJECTIVE_READOUT_INITIALIZATION,
         "matrix_parameterization": MATRIX_PARAMETERIZATION,
     }.items():
         if start.get(key) != value:
@@ -458,6 +463,10 @@ def new_row(branch: str, commit: str, run_name: str) -> dict[str, object]:
             "output_kernel": "oriented_first_harmonic_cosine",
             "aggregation": "summed_candidate_logits_then_256_way_softmax",
             "scale_law": SCALE_LAW,
+            "projective_readout_initialization": (PROJECTIVE_READOUT_INITIALIZATION),
+            "projective_readout_initialization_applies": (
+                BYTE_OUTPUT == "projective_bits"
+            ),
             "matrix_parameterization": MATRIX_PARAMETERIZATION,
             "phase_dtype": PHASE_DTYPE,
             "compilation": "torch_compile_fullgraph_dynamic_false_mode_default",

@@ -21,6 +21,7 @@ base.BYTE_OUTPUT = "projective_bits"
 # The training schema retains this argument for all heads. The projective head
 # does not consume it; the board names that non-application explicitly.
 base.SCALE_LAW = "learned_raw_inverse_residual"
+base.PROJECTIVE_READOUT_INITIALIZATION = "historical_xavier_normal_sqrt2"
 base.PREFLIGHT_EXPECTED_SCALE = 0.0
 
 
@@ -40,6 +41,8 @@ def new_row(branch: str, commit: str, run_name: str) -> dict[str, object]:
         "scale_law": "fixed_4_logits_per_radian_projective_distance",
         "root257_scale_law_argument": base.SCALE_LAW,
         "root257_scale_law_applies": False,
+        "projective_readout_initialization": (base.PROJECTIVE_READOUT_INITIALIZATION),
+        "projective_readout_initialization_applies": True,
         "matrix_parameterization": base.MATRIX_PARAMETERIZATION,
         "phase_dtype": base.PHASE_DTYPE,
         "compilation": "torch_compile_fullgraph_dynamic_false_mode_default",
@@ -56,7 +59,8 @@ def launch() -> None:
     base.launch_treatment(
         run_name_prefix=(
             "primephase_root257_singleton_repeated_input_"
-            "learned_projective_bit_output_float32_compiled_10k_"
+            "historical_xavier_learned_projective_bit_output_"
+            "float32_compiled_10k_"
         ),
         row_builder=new_row,
         launcher_path=Path(__file__).resolve(),
