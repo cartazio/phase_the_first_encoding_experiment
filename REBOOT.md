@@ -2,6 +2,26 @@
 
 Author: Carter Schonwald
 
+## 2026-08-09 00:42:02 NYC — Positive mass stopped; categorical control is next
+
+Carter explicitly terminated the positive-mass circular run. The complete
+process tree is gone and the GPU is free. Board state is `failed`; dashboard
+state is `interrupted` with last step 4,893 and zero parse errors. The partial
+journal has 4,893 contiguous measurements and all 196 expected validations,
+but no completion record. Last validation train/IID/OOD BPB was
+`6.0088963351 / 6.0015866487 / 5.9961504239` at step 4,875. Exact hashes and
+restricted-checkpoint evidence are in
+`notes/root257_positive_mass_partial_terminal_v1_20260809T004202NYC_04111ac02868.md`.
+
+Carter disambiguated the next cell: retain the ordered 256 byte points at roots
+1 through 256 of the order-257 input circle, then use the historical basic
+Phase joint categorical decoder. That decoder is the learned 526-to-8 phase
+observer followed by the fixed projective eight-bit 256-way categorical law;
+it is not the future direct-last-eight decoder. Historical source commit
+`bc3a57b` initialized the observer matrix Xavier-normal, while the currently
+prepared branch initializes it to zero. Make initialization explicit and use
+the historical Xavier treatment before parity, admission, and launch.
+
 ## 2026-08-08 23:41:20 NYC — Live run remains healthy through step 1,250
 
 The immutable positive-mass worker from source commit `4fb55a0` remains active.

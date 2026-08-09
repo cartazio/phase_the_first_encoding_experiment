@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-09 00:42:02 NYC — Positive-mass circular run terminated at step 4,893
+
+Carter stopped the admitted positive-mass circular-output treatment after it
+remained decisively worse than the established joint categorical Phase
+decoder. Its last measurement was step 4,893 with train BPB `5.9888837459`;
+the last validation at step 4,875 reported train/IID/OOD BPB
+`6.0088963351 / 6.0015866487 / 5.9961504239`. Gradient norms remained finite.
+Concentration reached `4.2620453835` and coherence had fallen to
+`0.9395667911`, showing slow voter separation without competitive quality.
+
+The supervisor recorded board state `failed` with forced-termination code
+`4294967295`; the dashboard reports `interrupted`, last step 4,893, and zero
+parse errors. All 4,893 measurements are unique and contiguous, all 196
+expected validations are present, and there is no fabricated completion
+record. Full integrity evidence and hashes are in
+[the partial terminal record](notes/root257_positive_mass_partial_terminal_v1_20260809T004202NYC_04111ac02868.md),
+SHA3-256
+`04111ac02868e009b8e02d43d8d954ac4b178143eb0f9a75f5f037790b1a777d`.
+
 ## 2026-08-08 23:41:20 NYC — Positive mass converges to summed cosine at step 1,250
 
 At the same-seed step-1,250 validation, positive mass reported train/IID/OOD
