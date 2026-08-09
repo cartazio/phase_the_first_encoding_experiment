@@ -8,6 +8,31 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-08 23:27:53 NYC — Coprime clocks rotate ranked voter roles
+
+Break fixed-lane symmetry by assigning each physical voter a deterministic role
+that cycles with context position and, if intermediate readouts exist, inference
+depth. A simple schedule is `r(j,l,t)=(j+a*l+b*t) mod K`; paired mod-3 and mod-7
+clocks give 21 recurrent role states without permanently making one lane the
+first or loudest voter. Context size/position and layer depth are separate clock
+axes and must not be silently identified.
+
+Two meanings of "rank position" remain distinct. Candidate-rank roles mean
+first-choice, second-choice, and later categorical alternatives, but ordinary
+single-target cross-entropy directly labels only the winning byte; lower ranks
+need an explicit list/set or latent-assignment law. Future-position roles mean
+predicting bytes at `t+1`, `t+2`, and later offsets; those roles have direct
+training labels, the offset-one ballot decides the next byte, and deeper ballots
+can serve auxiliary or speculative prediction.
+
+Clocking alone is a gauge/no-op if it only permutes identical voters and then
+undoes that permutation before summing. A real treatment must attach material
+role differences—role-specific learned observations, horizons, trust
+`alpha_r`, precision `beta_r`, or abstention—and prove that its schedule changes
+the executed gradient law. Candidate rank, future offset, context clock,
+depth clock, modulus, and role parameterization are independent axes. This is a
+future design, not part of the live positive-mass baseline.
+
 ## 2026-08-08 23:23:40 NYC — Break exchangeability among circular category voters
 
 The direct positive-mass baseline gives all 263 residual lanes identical readout
