@@ -2,6 +2,52 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 21:58 NYC — Root-257 admitted 10K run is live
+
+The active treatment is genuinely running, not waiting at a launcher or
+one-step smoke test. Preserve and monitor this exact identity:
+
+```text
+branch: carter/wip/productofmadnese/root257-singleton-summed-circular-logits
+run commit: 67b3a4c156b2d03d91408a9fd617014bc7196445
+board key: primephase_root257_singleton_fixed_repeated_input_direct_summed_circular_logits_learned_raw_inverse_residual_scale_float32_compiled_10k_seed1847293651__2026-08-08_21-56-37_NYC
+board: runs/productofmadnese/experiment_board.json
+journal: logs/productofmadnese/<board-key>__admitted_10k.ndjson
+dashboard: http://127.0.0.1:6015/
+worker PID recorded by board: 44040
+full-run start: 2026-08-08 21:56:59 NYC
+```
+
+The replacement preflight passed at commit `67b3a4c`: train BPB
+`7.7175646093`, IID `7.6978650789`, OOD `7.7037523051`, gradient norm
+`1.9868688583`, and scale `0.003802280873`. Its checkpoint restricted-loaded
+at step one with SHA3-256
+`625c2a76dc3041ebe3620aec096730151691e37633a59948511d78294532263a`.
+The board stores the exact arguments, source/data/codebook hashes, journal hash,
+validation step, and `restricted_load: passed`, then transitioned to `running`.
+
+The first attempt, board key ending `2026-08-08_21-45-39_NYC`, is durable failed
+evidence rather than a model failure. It completed the same numerical step but
+the launcher's restricted verifier rejected four enum globals in checkpoint
+metadata. `dataclasses.asdict` retained the enum objects even though their
+`str` inheritance made the journal JSON look primitive. Commit `67b3a4c`
+replaces every persisted config representation with the tested
+`checkpoint_config_record()`. The regression checkpoint has zero globals from
+`torch.serialization.get_unsafe_globals_in_checkpoint` and loads with
+`weights_only=True`; Ruff format/check, strict Pyright, and all three selected
+UV unit tests passed. Do not weaken the loader or erase the failed row.
+
+At 21:58:27 NYC the full run was at step 62: train BPB `7.237258`, latest
+step-50 validation `7.224130` IID / `7.230837` OOD, gradient norm `0.785125`,
+normalized coherence `0.963809`, learned scale `0.003873787`, and steady
+throughput about 15,624 targets/second. Measurement is every update, validation
+every 25, publication about every two seconds, and checkpoints follow the
+independent logarithmic schedule. Early values are trajectory only. Continue
+monitoring finite metrics, validation slope, scale/coherence, process liveness,
+dashboard parse errors, and terminal restricted checkpoint verification. Do not
+fork the next treatment until this admitted cell reaches a verified terminal
+board state or has a preserved, diagnosed failure.
+
 ## 2026-08-08 21:42 NYC — First treatment admitted; launch is next
 
 The active branch remains

@@ -9,6 +9,33 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 21:57 NYC — Admitted root-257 singleton run started
+
+The first admitted product-grid treatment is running from commit `67b3a4c` on
+`carter/wip/productofmadnese/root257-singleton-summed-circular-logits`. Its
+board key ends `2026-08-08_21-56-37_NYC`; the full journal is
+`logs/productofmadnese/primephase_root257_singleton_fixed_repeated_input_direct_summed_circular_logits_learned_raw_inverse_residual_scale_float32_compiled_10k_seed1847293651__2026-08-08_21-56-37_NYC__admitted_10k.ndjson`.
+The board state changed to `running` at 21:56:59 NYC only after the compiled
+one-update gate passed finite metrics, exact axes and hashes, and restricted
+checkpoint loading. Dashboard `http://127.0.0.1:6015/` indexes the full run with
+zero parse errors.
+
+The first launch at commit `7d0b7c1` completed its numerical gate but stopped
+before the admitted run: checkpoint metadata retained four `str`-Enum globals
+that JSON displayed as strings but `weights_only=True` correctly rejected. The
+failed row ending `2026-08-08_21-45-39_NYC`, its journal, and checkpoint hash
+`492ab6503384ca14f989159cc176da2f2e4bb8a663bb0b85b30845b0b52b097e`
+remain intact. Commit `67b3a4c` makes one primitive-only config record feed
+checkpoint config, resume comparison, and metadata; Ruff, strict Pyright, and
+three UV tests passed, including a zero-unsafe-global restricted-load test.
+
+At 21:58:27 NYC the admitted run had emitted every measurement through step 62.
+Train BPB was `7.23726`; the latest step-50 validation was `7.22413` IID and
+`7.23084` OOD. Gradient norm was finite at `0.7851`, normalized circular
+coherence was `0.9638`, learned scale was `0.00387379`, and steady throughput
+was approximately 15,624 target bytes/second. These are an early trajectory
+snapshot, not a terminal treatment result.
+
 ## 2026-08-08 — Pretrained-input micro-Qwen3 FP32 run completed
 
 The compiled 12-layer, width-352 micro-Qwen3 treatment completed 1,000 updates
