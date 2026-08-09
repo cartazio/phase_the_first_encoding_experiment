@@ -15,15 +15,31 @@ from phase_the_first.compact_matrix import MatrixParameterization
 from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
+    PrimePhaseOutputHead,
     PrimePhaseRoot257ScaleLaw,
+    Root257AccumulatedPositiveCircularVoteOutputHead,
+    Root257SummedCircularOutputHead,
 )
 from phase_the_first.prime_phase_training import (
     PrimePhaseTrainingConfig,
     checkpoint_config_record,
+    output_byte_codebook,
 )
 
 
 class PrimePhaseCheckpointTests(unittest.TestCase):
+    def test_every_output_head_exposes_exact_candidate_codebook(self) -> None:
+        projective = output_byte_codebook(PrimePhaseOutputHead())
+        summed = output_byte_codebook(Root257SummedCircularOutputHead())
+        positive = output_byte_codebook(
+            Root257AccumulatedPositiveCircularVoteOutputHead()
+        )
+
+        self.assertEqual(tuple(projective.shape), (256, 8))
+        self.assertEqual(tuple(summed.shape), (256,))
+        self.assertEqual(tuple(positive.shape), (256,))
+        torch.testing.assert_close(summed, positive, rtol=0.0, atol=0.0)
+
     def test_training_config_has_no_pickle_globals(self) -> None:
         config = PrimePhaseTrainingConfig(
             steps=1,

@@ -6,9 +6,6 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import argparse
-import json
-import subprocess
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
@@ -50,88 +47,14 @@ def new_row(branch: str, commit: str, run_name: str) -> dict[str, object]:
 
 def launch() -> None:
     """Create the board row, then detach the preflight/full worker."""
-    if base.UV is None:
-        raise FileNotFoundError("uv is not available on PATH")
-    for required in (
-        base.ROOT,
-        base.SOURCE_ROOT,
-        base.PINNED_ENVIRONMENT,
-        base.CORPUS,
-        base.SPANS,
-        base.SEMANTIC_INDEX,
-    ):
-        if not required.exists():
-            raise FileNotFoundError(required)
-    branch, commit = base.require_committed_treatment_source()
-    stamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_NYC")
-    run_name = (
-        "primephase_root257_singleton_repeated_input_positive_mass_votes_"
-        "unit_concentration_float32_compiled_10k_"
-        f"seed{base.SEED}__{stamp}"
+    base.launch_treatment(
+        run_name_prefix=(
+            "primephase_root257_singleton_repeated_input_positive_mass_votes_"
+            "unit_concentration_float32_compiled_10k_"
+        ),
+        row_builder=new_row,
+        launcher_path=Path(__file__).resolve(),
     )
-    row = new_row(branch, commit, run_name)
-    artifacts = cast(dict[str, object], row["artifacts"])
-    run_directory = Path(cast(str, artifacts["run_directory"]))
-    if run_directory.exists():
-        raise FileExistsError(run_directory)
-    run_directory.mkdir(parents=True)
-    base.LOG_ROOT.mkdir(parents=True, exist_ok=True)
-    Path(
-        cast(str, cast(dict[str, object], artifacts["preflight"])["checkpoint"])
-    ).parent.mkdir(parents=True)
-    base.ExperimentBoard(base.BOARD_PATH).create_row(run_name, row)
-
-    worker_arguments = [
-        base.UV,
-        "run",
-        "--active",
-        "--no-sync",
-        "python",
-        str(Path(__file__).resolve()),
-        "--worker",
-        "--board-key",
-        run_name,
-    ]
-    stdout_path = Path(cast(str, artifacts["worker_stdout"]))
-    stderr_path = Path(cast(str, artifacts["worker_stderr"]))
-    try:
-        with stdout_path.open("xb") as stdout, stderr_path.open("xb") as stderr:
-            process = subprocess.Popen(
-                worker_arguments,
-                cwd=base.ROOT,
-                env=base.child_environment(),
-                stdout=stdout,
-                stderr=stderr,
-                creationflags=(
-                    subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-                ),
-            )
-    except BaseException as error:
-        base.ExperimentBoard(base.BOARD_PATH).update_row(
-            run_name,
-            {
-                "state": "launch_failed",
-                "finished_at_utc": base.utc_now(),
-                "failure_type": type(error).__name__,
-                "failure": str(error),
-            },
-        )
-        raise
-    launch_record = {
-        "schema": "productofmadnese.background_launch.v1",
-        "launched_at_utc": datetime.now(UTC).isoformat(),
-        "pid": process.pid,
-        "board": str(base.BOARD_PATH),
-        "board_key": run_name,
-        "arguments": worker_arguments,
-        "working_directory": str(base.ROOT),
-    }
-    launch_path = Path(cast(str, artifacts["launch_record"]))
-    launch_path.write_text(
-        json.dumps(launch_record, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    print(json.dumps(launch_record, indent=2, sort_keys=True))
 
 
 def arguments() -> argparse.Namespace:

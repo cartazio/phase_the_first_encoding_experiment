@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -526,7 +527,12 @@ def new_row(branch: str, commit: str, run_name: str) -> dict[str, object]:
     }
 
 
-def launch() -> None:
+def launch_treatment(
+    run_name_prefix: str,
+    row_builder: Callable[[str, str, str], dict[str, object]],
+    launcher_path: Path,
+) -> None:
+    """Create one specialized row and detach its shared preflight/full worker."""
     if UV is None:
         raise FileNotFoundError("uv is not available on PATH")
     for required in (
@@ -541,12 +547,8 @@ def launch() -> None:
             raise FileNotFoundError(required)
     branch, commit = require_committed_treatment_source()
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_NYC")
-    run_name = (
-        "primephase_root257_singleton_fixed_repeated_input_"
-        "direct_summed_circular_logits_learned_raw_inverse_residual_scale_"
-        f"float32_compiled_10k_seed{SEED}__{stamp}"
-    )
-    row = new_row(branch, commit, run_name)
+    run_name = f"{run_name_prefix}seed{SEED}__{stamp}"
+    row = row_builder(branch, commit, run_name)
     artifacts = cast(dict[str, object], row["artifacts"])
     run_directory = Path(cast(str, artifacts["run_directory"]))
     if run_directory.exists():
@@ -564,7 +566,7 @@ def launch() -> None:
         "--active",
         "--no-sync",
         "python",
-        str(Path(__file__).resolve()),
+        str(launcher_path),
         "--worker",
         "--board-key",
         run_name,
@@ -608,6 +610,19 @@ def launch() -> None:
         json.dumps(launch_record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     print(json.dumps(launch_record, indent=2, sort_keys=True))
+
+
+def launch() -> None:
+    """Launch the admitted direct summed-circular treatment."""
+    launch_treatment(
+        run_name_prefix=(
+            "primephase_root257_singleton_fixed_repeated_input_"
+            "direct_summed_circular_logits_learned_raw_inverse_residual_scale_"
+            "float32_compiled_10k_"
+        ),
+        row_builder=new_row,
+        launcher_path=Path(__file__).resolve(),
+    )
 
 
 def arguments() -> argparse.Namespace:

@@ -45,6 +45,7 @@ from .prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
+    PrimePhaseOutputHead,
     PrimePhaseRoot257ScaleLaw,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
@@ -126,6 +127,21 @@ def _torch_dtype(name: str) -> torch.dtype:
         "bfloat16": torch.bfloat16,
         "float32": torch.float32,
     }[name]
+
+
+def output_byte_codebook(output: nn.Module) -> Tensor:
+    """Return the exact candidate table used by any PrimePhase byte head."""
+    if isinstance(output, PrimePhaseOutputHead):
+        return output.byte_arrangements
+    if isinstance(
+        output,
+        (
+            Root257SummedCircularOutputHead,
+            Root257AccumulatedPositiveCircularVoteOutputHead,
+        ),
+    ):
+        return output.candidate_angles
+    raise TypeError(f"unsupported PrimePhase byte output head: {type(output)!r}")
 
 
 def _file_sha3(path: Path) -> str:
@@ -478,18 +494,12 @@ def run(
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
         **provenance.payload(),
     }
-    if isinstance(
-        model.output,
-        (
-            Root257SummedCircularOutputHead,
-            Root257AccumulatedPositiveCircularVoteOutputHead,
-        ),
-    ):
-        metadata["output_byte_codebook"] = {
-            "sha3_256": tensor_content_hash(model.output.candidate_angles),
-            "shape": list(model.output.candidate_angles.shape),
-            "dtype": str(model.output.candidate_angles.dtype),
-        }
+    output_codebook = output_byte_codebook(model.output)
+    metadata["output_byte_codebook"] = {
+        "sha3_256": tensor_content_hash(output_codebook),
+        "shape": list(output_codebook.shape),
+        "dtype": str(output_codebook.dtype),
+    }
     if resume_path is not None:
         assert resumed_metadata is not None
         metadata["resume"] = {
