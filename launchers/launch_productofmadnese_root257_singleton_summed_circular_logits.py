@@ -57,6 +57,7 @@ EVALUATION_BATCHES = 4
 BYTE_INPUT = "repeated_root257"
 BYTE_OUTPUT = "summed_root257_circular_logits"
 SCALE_LAW = "learned_raw_inverse_residual"
+PREFLIGHT_EXPECTED_SCALE = 1.0 / 263.0
 MATRIX_PARAMETERIZATION = "euclidean"
 PHASE_DTYPE = "float32"
 
@@ -374,8 +375,12 @@ def worker(board_key: str) -> None:
             dict[str, object], preflight_verification["terminal_measurement"]
         )
         initial_scale = finite_metric(preflight_terminal, "readout/logit_scale")
-        if not math.isclose(initial_scale, 1.0 / 263.0, rel_tol=1.0e-6, abs_tol=0.0):
-            raise ValueError("preflight effective scale differs from 1/263")
+        if not math.isclose(
+            initial_scale, PREFLIGHT_EXPECTED_SCALE, rel_tol=1.0e-6, abs_tol=0.0
+        ):
+            raise ValueError(
+                "preflight effective scale differs from the admitted value"
+            )
         board.update_row(
             board_key,
             {

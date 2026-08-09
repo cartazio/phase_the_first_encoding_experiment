@@ -46,6 +46,7 @@ from .prime_phase_language_model import (
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
     PrimePhaseRoot257ScaleLaw,
+    Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
 )
 from .prime_phase_pipeline import (
@@ -104,6 +105,19 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         raise ValueError("validation settings must be positive")
     if config.phase_dtype not in {"float16", "bfloat16", "float32"}:
         raise ValueError("phase dtype must be float16, bfloat16, or float32")
+    if (
+        config.byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS
+        and config.root257_scale_law
+        is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+    ):
+        raise ValueError("summed root-257 logits require inverse-residual scale")
+    if (
+        config.byte_output
+        is PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
+        and config.root257_scale_law
+        is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+    ):
+        raise ValueError("positive root-257 votes require unit concentration")
 
 
 def _torch_dtype(name: str) -> torch.dtype:
@@ -464,7 +478,13 @@ def run(
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
         **provenance.payload(),
     }
-    if isinstance(model.output, Root257SummedCircularOutputHead):
+    if isinstance(
+        model.output,
+        (
+            Root257SummedCircularOutputHead,
+            Root257AccumulatedPositiveCircularVoteOutputHead,
+        ),
+    ):
         metadata["output_byte_codebook"] = {
             "sha3_256": tensor_content_hash(model.output.candidate_angles),
             "shape": list(model.output.candidate_angles.shape),

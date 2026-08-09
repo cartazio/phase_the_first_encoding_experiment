@@ -70,12 +70,16 @@ class PrimePhaseByteOutput(str, Enum):
 
     PROJECTIVE_BITS = "projective_bits"
     SUMMED_ROOT257_CIRCULAR_LOGITS = "summed_root257_circular_logits"
+    ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES = (
+        "accumulated_positive_root257_circular_votes"
+    )
 
 
 class PrimePhaseRoot257ScaleLaw(str, Enum):
     """Named scale parameterizations for root-257 circular candidate logits."""
 
     LEARNED_RAW_INVERSE_RESIDUAL = "learned_raw_inverse_residual"
+    LEARNED_UNIT_CONCENTRATION = "learned_unit_concentration"
 
 
 @dataclass(frozen=True)
@@ -352,6 +356,8 @@ class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
         ),
     ) -> None:
         super().__init__()
+        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL:
+            raise ValueError("summed root-257 logits require inverse-residual scale")
         self.scale_law = scale_law
         angles = root257_ordered_byte_codebook().squeeze(-1)
         self.register_buffer("candidate_angles", angles, persistent=True)
@@ -389,6 +395,80 @@ class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
         return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
 
 
+def accumulated_positive_vote_logits(
+    candidate_affinity: Tensor, concentration: Tensor
+) -> Tensor:
+    """Return stable logits for globally normalized positive voter mass."""
+    if candidate_affinity.shape[-2:] != (RESIDUAL_PHASES, 256):
+        raise ValueError("positive vote affinities must have shape [..., 263, 256]")
+    log_mean_mass = torch.logsumexp(
+        (concentration * candidate_affinity).float(), dim=-2
+    ) - math.log(RESIDUAL_PHASES)
+    return log_mean_mass - log_mean_mass.mean(dim=-1, keepdim=True)
+
+
+class Root257AccumulatedPositiveCircularVoteOutputHead(
+    LogPositiveScalarGainParameterModule
+):
+    """Accumulate full-support positive mass from every residual phase."""
+
+    candidate_angles: Tensor
+    candidate_cosine: Tensor
+    candidate_sine: Tensor
+
+    def __init__(
+        self,
+        scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+        ),
+    ) -> None:
+        super().__init__()
+        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION:
+            raise ValueError(
+                "positive root-257 votes require learned unit concentration"
+            )
+        self.scale_law = scale_law
+        angles = root257_ordered_byte_codebook().squeeze(-1)
+        self.register_buffer("candidate_angles", angles, persistent=True)
+        self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
+        self.register_buffer("candidate_sine", torch.sin(angles), persistent=True)
+        self.logit_log_scale = nn.Parameter(torch.zeros((), dtype=torch.float32))
+
+    def forward(self, residual: Phase) -> PrimePhasePrediction:
+        radians = residual.radians
+        if radians.shape[-1] != RESIDUAL_PHASES:
+            raise ValueError("root-257 readout requires all 263 residual phases")
+        residual_cosine = torch.cos(radians)
+        residual_sine = torch.sin(radians)
+        scale = torch.exp(self.logit_log_scale).to(dtype=radians.dtype)
+        candidate_affinity = (
+            residual_cosine[..., :, None] * self.candidate_cosine
+            + residual_sine[..., :, None] * self.candidate_sine
+        )
+        # The stable log-mean-exp retains full support: cross-entropy supplies
+        # target attraction and non-target repulsion to every voter/candidate
+        # affinity. Centering preserves the distribution and makes RMS useful.
+        byte_logits = accumulated_positive_vote_logits(candidate_affinity, scale)
+
+        cosine_sum = residual_cosine.float().sum(dim=-1)
+        sine_sum = residual_sine.float().sum(dim=-1)
+        magnitude = torch.sqrt(cosine_sum.square() + sine_sum.square())
+        coherence = magnitude / RESIDUAL_PHASES
+        probabilities = torch.softmax(byte_logits, dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        telemetry = PrimePhaseReadoutTelemetry(
+            magnitude.mean(),
+            coherence.mean(),
+            scale.float(),
+            byte_logits.square().mean().sqrt(),
+            entropy.mean(),
+            scale.float(),
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
+
+
 class PrimePhaseLanguageModel(nn.Module):
     """Fresh byte-initialized model; no byte lanes are protected through depth."""
 
@@ -420,11 +500,19 @@ class PrimePhaseLanguageModel(nn.Module):
         self.blocks = nn.ModuleList(
             PrimePhaseBlock(index) for index in range(MODEL_LAYERS)
         )
-        self.output: PrimePhaseOutputHead | Root257SummedCircularOutputHead
+        self.output: (
+            PrimePhaseOutputHead
+            | Root257SummedCircularOutputHead
+            | Root257AccumulatedPositiveCircularVoteOutputHead
+        )
         if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
             self.output = PrimePhaseOutputHead()
-        else:
+        elif byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS:
             self.output = Root257SummedCircularOutputHead(root257_scale_law)
+        else:
+            self.output = Root257AccumulatedPositiveCircularVoteOutputHead(
+                root257_scale_law
+            )
         for module in self.blocks:
             if not isinstance(module, PrimePhaseBlock):
                 raise TypeError("prime model contains a non-prime block")
