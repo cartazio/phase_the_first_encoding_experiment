@@ -8,6 +8,28 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-09 00:35:10 NYC — Fast-scrambling router, not lane consensus
+
+Treat structured routing as a fast-mixing problem: local neighbor updates have
+long commute times, while an expander-like or butterfly schedule can give every
+routed lane global influence in logarithmic depth. Preserve identities while
+transporting them. Reversible pairwise group couplers and permutations should
+scramble support without averaging values into another coherent chorus. A
+particularly concrete layout uses a 256-lane routed subregister with an exact
+eight-stage butterfly and keeps the remaining seven lanes as named facts,
+controls, or auxiliary registers; a deterministic sequence of sparse matchings
+is an alternative when all 263 lanes participate.
+
+Two notions of slow mixing must remain separate. The live positive-mass run
+shows slow optimization escape from an exchangeable voter chorus; a fast
+routing graph addresses architectural information propagation but does not by
+itself break that parameter symmetry. The treatment therefore needs both a
+large-gap routing topology and nonexchangeable roles or observations. Admission
+should measure routing-graph spectral gap or diameter, layerwise Jacobian
+support growth, lane-to-output Jacobian rank/singular values, voter coherence,
+and gradient reach to the input register. This is a future routing treatment,
+not a reinterpretation of the live run.
+
 ## 2026-08-09 00:29:38 NYC — Group-valued routing highway around nonlinear compute
 
 Use the group circuit as a structured routing shortcut rather than requiring
