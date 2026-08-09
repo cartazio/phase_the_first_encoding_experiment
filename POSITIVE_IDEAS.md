@@ -8,6 +8,23 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-08 23:19:34 NYC — Per-lane categorical trust and kernel precision
+
+Let each residual readout lane emit its own circular category kernel
+`m_j(x)=alpha_j*K_beta_j(d(phi_j,theta_x))`. Here positive `alpha_j` is the
+lane's relative vote strength or trust, while positive `beta_j` is its
+selectivity or inverse bandwidth. This is a later treatment axis, not the live
+equal-trust/shared-concentration baseline.
+
+To keep the two meanings identifiable, normalize each lane's kernel before
+combination: `q_j(x)=softmax_x(beta_j*cos(phi_j-theta_x))`, then
+`C(x)=sum_j alpha_j*q_j(x)` and normalize `C` categorically. Otherwise changing
+`beta_j` changes both sharpness and total emitted mass. Only relative
+`alpha_j` values survive final normalization, so parameterize or constrain them
+accordingly—for example, a softmax over lane trust or positive weights with
+mean one. Preserve shared versus per-lane concentration, fixed versus learned
+trust, and the final category-mass combination law as separate grid axes.
+
 ## 2026-08-07 — Minibatch-level document-coordinate dropout
 
 On a configured fraction of training minibatches, replace the entire available
