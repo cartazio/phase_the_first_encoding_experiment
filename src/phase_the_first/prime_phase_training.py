@@ -217,7 +217,7 @@ def _save_checkpoint(
         {
             "architecture_key": ARCHITECTURE_KEY,
             "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
-            "config": _checkpoint_config(config),
+            "config": checkpoint_config_record(config),
             "metadata": metadata,
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
@@ -235,7 +235,7 @@ def _save_checkpoint(
 PythonRandomState = tuple[int, tuple[int, ...], float | None]
 
 
-def _checkpoint_config(config: PrimePhaseTrainingConfig) -> dict[str, object]:
+def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, object]:
     """Represent checkpoint configuration using restricted-loader-safe primitives."""
     record = cast(dict[str, object], asdict(config))
     record["matrix_parameterization"] = config.matrix_parameterization.value
@@ -262,7 +262,7 @@ def _restore_checkpoint(
         raise ValueError("resume checkpoint architecture schema differs")
 
     saved_config = cast(dict[str, object], payload["config"])
-    for key, value in _checkpoint_config(config).items():
+    for key, value in checkpoint_config_record(config).items():
         if key != "steps" and saved_config.get(key) != value:
             raise ValueError(f"resume configuration differs at {key}")
     start_step = cast(int, payload["step"])
@@ -433,7 +433,10 @@ def run(
         "event": "start",
         "architecture_key": ARCHITECTURE_KEY,
         "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
-        "config": asdict(config),
+        # Keep the journal/checkpoint metadata representation restricted-loader
+        # safe.  The enum members are str subclasses and therefore serialize to
+        # JSON without complaint, but pickle still records their Python globals.
+        "config": checkpoint_config_record(config),
         "corpus_content_hash": packed.sha3_256,
         "corpus_content_hash_source": packed.sha3_256_source,
         "spans_content_hash": file_sha3_256(spans_path),
