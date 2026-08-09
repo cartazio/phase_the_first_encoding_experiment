@@ -2,6 +2,24 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:27 NYC — Chorus-collapse mechanism proved; baseline continues
+
+The live positive-mass run remains active from source commit `4fb55a0`, board
+key ending `2026-08-08_23-13-06_NYC`. Its direct voters rapidly aligned, making
+the positive mixture approach the exact one-harmonic limit and track the
+retired summed-cosine decoder within roughly hundredths of a BPB. This is mode
+collapse through exchangeability, not destructive interference. Exact proof,
+equal-step table, telemetry, and primary paths:
+`notes/root257_positive_mass_exchangeable_chorus_analysis_v1_20260808T232527NYC_982c4e244bbf.md`,
+full SHA3-256
+`982c4e244bbf910960aaa6f0260c6d14fa1f5d0e5ac8eb261c7523967047926c`.
+
+At 23:27 NYC the run was healthy at step 475: train BPB `7.0259976047`, IID
+`7.0205664513`, OOD `7.0204364156`, gradient norm `0.7315989137`, shared
+concentration `1.1539381742`, and voter coherence `0.9906033874`. Continue it
+unless Carter explicitly terminates it. Future symmetry-breaking candidates
+must be separate branches and cannot silently mutate this baseline.
+
 ## 2026-08-08 23:21 NYC — Direct category-mass 10K run is live
 
 The direct positive category-mass cell is genuinely running from source commit

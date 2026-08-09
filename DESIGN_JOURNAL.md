@@ -7,6 +7,25 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 23:27 NYC — Aligned positive voters collapse exactly to one harmonic
+
+The direct positive-mass decoder is richer than a summed cosine only while its
+263 voters retain distinct modes. If all voter phases align, its
+`logmeanexp_j(kappa*cos(phi_j-theta_x))` reduces exactly to one oriented cosine
+with concentration `kappa`; the retired summed-cosine decoder has the same
+family with effective concentration `scale*263`. Equal trust, one shared
+concentration, common roots, and one common target make that chorus an easy
+permutation-symmetric solution even though the backbone weights themselves are
+not initialized identically.
+
+The exact limit, entity separation, full equal-step table through step 275, and
+later-cell consequences are preserved in
+[Exchangeable Positive Circular Voters Collapse Back to One Harmonic](notes/root257_positive_mass_exchangeable_chorus_analysis_v1_20260808T232527NYC_982c4e244bbf.md),
+SHA3-256
+`982c4e244bbf910960aaa6f0260c6d14fa1f5d0e5ac8eb261c7523967047926c`.
+Per-lane trust/precision is not automatically a fix: its parameterization and
+initialization must actually break exchangeability.
+
 ## 2026-08-08 23:12 NYC — Category mass remains categorical through sampling
 
 Each of the 263 residual readouts first emits a complete 256-category distance-

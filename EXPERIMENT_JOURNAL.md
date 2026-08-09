@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:27 NYC — Positive mass follows the summed-cosine trajectory
+
+The live positive-mass cell and the retired summed-cosine cell are nearly
+indistinguishable at equal validation steps after their voters align. At step
+250, positive-mass IID BPB was `7.099508` versus `7.107399` for summed cosine;
+at step 275 they were `7.087288` versus `7.092974`. The same-seed learned
+binary-input/projective-output control was already at `4.537560` and `4.484750`
+IID respectively. Positive mass therefore has not recovered the missing
+categorical capacity in the observed interval.
+
+The positive-mass voter coherence rose from `0.463256` at step one to
+`0.987820` at step 275 while shared concentration moved only `1.0 -> 1.086730`.
+This supports the exchangeable-chorus hypothesis and matches the exact
+aligned-voter limit, but the 10K run remains active and no terminal result is
+claimed. Full measurements and source journals are in
+[the chorus-collapse analysis](notes/root257_positive_mass_exchangeable_chorus_analysis_v1_20260808T232527NYC_982c4e244bbf.md),
+SHA3-256
+`982c4e244bbf910960aaa6f0260c6d14fa1f5d0e5ac8eb261c7523967047926c`.
+
 ## 2026-08-08 23:21 NYC — Direct category-mass 10K run admitted and live
 
 The repeated-root-257-input/direct-positive-category-mass treatment passed its
