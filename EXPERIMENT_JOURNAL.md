@@ -9,6 +9,31 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:21 NYC — Direct category-mass 10K run admitted and live
+
+The repeated-root-257-input/direct-positive-category-mass treatment passed its
+compiled FP32 one-update gate and entered the admitted 10,000-update run from
+source commit `4fb55a005f08758db6f931915073ad3e7ae2ada1`. Board key:
+`primephase_root257_singleton_repeated_input_positive_mass_votes_unit_concentration_float32_compiled_10k_seed1847293651__2026-08-08_23-13-06_NYC`.
+The preflight produced train BPB `7.7425646954`, IID `7.7373951989`, OOD
+`7.7456242248`, and finite gradient norm `1.9552741051`. Its restricted-loaded
+step-one checkpoint hashes to
+`888f383a9fc342a77b6d589fb708893a1d4d468abde2218cc32879eb223567aa`.
+
+At step 50, train BPB was `7.2333075558`, IID `7.2295110682`, and OOD
+`7.2375357031`; gradient norm was finite at `0.6222425103`. Shared kernel
+concentration had moved only `1.0 -> 1.0151575804`, while residual-voter
+coherence reached `0.9732447863`, category entropy was `5.3416185379` nats,
+and logit RMS was `0.6970753670`. Steady throughput was approximately 14,347
+target bytes/second. Dashboard `http://127.0.0.1:6015/` independently indexed
+the full journal as active with zero parse errors.
+
+The full journal is
+`logs/productofmadnese/<board-key>__admitted_10k.ndjson`. The current branch HEAD
+may advance with documentation-only commits, but the loaded trainer and its
+start record remain fixed to source commit `4fb55a0`; do not misattribute later
+notes to the running model.
+
 ## 2026-08-08 23:12 NYC — Positive-mass preflight interrupted before step one
 
 The first positive-category-mass launch at commit `d77b070` was deliberately

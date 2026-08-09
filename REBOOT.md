@@ -2,6 +2,29 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:21 NYC — Direct category-mass 10K run is live
+
+The direct positive category-mass cell is genuinely running from source commit
+`4fb55a005f08758db6f931915073ad3e7ae2ada1`, board key ending
+`2026-08-08_23-13-06_NYC`. Its compiled FP32 preflight passed finite metrics,
+exact axes and hashes, and restricted checkpoint loading. The preflight
+checkpoint SHA3-256 is
+`888f383a9fc342a77b6d589fb708893a1d4d468abde2218cc32879eb223567aa`.
+Dashboard `http://127.0.0.1:6015/` shows the admitted journal active with zero
+parse errors.
+
+At step 50, train/IID/OOD BPB were respectively `7.2333075558`,
+`7.2295110682`, and `7.2375357031`; shared concentration was `1.0151575804`,
+category entropy `5.3416185379`, residual-voter coherence `0.9732447863`, and
+steady throughput about 14,347 target bytes/second. Continue monitoring every
+25-step validation, finite gradients, concentration/entropy/coherence, journal
+parse integrity, checkpoints, and board state. Do not kill or relaunch this row
+without an explicit new Carter instruction.
+
+Current branch HEAD can include later documentation-only commits; the running
+trainer remains the immutable `4fb55a0` source. The per-lane trust/precision
+idea was added afterward to `POSITIVE_IDEAS.md` and is not part of this run.
+
 ## 2026-08-08 23:12 NYC — Relaunch direct normalized category mass
 
 Current treatment, in plain language: each of 263 final residual phases emits a
