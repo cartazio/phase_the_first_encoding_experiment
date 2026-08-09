@@ -2,6 +2,26 @@
 
 Author: Carter Schonwald
 
+## 2026-08-09 01:06:24 NYC — Exact circle-input/basic-decoder run is live
+
+The requested treatment is genuinely running, not merely launched. Preserve
+this identity: board key
+`primephase_root257_singleton_repeated_input_historical_xavier_learned_projective_bit_output_float32_compiled_10k_seed1847293651__2026-08-09_00-58-18_NYC`,
+loaded source commit `621091b9cc1f09628ec317f054c9139dc770eb0a`, full journal under
+`logs/productofmadnese/` with the board key plus `__admitted_10k.ndjson`, and
+dashboard `http://127.0.0.1:6015/`.
+
+The compiled preflight passed return code zero, finite metrics, exact treatment
+metadata, and restricted checkpoint loading; its checkpoint SHA3-256 is
+`c4060e6622820d31f5524c302f148b1a9870fb18b3667ce1c64d6c0c6998a790`.
+At 01:06 NYC the full worker was healthy through step 116 with zero parse
+errors, empty stderr, and about 15.6K target bytes/second. Step-100 train/IID/OOD
+BPB was `9.6087161071 / 9.4057289902 / 9.4567130667`; the step-116 train sample
+was `9.2329230081`. The historical Xavier observer starts with logit RMS near
+10 and correspondingly bad early BPB, but the first 100 steps descend rapidly.
+Continue monitoring every-25 validation, finite gradients, checkpoints, board
+state, and journal integrity; do not start a second GPU workload.
+
 ## 2026-08-09 00:56:19 NYC — Circle-input/historical-decoder cell admitted
 
 Carter's next cell is now exact and source-verified: map the 256 bytes to roots

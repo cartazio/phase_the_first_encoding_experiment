@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-09 01:06:24 NYC — Circle-input/historical-decoder 10K run is live
+
+The admitted repeated-root-257-input/historical-projective-output treatment is
+running from immutable source commit `621091b9cc1f09628ec317f054c9139dc770eb0a`.
+Its compiled FP32 one-step preflight returned zero, produced finite metrics,
+and restricted-loaded checkpoint SHA3-256
+`c4060e6622820d31f5524c302f148b1a9870fb18b3667ce1c64d6c0c6998a790`.
+The board key is
+`primephase_root257_singleton_repeated_input_historical_xavier_learned_projective_bit_output_float32_compiled_10k_seed1847293651__2026-08-09_00-58-18_NYC`;
+the dashboard is `http://127.0.0.1:6015/`.
+
+The full worker is healthy through step 116 with zero journal parse errors and
+empty worker stderr. Validation improved from IID/OOD BPB
+`10.2933504995 / 10.3861790162` at the one-step preflight to
+`9.4057289902 / 9.4567130667` at full-run step 100; train BPB was
+`9.6087161071`. The step-116 train sample was `9.2329230081`, gradient norm was
+finite at `27.1276435852` before clipping, and steady throughput was about
+15,606 target bytes/second. This is an early trajectory, not a terminal result.
+
 ## 2026-08-09 00:56:19 NYC — Historical projective control passes CUDA admission
 
 The repeated-root-257-input/historical-projective-output cell passed its
