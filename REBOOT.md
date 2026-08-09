@@ -2,6 +2,23 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:34:55 NYC — Projective input-isolation branch prepared, not launched
+
+Two concurrent entities must remain separate. The loaded positive-mass trainer
+still runs from commit `4fb55a0` on its original branch and board key ending
+`2026-08-08_23-13-06_NYC`; at 23:34 NYC it was healthy through step 903, with
+step-900 IID/OOD BPB `6.8864644726 / 6.8879099071`. The current worktree is now
+the next treatment branch:
+`carter/wip/productofmadnese/root257-singleton-repeated-input-learned-projective-output`.
+
+Shared launcher/output-codebook provenance is commit `422dfd7`; the dedicated
+top-level launcher is commit `4336c4a`. Ruff, format checking, strict Pyright,
+six focused unit tests, all launcher help paths, the six-cell root-257 smoke,
+and a non-launching exact-row probe passed. No projective-control board row or
+process exists. Do not run its CUDA parity or launch it while the positive-mass
+10K worker occupies the RTX 3060; finish the GPU gate and stamped admission only
+after that device is free.
+
 ## 2026-08-08 23:27 NYC — Chorus-collapse mechanism proved; baseline continues
 
 The live positive-mass run remains active from source commit `4fb55a0`, board

@@ -7,6 +7,23 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 23:34:55 NYC — Next cell isolates repeated root-257 input
+
+After both direct circular output laws converged toward the same exchangeable
+one-harmonic chorus, the next information-gaining singleton cell keeps the
+repeated fixed root-257 input but restores the established learned
+`526 -> 8` projective-bit output head. This is the `I1×O0` input-isolation
+control: it tests root-257 input/attention geometry without requiring direct
+residual voters to remain multimodal.
+
+The dedicated branch is
+`carter/wip/productofmadnese/root257-singleton-repeated-input-learned-projective-output`.
+Its board identity names the projective codebook, learned observation,
+eight-ray joint distance, fixed four-logits-per-radian scale, and the fact that
+the schema's root-257 scale argument does not apply. Preparation is not
+admission: full-model FP32 CUDA eager/compiled agreement and a one-step
+preflight remain mandatory after the live GPU run releases the device.
+
 ## 2026-08-08 23:27 NYC — Aligned positive voters collapse exactly to one harmonic
 
 The direct positive-mass decoder is richer than a summed cosine only while its
