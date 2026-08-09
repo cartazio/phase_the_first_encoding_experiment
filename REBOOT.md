@@ -2,6 +2,42 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 22:40 NYC — Summed-cosine cell killed; other decoder is next
+
+Carter terminated the first circular diagonal at step 2,918 because its direct
+summed-cosine decoder decisively underperformed. Terminal partial measurements:
+train `6.41715`, step-2,900 IID `6.43839`, OOD `6.42816`. The board is `failed`
+with forced-termination code `0xFFFFFFFF`; dashboard state is `interrupted`,
+last step 2,918, zero parse errors. The journal and 42 checkpoints remain; last
+checkpoint step 2,896 hashes to
+`46aeefb60142765bdd92aeca50d2d159ee8fe3cc2a50e8844c30a83b4a553eed`.
+
+Next cell, descriptively: preserve the repeated root-257 input across 260
+mutable lanes plus three semantic facts, but restore the previous learned
+`526 -> 8` phase projection and joint projective-bit byte decoder. This changes
+only the output law relative to the killed diagonal and directly tests the
+root-257 input hypothesis. It requires its own
+`carter/wip/productofmadnese/...` branch, admission, board row, preflight, and
+run identity.
+
+## 2026-08-08 22:38 NYC — Plain identity and grid boundary
+
+The live run is still the same uninterrupted first circular-grid diagonal:
+singleton bytes use repeated root-257 input across 260 mutable lanes plus three
+semantic facts; all 263 final phases directly cast same-harmonic cosine votes;
+the votes sum to one resultant before a 256-way softmax. There is no learned
+output projection. The board/run commit remains `67b3a4c`; later documentation
+commits do not change that loaded process.
+
+The exact forward/backward rank-two factorization and equal-step evidence are in
+[Direct First-Harmonic Root-257 Readout Has a Two-Coordinate Error Channel](notes/root257_direct_readout_rank_two_analysis_v1_20260808T2217NYC_2ecc3248adf0.md),
+SHA3-256
+`2ecc3248adf00a222847eeca1403911e6dd27f19d60957c578a41472337896cd`.
+Continue walking the existing stamped grid after this run. Carter explicitly
+placed double-nested/double-parallel amplification outside the current grid; do
+not rename any positive-vote, projected-voter, harmonic, or existing diagonal
+cell after it.
+
 ## 2026-08-08 21:58 NYC — Root-257 admitted 10K run is live
 
 The active treatment is genuinely running, not waiting at a launcher or

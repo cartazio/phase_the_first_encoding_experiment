@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 22:40 NYC — Direct summed-cosine decoder terminated
+
+Carter stopped the repeated-root-257-input/direct-summed-cosine-output cell at
+step 2,918 for decisive underperformance. Its last train BPB was `6.41715`; the
+last completed step-2,900 validation was `6.43839` IID and `6.42816` OOD. The
+same-seed Euclidean binary-input/learned-projective-output control had already
+reached `3.80589` IID at step 750. The active cell learned smoothly, but its
+single-resultant decoder remained dramatically worse after nearly four times
+that update count.
+
+The board row is durably `failed` with forced-termination return code
+`0xFFFFFFFF`, while the dashboard classifies the complete partial journal as
+`interrupted` with zero parse errors and last step 2,918. The journal contains
+2,918 measurements, 42 checkpoints, and no fabricated completion record. The
+last checkpoint is step 2,896 with SHA3-256
+`46aeefb60142765bdd92aeca50d2d159ee8fe3cc2a50e8844c30a83b4a553eed`.
+Nothing was deleted. The next grid cell keeps repeated root-257 input and
+restores the existing learned eight-axis projective decoder.
+
 ## 2026-08-08 21:57 NYC — Admitted root-257 singleton run started
 
 The first admitted product-grid treatment is running from commit `67b3a4c` on
@@ -35,7 +54,11 @@ target bytes / `0.12353` effective corpus passes. Gradient norm was finite at
 `0.89749`; normalized circular coherence was `0.99157`, learned scale was
 `0.00513220`, effective concentration was `1.33839`, and steady throughput was
 approximately 15,592 target bytes/second. These are a trajectory milestone,
-not a terminal treatment result.
+not a terminal treatment result. At equal step 750, the prior Euclidean
+binary-input/projective-output control reported `3.80589` IID BPB versus
+`6.92894` for the active repeated-root/direct-summed diagonal. The structural
+interpretation and primary journal paths are recorded in
+[the rank-two readout analysis](notes/root257_direct_readout_rank_two_analysis_v1_20260808T2217NYC_2ecc3248adf0.md).
 
 ## 2026-08-08 — Pretrained-input micro-Qwen3 FP32 run completed
 

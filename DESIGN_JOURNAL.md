@@ -7,6 +7,30 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 22:38 NYC — Direct summed circular output is rank two
+
+The active direct summed-cosine output head factors exactly through one complex
+resultant: all 256 logits and their backward error depend on only two aggregate
+coordinates. Repeating 263 direct output voters therefore increases coherent
+amplitude but does not create independent categorical feedback channels. This
+fact applies to the current summed-logit output cell; it does not invalidate
+root-257 input geometry or other circular readouts. The proof and equal-step
+comparison are preserved in
+[Direct First-Harmonic Root-257 Readout Has a Two-Coordinate Error Channel](notes/root257_direct_readout_rank_two_analysis_v1_20260808T2217NYC_2ecc3248adf0.md),
+SHA3-256
+`2ecc3248adf00a222847eeca1403911e6dd27f19d60957c578a41472337896cd`.
+
+The measured diagonal cell was terminated at step 2,918 after remaining far
+worse than the learned projective decoder. Retire this direct summed-cosine
+decoder as an underperforming cell; do not infer that repeated root-257 input is
+dead until the input-isolation cell runs with the established decoder.
+
+Carter's later double-nested/double-parallel amplification idea is explicitly
+outside the currently planned grid. It is not an alias for accumulated positive
+votes, projected circular voter banks, multiple output harmonics, or the active
+diagonal treatment. Walk the stamped grid first; specify the double-nested
+architecture separately later.
+
 ## 2026-08-08 — First root-257 singleton treatment admitted
 
 The first named product-grid cell is admitted as a compiled FP32, Euclidean,
