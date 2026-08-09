@@ -2,6 +2,28 @@
 
 Author: Carter Schonwald
 
+## 2026-08-09 06:08:26 NYC — Circle-input/basic-decoder treatment is terminal
+
+The requested 10K treatment completed successfully. Board key:
+`primephase_root257_singleton_repeated_input_historical_xavier_learned_projective_bit_output_float32_compiled_10k_seed1847293651__2026-08-09_00-58-18_NYC`;
+loaded source commit `621091b9cc1f09628ec317f054c9139dc770eb0a`.
+The board is `complete`, return code is zero, all 10,000 measurements and 401
+validations parse, stderr is empty, and the terminal checkpoint restricted-load
+passed. Journal SHA3-256 is
+`87b8e82d58ea9aa296d320bc5f9973cc254340774bfacc34f16c8334b08b344c`;
+terminal-checkpoint SHA3-256 is
+`80872d6fe22e6409400c1eb179fe09dc3939459184c69d496ddb032c3d9f78f3`.
+
+Terminal train/IID/OOD BPB is `2.7280803028 / 3.1513639076 /
+3.0129022096`. The decisive equal-update comparison is step 750: repeated
+root-257 input with the historical decoder gives IID `7.01531`, while the
+matched binary-input/historical-decoder control gives IID `3.80589`. Circle
+input learns eventually but is much slower per update. Full trajectory and
+scope are in
+`notes/root257_repeated_input_historical_projective_terminal_v1_20260809T060826NYC_2c4d9335ddea.md`.
+The GPU is free. No next treatment has been selected in the newest stamped
+notes; do not infer or launch one without Carter's live direction.
+
 ## 2026-08-09 01:06:24 NYC — Exact circle-input/basic-decoder run is live
 
 The requested treatment is genuinely running, not merely launched. Preserve

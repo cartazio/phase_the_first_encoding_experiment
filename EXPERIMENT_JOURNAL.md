@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-09 06:08:26 NYC — Circle-input/historical-decoder run completed
+
+The 10K repeated-root-257-input/historical-projective-output treatment
+completed successfully from loaded commit `621091b`, with return code zero,
+10,000 measurements, 401 validations, zero parse errors, empty stderr, and a
+restricted-loadable terminal checkpoint. Terminal train/IID/OOD BPB was
+`2.7280803028 / 3.1513639076 / 3.0129022096`; gradient norm was finite at
+`3.0498480797`, steady throughput was about 16,243 target bytes/second, and
+the run consumed 105,370,000 target bytes or 1.235308 effective passes.
+
+At equal step 750, circle input reported IID BPB `7.01531`, versus `3.80589`
+for the matched Euclidean float32 binary-input treatment with the same
+historical projective decoder. The circle model eventually becomes coherent,
+but only after far more updates; its terminal 10K value is not an equal-compute
+win over the 1K binary control. Exact trajectory, hashes, and interpretation
+boundary are in [the terminal record](notes/root257_repeated_input_historical_projective_terminal_v1_20260809T060826NYC_2c4d9335ddea.md),
+SHA3-256
+`2c4d9335ddeabb8d1f5c4c8516f7f383f4e0ad7124380c3246dc29eb9f61c447`.
+
 ## 2026-08-09 01:06:24 NYC — Circle-input/historical-decoder 10K run is live
 
 The admitted repeated-root-257-input/historical-projective-output treatment is
