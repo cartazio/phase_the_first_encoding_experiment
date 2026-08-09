@@ -7,6 +7,15 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 — Product-of-madness treatments are branch-identical
+
+Every admitted product-space treatment has a complete descriptive identity and
+exactly one branch under `carter/wip/productofmadnese/`. Grid sizes and update
+counts are planning values until an individual treatment record fixes them;
+causal-axis changes create new treatments rather than inheriting unnamed
+launcher defaults. The stamped governing correction is
+[Product-of-Madness Treatment Identity and Branch Law](productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
+
 ## 2026-08-08 — Root-257 byte circles and semantic-class-run product space
 
 The accepted byte coordinate uses roots 1 through 256 of the 257 roots of unity;
