@@ -9,6 +9,26 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-09 00:56:19 NYC — Historical projective control passes CUDA admission
+
+The repeated-root-257-input/historical-projective-output cell passed its
+decoder-only and full 11-block CUDA eager/compiled gates across all five
+physical chunks. Decoder-only weighted loss was `6.8959644015` eager versus
+`6.8959642852` compiled, with gradient cosine `1.0` and relative L2
+`2.9456e-8`. Full-model weighted loss was `7.0444683680` eager versus
+`7.0444687518` compiled; gradient cosine was `0.9999490380`, relative L2
+`0.0101115881`, and the matched post-step parameter relative L2 was
+`0.0007373206`.
+
+The full compiled gradient is strongly aligned but not bitwise equivalent;
+the exact discrepancy is preserved rather than normalized away. The treatment
+is admitted only to the launcher's independent compiled one-step preflight,
+which must still verify finite metrics, treatment metadata, and restricted
+checkpoint loading before starting 10K. Exact treatment identity and parity
+metrics are in [the admission record](notes/root257_repeated_input_historical_projective_admission_v1_20260809T005619NYC_899f9cd982e8.md),
+SHA3-256
+`899f9cd982e8943569e3c41a518d7d4fb6ebd053d757d5537ce811bb1141c770`.
+
 ## 2026-08-09 00:42:02 NYC — Positive-mass circular run terminated at step 4,893
 
 Carter stopped the admitted positive-mass circular-output treatment after it

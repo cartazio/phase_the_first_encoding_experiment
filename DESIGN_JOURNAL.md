@@ -7,6 +7,23 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-09 00:56:19 NYC — Circle input keeps the historical Phase decoder exact
+
+The admitted input-isolation cell uses the ordered 256 byte points at roots 1
+through 256 of the order-257 circle, repeated across the 260 mutable input
+lanes, while retaining the historical basic Phase output law unchanged. That
+output law is the learned `526 -> 8` observer over sine/cosine of all 263 final
+phases, followed by fixed centered orthogonal projective byte arrangements,
+the joint norm of eight projective-ray distances, and one 256-way categorical
+loss with logits `-4 * distance`.
+
+“Historical” includes Xavier-normal observer weights with gain `sqrt(2)` and a
+zero bias. The direct-last-eight categorical head remains a distinct future
+treatment. Full identity, CUDA parity, and the runtime admission boundary are
+in [the treatment admission](notes/root257_repeated_input_historical_projective_admission_v1_20260809T005619NYC_899f9cd982e8.md),
+SHA3-256
+`899f9cd982e8943569e3c41a518d7d4fb6ebd053d757d5537ce811bb1141c770`.
+
 ## 2026-08-08 23:34:55 NYC — Next cell isolates repeated root-257 input
 
 After both direct circular output laws converged toward the same exchangeable

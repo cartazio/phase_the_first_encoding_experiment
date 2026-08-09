@@ -2,6 +2,32 @@
 
 Author: Carter Schonwald
 
+## 2026-08-09 00:56:19 NYC — Circle-input/historical-decoder cell admitted
+
+Carter's next cell is now exact and source-verified: map the 256 bytes to roots
+1 through 256 of the order-257 input circle, repeat that byte phase across 260
+mutable lanes, retain the three semantic facts, and decode with the historical
+basic Phase joint categorical head. The head is a learned `526 -> 8` observer
+over all final residual phases, fixed projective eight-bit byte geometry, joint
+eight-ray distance, and one 256-way categorical loss. It is not the future
+direct-last-eight categorical head. Historical Xavier-normal initialization
+with gain `sqrt(2)` is explicit at commit `c3b246d`.
+
+Decoder-only CUDA eager/compiled parity passed with gradient cosine `1.0` and
+relative L2 `2.9456e-8`. Full 11-block parity passed as a finite, loss-close,
+strongly aligned comparison: weighted loss differed by `3.8380e-7`, gradient
+cosine was `0.9999490380`, gradient relative L2 was `0.0101115881`, and
+post-step parameter relative L2 was `0.0007373206`. This is not bitwise
+equivalence. Exact evidence is in
+`notes/root257_repeated_input_historical_projective_admission_v1_20260809T005619NYC_899f9cd982e8.md`.
+
+Next: commit this admission snapshot, verify tracked cleanliness, then run only
+`launchers/launch_productofmadnese_root257_singleton_repeated_input_learned_projective_output.py`
+through pinned `uv run --active --no-sync`. Monitor the board through compiled
+preflight, restricted checkpoint verification, transition to the admitted 10K
+worker, step one, every-25 validation, and dashboard parse integrity. Do not
+start another GPU workload concurrently.
+
 ## 2026-08-09 00:42:02 NYC — Positive mass stopped; categorical control is next
 
 Carter explicitly terminated the positive-mass circular run. The complete
