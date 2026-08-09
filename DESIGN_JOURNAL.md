@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 — Root-257 byte circles and semantic-class-run product space
+
+The accepted byte coordinate uses roots 1 through 256 of the 257 roots of unity;
+root 0 is the typed null/nope/padding state. The initial singleton treatment
+repeats the byte root across mutable residual phases, uses the same coordinate
+for oriented circular output votes, sums every candidate's residual votes, and
+then applies an ordinary 256-way softmax. Projective output remains a lossy
+diagnostic because it identifies antipodes.
+
+Singleton segmentation, class-run packing, width/order representation,
+structured parallel per-byte output, holistic run distance, fact layout, vote
+scaling, and residual use are independent axes. Their controlled panels, branch
+topology, verification gates, and unresolved choices are recorded in the fully
+stamped root design:
+[Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
+
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 
 Model experiments should not independently implement provenance, measurement
