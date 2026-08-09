@@ -22,6 +22,11 @@ scaling, and residual use are independent axes. Their controlled panels, branch
 topology, verification gates, and unresolved choices are recorded in the fully
 stamped root design:
 [Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
+Summed circular logits, normalized accumulated positive votes, scale laws, and
+singleton/run output units remain independent experimental cells rather than a
+single prematurely selected readout; the explicit matrix and per-cell branches
+are in the stamped
+[Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md).
 
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 
