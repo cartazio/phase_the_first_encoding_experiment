@@ -7,6 +7,26 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 23:12 NYC — Category mass remains categorical through sampling
+
+Each of the 263 residual readouts first emits a complete 256-category distance-
+mass vector `m_j(x)`. The direct-mass cell combines these vectors pointwise as
+`C(x)=sum_j m_j(x)` and normalizes only afterward:
+`p(x)=C(x)/sum_y C(y)`. It never averages readout phases and decodes a midpoint.
+Multiple modes remain multiple categorical alternatives until sampling; greedy
+decoding selects their maximum. Nearby clusters can still merge when the
+distance kernel is too broad, which is a kernel-concentration effect.
+
+The implementation's centered `logmeanexp` logits are exactly the stable log of
+that normalized accumulated mass; division by the fixed voter count cancels.
+Direct normalization of `C` and `softmax(beta*C)` are distinct combination-law
+cells and must retain separate branches and runs. The later double-nested design
+remains outside this grid. Full equations, independent axes, and the preserved
+interrupted-preflight facts are in
+[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+SHA3-256
+`95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
+
 ## 2026-08-08 23:00 NYC — Positive circular mass preserves multiple voter modes
 
 The next circular decoder converts each final residual phase's oriented cosine

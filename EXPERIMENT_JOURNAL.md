@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:12 NYC — Positive-mass preflight interrupted before step one
+
+The first positive-category-mass launch at commit `d77b070` was deliberately
+stopped while its semantics were clarified. Board key
+`primephase_root257_singleton_repeated_input_positive_mass_votes_unit_concentration_float32_compiled_10k_seed1847293651__2026-08-08_23-03-47_NYC`
+is durably `failed` with preflight return code `0xFFFFFFFF` and worker return
+code `1`. Its journal has one start record and eleven build-activity records;
+the last heartbeat was 121.4096625 build seconds, 17 artifacts, and 1,097,786
+artifact bytes.
+
+It produced zero optimizer measurements, validations, checkpoints, completion
+records, or full-10K process. Therefore it is interrupted compilation evidence,
+not a quality result. All artifacts and the board row remain preserved. The
+direct normalized-category-mass cell will relaunch under a fresh key; its exact
+mathematics and the distinct later `softmax(beta*C)` cell are recorded in
+[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+SHA3-256
+`95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
+
 ## 2026-08-08 23:00 NYC — Positive-mass decoder pre-admission CUDA parity passed
 
 The direct accumulated-positive-circular-vote implementation passed its

@@ -2,6 +2,29 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:12 NYC — Relaunch direct normalized category mass
+
+Current treatment, in plain language: each of 263 final residual phases emits a
+full 256-byte circular distance-mass vector; those vectors sum pointwise; the
+resulting category mass is normalized directly. Multimodality remains in the
+categorical distribution until sampling or argmax. The stable centered
+`logmeanexp` implementation is mathematically this same law, not phase-location
+averaging. `softmax(beta*C)` is a different future branch; the double-nested
+design remains outside the present grid. Governing clarification:
+`root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md`,
+full SHA3-256
+`95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
+
+The board row ending `2026-08-08_23-03-47_NYC` is a deliberately interrupted
+compile: one start plus eleven build heartbeats, zero measurements, zero
+validations, zero checkpoints, and no full run. Preserve it as `failed`; do not
+compare it as model quality. Next action is to commit this clarification, verify
+tracked cleanliness, and relaunch the same direct-mass treatment through
+`launchers/launch_productofmadnese_root257_singleton_positive_circular_votes.py`
+using pinned `uv run --active --no-sync`, FP32 compilation, physical cap 10,
+every-step measurement, validation every 25, and dashboard
+`http://127.0.0.1:6015/`.
+
 ## 2026-08-08 23:00 NYC — Positive-mass circular decoder admitted, not launched yet
 
 Carter corrected the next decoder identity after the summed-cosine cell was
