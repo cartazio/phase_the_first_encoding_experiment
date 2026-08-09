@@ -27,6 +27,11 @@ singleton/run output units remain independent experimental cells rather than a
 single prematurely selected readout; the explicit matrix and per-cell branches
 are in the stamped
 [Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md).
+Input and output encodings are independent axes; fixed versus learned root
+locations, shared versus untied geometry, exact resultant computation, the
+bounded 16-to-32-cell factorial, 10,000-update admission rule, and coherence
+telemetry are specified in
+[Root-257 Input/Output Axes and Exact Resultant Law](root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
 
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 
