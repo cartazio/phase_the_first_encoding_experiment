@@ -2,6 +2,21 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 23:37:12 NYC — Positive-mass 1K milestone confirms chorus regime
+
+The positive-mass run is still active from source commit `4fb55a0`. At step
+1,000 its train/IID/OOD BPB was `6.8853990359 / 6.8757734899 /
+6.8740074420`, slightly worse than the summed-cosine cell's same-step
+`6.8639665579 / 6.8622300155 / 6.8586642195`. Concentration, coherence,
+entropy, and logit RMS are also nearly identical between the two direct heads,
+matching the aligned-voter collapse analysis. Continue monitoring; do not
+reinterpret this milestone as completion or stop the 10K row without Carter.
+
+Current worktree remains the prepared projective input-isolation branch at
+commit `4b5198a` or later documentation-only descendants. It has not launched
+and must wait for the live worker to release the GPU before its full-model CUDA
+parity gate.
+
 ## 2026-08-08 23:34:55 NYC — Projective input-isolation branch prepared, not launched
 
 Two concurrent entities must remain separate. The loaded positive-mass trainer

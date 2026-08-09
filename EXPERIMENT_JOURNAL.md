@@ -9,6 +9,24 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-08 23:37:12 NYC — Positive mass reaches the same 1K regime
+
+At step 1,000, the live positive-mass treatment reported train/IID/OOD BPB
+`6.8853990359 / 6.8757734899 / 6.8740074420`. The same-seed direct
+summed-cosine treatment reported `6.8639665579 / 6.8622300155 /
+6.8586642195` at the same step. Positive mass was therefore worse by
+`0.0135434744` IID BPB and `0.0153432225` OOD BPB rather than recovering the
+missing categorical capacity.
+
+Their readout states were likewise nearly identical. Positive mass had
+concentration `1.3502244949`, coherence `0.9951917529`, entropy
+`5.2100343704`, and logit RMS `0.9497504234`; summed cosine had effective
+concentration `1.3383882046`, coherence `0.9915678501`, entropy
+`5.2107777596`, and logit RMS `0.9461750984`. The positive-mass gradient norm
+was finite but elevated at `2.0641391277` before clipping. The run remained
+active after this milestone; this is a trajectory result, not a terminal 10K
+record.
+
 ## 2026-08-08 23:27 NYC — Positive mass follows the summed-cosine trajectory
 
 The live positive-mass cell and the retired summed-cosine cell are nearly
