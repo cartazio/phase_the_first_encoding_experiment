@@ -20,6 +20,7 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
+    PrimePhaseRoot257ScaleLaw,
 )
 from phase_the_first.semantic_coordinates import (
     CP1252SemanticClassifier,
@@ -211,6 +212,11 @@ def main() -> None:
         choices=tuple(treatment.value for treatment in PrimePhaseByteOutput),
         default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
     )
+    parser.add_argument(
+        "--root257-scale-law",
+        choices=tuple(treatment.value for treatment in PrimePhaseRoot257ScaleLaw),
+        default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
+    )
     args = parser.parse_args()
     if not 1 <= args.maximum_chunks <= len(chunks()):
         raise ValueError("maximum chunks must lie within the logical batch")
@@ -232,11 +238,16 @@ def main() -> None:
 
     byte_input = PrimePhaseByteInput(args.byte_input)
     byte_output = PrimePhaseByteOutput(args.byte_output)
+    root257_scale_law = PrimePhaseRoot257ScaleLaw(args.root257_scale_law)
     eager_model = PrimePhaseLanguageModel(
-        byte_input=byte_input, byte_output=byte_output
+        byte_input=byte_input,
+        byte_output=byte_output,
+        root257_scale_law=root257_scale_law,
     ).to(device)
     compiled_model = PrimePhaseLanguageModel(
-        byte_input=byte_input, byte_output=byte_output
+        byte_input=byte_input,
+        byte_output=byte_output,
+        root257_scale_law=root257_scale_law,
     ).to(device)
     compiled_model.load_state_dict(eager_model.state_dict())
     eager = run_treatment(
@@ -298,6 +309,7 @@ def main() -> None:
                 "chunks": selected_chunks,
                 "byte_input": byte_input.value,
                 "byte_output": byte_output.value,
+                "root257_scale_law": root257_scale_law.value,
                 "compile_backend": args.backend,
                 "compiled_losses": compiled.losses,
                 "deterministic_algorithms": args.deterministic,

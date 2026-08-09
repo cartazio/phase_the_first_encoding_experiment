@@ -72,6 +72,12 @@ class PrimePhaseByteOutput(str, Enum):
     SUMMED_ROOT257_CIRCULAR_LOGITS = "summed_root257_circular_logits"
 
 
+class PrimePhaseRoot257ScaleLaw(str, Enum):
+    """Named scale parameterizations for root-257 circular candidate logits."""
+
+    LEARNED_RAW_INVERSE_RESIDUAL = "learned_raw_inverse_residual"
+
+
 @dataclass(frozen=True)
 class ByteCategoricalLogits:
     values: Tensor
@@ -339,8 +345,14 @@ class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
     candidate_cosine: Tensor
     candidate_sine: Tensor
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        ),
+    ) -> None:
         super().__init__()
+        self.scale_law = scale_law
         angles = root257_ordered_byte_codebook().squeeze(-1)
         self.register_buffer("candidate_angles", angles, persistent=True)
         self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
@@ -387,10 +399,14 @@ class PrimePhaseLanguageModel(nn.Module):
         matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN,
         byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS,
         byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS,
+        root257_scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        ),
     ) -> None:
         super().__init__()
         self.byte_input = byte_input
         self.byte_output = byte_output
+        self.root257_scale_law = root257_scale_law
         token_codebook = (
             centered_orthogonal_bit_byte_codebook()
             if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
@@ -408,7 +424,7 @@ class PrimePhaseLanguageModel(nn.Module):
         if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
             self.output = PrimePhaseOutputHead()
         else:
-            self.output = Root257SummedCircularOutputHead()
+            self.output = Root257SummedCircularOutputHead(root257_scale_law)
         for module in self.blocks:
             if not isinstance(module, PrimePhaseBlock):
                 raise TypeError("prime model contains a non-prime block")

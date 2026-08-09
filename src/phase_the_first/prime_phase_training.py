@@ -30,6 +30,7 @@ from .corpus_sampling import (
     exposure_budget,
     map_corpus,
 )
+from .packing import tensor_content_hash
 from .phase_scalar_hybrid import (
     checkpoint_provenance,
     file_sha3_256,
@@ -44,6 +45,8 @@ from .prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
+    PrimePhaseRoot257ScaleLaw,
+    Root257SummedCircularOutputHead,
 )
 from .prime_phase_pipeline import (
     PinnedBatchSlot,
@@ -79,6 +82,9 @@ class PrimePhaseTrainingConfig:
     phase_dtype: str = "float16"
     byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
     byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
+    root257_scale_law: PrimePhaseRoot257ScaleLaw = (
+        PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+    )
 
     @property
     def targets_per_update(self) -> int:
@@ -235,6 +241,7 @@ def _checkpoint_config(config: PrimePhaseTrainingConfig) -> dict[str, object]:
     record["matrix_parameterization"] = config.matrix_parameterization.value
     record["byte_input"] = config.byte_input.value
     record["byte_output"] = config.byte_output.value
+    record["root257_scale_law"] = config.root257_scale_law.value
     return record
 
 
@@ -384,6 +391,7 @@ def run(
         config.matrix_parameterization,
         config.byte_input,
         config.byte_output,
+        config.root257_scale_law,
     ).to(device=device, dtype=phase_dtype)
     eager_objective = PrimePhaseTrainingObjective(model)
     training_objective: nn.Module = eager_objective
@@ -441,12 +449,24 @@ def run(
         "matrix_parameterization": config.matrix_parameterization.value,
         "byte_input": config.byte_input.value,
         "byte_output": config.byte_output.value,
+        "root257_scale_law": config.root257_scale_law.value,
+        "input_byte_codebook": {
+            "sha3_256": tensor_content_hash(model.token_codebook),
+            "shape": list(model.token_codebook.shape),
+            "dtype": str(model.token_codebook.dtype),
+        },
         "chunks": chunk_ranges(config.logical_batch_size, config.physical_cap),
         "training_exposure": exposure._asdict(),
         "device": torch.cuda.get_device_name(),
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
         **provenance.payload(),
     }
+    if isinstance(model.output, Root257SummedCircularOutputHead):
+        metadata["output_byte_codebook"] = {
+            "sha3_256": tensor_content_hash(model.output.candidate_angles),
+            "shape": list(model.output.candidate_angles.shape),
+            "dtype": str(model.output.candidate_angles.dtype),
+        }
     if resume_path is not None:
         assert resumed_metadata is not None
         metadata["resume"] = {
@@ -697,6 +717,11 @@ def arguments() -> argparse.Namespace:
         choices=tuple(item.value for item in PrimePhaseByteOutput),
         default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
     )
+    parser.add_argument(
+        "--root257-scale-law",
+        choices=tuple(item.value for item in PrimePhaseRoot257ScaleLaw),
+        default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
+    )
     return parser.parse_args()
 
 
@@ -716,6 +741,7 @@ def main() -> None:
         phase_dtype=cast(str, args.phase_dtype),
         byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
         byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
+        root257_scale_law=PrimePhaseRoot257ScaleLaw(cast(str, args.root257_scale_law)),
     )
     run(
         config,

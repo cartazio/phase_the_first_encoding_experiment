@@ -10,6 +10,7 @@ import math
 import torch
 import torch.nn.functional as F
 
+from phase_the_first.character_convolution import RESIDUAL_PHASES
 from phase_the_first.compact_matrix import MatrixParameterization
 from phase_the_first.geometry import Phase
 from phase_the_first.phase_codebooks import (
@@ -26,6 +27,7 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
+    PrimePhaseRoot257ScaleLaw,
     Root257SummedCircularOutputHead,
 )
 from phase_the_first.semantic_coordinates import (
@@ -148,6 +150,13 @@ def check_axis_independence() -> None:
 
 def check_output_scale_optimizer_policy() -> None:
     head = Root257SummedCircularOutputHead()
+    if head.scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL:
+        raise AssertionError("root-257 output head did not retain its named scale law")
+    expected_scale = torch.tensor(1.0 / RESIDUAL_PHASES)
+    if not torch.allclose(
+        torch.exp(head.logit_log_scale), expected_scale, rtol=1.0e-6, atol=0.0
+    ):
+        raise AssertionError("root-257 scale did not initialize at inverse voter count")
     classified = classify_parameters(head)
     if len(classified) != 1:
         raise AssertionError("root-257 output head has unexpected trainable parameters")
