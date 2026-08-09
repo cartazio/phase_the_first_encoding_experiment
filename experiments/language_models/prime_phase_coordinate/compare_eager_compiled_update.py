@@ -16,7 +16,11 @@ from torch import Tensor, nn
 
 from phase_the_first.geometry import Phase
 from phase_the_first.phase_scalar_hybrid import optimizer_parameter_groups
-from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
+from phase_the_first.prime_phase_language_model import (
+    PrimePhaseByteInput,
+    PrimePhaseByteOutput,
+    PrimePhaseLanguageModel,
+)
 from phase_the_first.semantic_coordinates import (
     CP1252SemanticClassifier,
     LayerSequencePosition,
@@ -197,6 +201,16 @@ def main() -> None:
     )
     parser.add_argument("--maximum-blocks", type=int, default=11)
     parser.add_argument("--deterministic", action="store_true")
+    parser.add_argument(
+        "--byte-input",
+        choices=tuple(treatment.value for treatment in PrimePhaseByteInput),
+        default=PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS.value,
+    )
+    parser.add_argument(
+        "--byte-output",
+        choices=tuple(treatment.value for treatment in PrimePhaseByteOutput),
+        default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
+    )
     args = parser.parse_args()
     if not 1 <= args.maximum_chunks <= len(chunks()):
         raise ValueError("maximum chunks must lie within the logical batch")
@@ -216,8 +230,14 @@ def main() -> None:
     targets = torch.randint_like(tokens, 0, 256)
     positions = torch.arange(SEQUENCE_LENGTH, device=device).expand(LOGICAL_BATCH, -1)
 
-    eager_model = PrimePhaseLanguageModel().to(device)
-    compiled_model = PrimePhaseLanguageModel().to(device)
+    byte_input = PrimePhaseByteInput(args.byte_input)
+    byte_output = PrimePhaseByteOutput(args.byte_output)
+    eager_model = PrimePhaseLanguageModel(
+        byte_input=byte_input, byte_output=byte_output
+    ).to(device)
+    compiled_model = PrimePhaseLanguageModel(
+        byte_input=byte_input, byte_output=byte_output
+    ).to(device)
     compiled_model.load_state_dict(eager_model.state_dict())
     eager = run_treatment(
         eager_model,
@@ -276,6 +296,8 @@ def main() -> None:
         json.dumps(
             {
                 "chunks": selected_chunks,
+                "byte_input": byte_input.value,
+                "byte_output": byte_output.value,
                 "compile_backend": args.backend,
                 "compiled_losses": compiled.losses,
                 "deterministic_algorithms": args.deterministic,

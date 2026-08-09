@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from enum import Enum
 from typing import NamedTuple, cast
 
 import torch
@@ -31,8 +32,15 @@ from .compact_matrix import (
     replace_linear_matrices_,
 )
 from .geometry import Phase, retract_phase
-from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
-from .phase_codebooks import centered_orthogonal_bit_byte_codebook
+from .parameter_geometry import (
+    CircularPhaseOffsets,
+    CompactSignedAmplitudes,
+    LogPositiveScalarGainParameterModule,
+)
+from .phase_codebooks import (
+    centered_orthogonal_bit_byte_codebook,
+    root257_ordered_byte_codebook,
+)
 from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
 from .semantic_coordinates import (
     LayerSequencePosition,
@@ -47,6 +55,21 @@ BYTE_INPUT_PHASES = 8
 BYTE_OUTPUT_PHASES = 8
 TOKEN_INPUT_FACT_PHASES = 3
 BYTE_DISTANCE_LOGITS_PER_RADIAN = 4.0
+ROOT257_REPEATED_BYTE_PHASES = RESIDUAL_PHASES - TOKEN_INPUT_FACT_PHASES
+
+
+class PrimePhaseByteInput(str, Enum):
+    """Named byte-identity initialization treatments."""
+
+    CENTERED_ORTHOGONAL_BITS = "centered_orthogonal_bits"
+    REPEATED_ROOT257 = "repeated_root257"
+
+
+class PrimePhaseByteOutput(str, Enum):
+    """Named byte categorical readout treatments."""
+
+    PROJECTIVE_BITS = "projective_bits"
+    SUMMED_ROOT257_CIRCULAR_LOGITS = "summed_root257_circular_logits"
 
 
 @dataclass(frozen=True)
@@ -54,9 +77,19 @@ class ByteCategoricalLogits:
     values: Tensor
 
 
+class PrimePhaseReadoutTelemetry(NamedTuple):
+    resultant_magnitude: Tensor
+    normalized_coherence: Tensor
+    effective_concentration: Tensor
+    logit_rms: Tensor
+    entropy: Tensor
+    logit_scale: Tensor
+
+
 @dataclass(frozen=True)
 class PrimePhasePrediction:
     byte: ByteCategoricalLogits
+    readout: PrimePhaseReadoutTelemetry
 
 
 class PrimePhaseAttentionTelemetry(NamedTuple):
@@ -283,7 +316,65 @@ class PrimePhaseOutputHead(nn.Module):
         )
         joint_distance = cast(Tensor, torch.linalg.vector_norm(byte_distance, dim=-1))
         byte_logits = -BYTE_DISTANCE_LOGITS_PER_RADIAN * joint_distance
-        return PrimePhasePrediction(byte=ByteCategoricalLogits(byte_logits))
+        probabilities = torch.softmax(byte_logits.float(), dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        zero = byte_logits.new_zeros(())
+        telemetry = PrimePhaseReadoutTelemetry(
+            zero,
+            zero,
+            zero,
+            byte_logits.float().square().mean().sqrt(),
+            entropy.mean(),
+            zero,
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
+
+
+class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
+    """Use every residual phase as a root-257 circular logit voter."""
+
+    candidate_angles: Tensor
+    candidate_cosine: Tensor
+    candidate_sine: Tensor
+
+    def __init__(self) -> None:
+        super().__init__()
+        angles = root257_ordered_byte_codebook().squeeze(-1)
+        self.register_buffer("candidate_angles", angles, persistent=True)
+        self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
+        self.register_buffer("candidate_sine", torch.sin(angles), persistent=True)
+        self.logit_log_scale = nn.Parameter(
+            torch.tensor(-math.log(RESIDUAL_PHASES), dtype=torch.float32)
+        )
+
+    def forward(self, residual: Phase) -> PrimePhasePrediction:
+        radians = residual.radians
+        if radians.shape[-1] != RESIDUAL_PHASES:
+            raise ValueError("root-257 readout requires all 263 residual phases")
+        cosine_sum = torch.cos(radians).sum(dim=-1)
+        sine_sum = torch.sin(radians).sum(dim=-1)
+        scale = torch.exp(self.logit_log_scale).to(dtype=radians.dtype)
+        byte_logits = scale * (
+            cosine_sum[..., None] * self.candidate_cosine
+            + sine_sum[..., None] * self.candidate_sine
+        )
+        magnitude = torch.sqrt(cosine_sum.float().square() + sine_sum.float().square())
+        coherence = magnitude / RESIDUAL_PHASES
+        probabilities = torch.softmax(byte_logits.float(), dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        telemetry = PrimePhaseReadoutTelemetry(
+            magnitude.mean(),
+            coherence.mean(),
+            (scale.float() * magnitude).mean(),
+            byte_logits.float().square().mean().sqrt(),
+            entropy.mean(),
+            scale.float(),
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
 
 
 class PrimePhaseLanguageModel(nn.Module):
@@ -294,23 +385,37 @@ class PrimePhaseLanguageModel(nn.Module):
     def __init__(
         self,
         matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN,
+        byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS,
+        byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS,
     ) -> None:
         super().__init__()
+        self.byte_input = byte_input
+        self.byte_output = byte_output
+        token_codebook = (
+            centered_orthogonal_bit_byte_codebook()
+            if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
+            else root257_ordered_byte_codebook()
+        )
         self.register_buffer(
             "token_codebook",
-            centered_orthogonal_bit_byte_codebook(),
+            token_codebook,
             persistent=True,
         )
         self.blocks = nn.ModuleList(
             PrimePhaseBlock(index) for index in range(MODEL_LAYERS)
         )
-        self.output = PrimePhaseOutputHead()
+        self.output: PrimePhaseOutputHead | Root257SummedCircularOutputHead
+        if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
+            self.output = PrimePhaseOutputHead()
+        else:
+            self.output = Root257SummedCircularOutputHead()
         for module in self.blocks:
             if not isinstance(module, PrimePhaseBlock):
                 raise TypeError("prime model contains a non-prime block")
             initialize_prime_phase_block(module)
-        nn.init.zeros_(self.output.phase_readout.weight)
-        nn.init.zeros_(self.output.phase_readout.bias)
+        if isinstance(self.output, PrimePhaseOutputHead):
+            nn.init.zeros_(self.output.phase_readout.weight)
+            nn.init.zeros_(self.output.phase_readout.bias)
         replace_linear_matrices_(self, matrix_parameterization)
         self.matrix_parameterization = matrix_parameterization
 
@@ -325,24 +430,27 @@ class PrimePhaseLanguageModel(nn.Module):
             ((tokens >= 0) & (tokens <= 255)).all(),
             "byte tokens must lie in 0..255",
         )
-        bits = self.token_codebook[tokens.to(torch.int64)]
+        byte_code = self.token_codebook[tokens.to(torch.int64)]
         facts = input_facts.phase_lanes().radians.to(
-            device=bits.device, dtype=bits.dtype
+            device=byte_code.device, dtype=byte_code.dtype
         )
         if (
             facts.shape[:-1] != tokens.shape
             or facts.shape[-1] != TOKEN_INPUT_FACT_PHASES
         ):
             raise ValueError("token input facts must provide three aligned phase lanes")
+        if self.byte_input is PrimePhaseByteInput.REPEATED_ROOT257:
+            repeated = byte_code.expand(*tokens.shape, ROOT257_REPEATED_BYTE_PHASES)
+            return Phase(torch.cat((repeated, facts), dim=-1))
         workspace = torch.zeros(
             (
                 *tokens.shape,
                 RESIDUAL_PHASES - BYTE_INPUT_PHASES - TOKEN_INPUT_FACT_PHASES,
             ),
             device=tokens.device,
-            dtype=bits.dtype,
+            dtype=byte_code.dtype,
         )
-        return Phase(torch.cat((bits, facts, workspace), dim=-1))
+        return Phase(torch.cat((byte_code, facts, workspace), dim=-1))
 
     def forward(
         self,

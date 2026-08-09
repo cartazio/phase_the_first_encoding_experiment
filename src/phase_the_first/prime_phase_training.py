@@ -41,10 +41,13 @@ from .phase_scalar_hybrid import (
 from .prime_phase_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
+    PrimePhaseByteInput,
+    PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
 )
 from .prime_phase_pipeline import (
     PinnedBatchSlot,
+    PrimePhaseObjectiveMeasurement,
     PrimePhaseTrainingObjective,
     ProducerFailure,
     ReadyMessage,
@@ -74,6 +77,8 @@ class PrimePhaseTrainingConfig:
     compile_model: bool = True
     matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN
     phase_dtype: str = "float16"
+    byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
+    byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
 
     @property
     def targets_per_update(self) -> int:
@@ -184,7 +189,7 @@ def _evaluate(
                 start, stop, device, _torch_dtype(config.phase_dtype)
             )
             weight = (stop - start) / config.logical_batch_size
-            logical_loss += weight * float(objective(*batch).detach())
+            logical_loss += weight * float(objective(*batch).loss.detach())
         total += logical_loss
     sampler.load_state_dict(sampler_state)
     model.train(was_training)
@@ -228,6 +233,8 @@ def _checkpoint_config(config: PrimePhaseTrainingConfig) -> dict[str, object]:
     """Represent checkpoint configuration using restricted-loader-safe primitives."""
     record = cast(dict[str, object], asdict(config))
     record["matrix_parameterization"] = config.matrix_parameterization.value
+    record["byte_input"] = config.byte_input.value
+    record["byte_output"] = config.byte_output.value
     return record
 
 
@@ -373,9 +380,11 @@ def run(
     phase_dtype = _torch_dtype(config.phase_dtype)
     if phase_dtype is torch.bfloat16 and not torch.cuda.is_bf16_supported():
         raise RuntimeError("bfloat16 training requires CUDA BF16 support")
-    model = PrimePhaseLanguageModel(config.matrix_parameterization).to(
-        device=device, dtype=phase_dtype
-    )
+    model = PrimePhaseLanguageModel(
+        config.matrix_parameterization,
+        config.byte_input,
+        config.byte_output,
+    ).to(device=device, dtype=phase_dtype)
     eager_objective = PrimePhaseTrainingObjective(model)
     training_objective: nn.Module = eager_objective
     if config.compile_model:
@@ -430,6 +439,8 @@ def run(
         "schedule": "fixed",
         "precision": f"{config.phase_dtype}_parameters_compute_and_loss",
         "matrix_parameterization": config.matrix_parameterization.value,
+        "byte_input": config.byte_input.value,
+        "byte_output": config.byte_output.value,
         "chunks": chunk_ranges(config.logical_batch_size, config.physical_cap),
         "training_exposure": exposure._asdict(),
         "device": torch.cuda.get_device_name(),
@@ -505,12 +516,24 @@ def run(
             update_started = time.perf_counter()
             optimizer.zero_grad(set_to_none=True)
             logical_loss = torch.zeros((), device=device, dtype=phase_dtype)
+            readout_metrics = torch.zeros(6, device=device, dtype=torch.float32)
             for start, stop in chunks:
                 batch = slot.device_chunk(start, stop, device, phase_dtype)
-                chunk_loss = cast(Tensor, training_objective(*batch))
+                chunk = cast(PrimePhaseObjectiveMeasurement, training_objective(*batch))
                 weight = (stop - start) / config.logical_batch_size
-                (weight * chunk_loss).backward()
-                logical_loss += weight * chunk_loss.detach()
+                (weight * chunk.loss).backward()
+                logical_loss += weight * chunk.loss.detach()
+                chunk_metrics = torch.stack(
+                    (
+                        chunk.resultant_magnitude,
+                        chunk.normalized_coherence,
+                        chunk.effective_concentration,
+                        chunk.logit_rms,
+                        chunk.entropy,
+                        chunk.logit_scale,
+                    )
+                ).float()
+                readout_metrics += weight * chunk_metrics.detach()
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 model.parameters(), config.grad_clip, error_if_nonfinite=True
             )
@@ -534,6 +557,12 @@ def run(
                 "bpb/train": train_bpb,
                 "optimization/gradient_norm": float(gradient_norm),
                 "optimization/learning_rate": config.learning_rate,
+                "readout/resultant_magnitude": float(readout_metrics[0]),
+                "readout/normalized_coherence": float(readout_metrics[1]),
+                "readout/effective_concentration": float(readout_metrics[2]),
+                "readout/logit_rms": float(readout_metrics[3]),
+                "readout/entropy_nats": float(readout_metrics[4]),
+                "readout/logit_scale": float(readout_metrics[5]),
                 "data/targets_seen": targets_seen,
                 "data/effective_passes": (
                     targets_seen / exposure.sampleable_targets_per_pass
@@ -658,6 +687,16 @@ def arguments() -> argparse.Namespace:
         choices=tuple(item.value for item in MatrixParameterization),
         default=MatrixParameterization.EUCLIDEAN.value,
     )
+    parser.add_argument(
+        "--byte-input",
+        choices=tuple(item.value for item in PrimePhaseByteInput),
+        default=PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS.value,
+    )
+    parser.add_argument(
+        "--byte-output",
+        choices=tuple(item.value for item in PrimePhaseByteOutput),
+        default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
+    )
     return parser.parse_args()
 
 
@@ -675,6 +714,8 @@ def main() -> None:
             cast(str, args.matrix_parameterization)
         ),
         phase_dtype=cast(str, args.phase_dtype),
+        byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
+        byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
     )
     run(
         config,
