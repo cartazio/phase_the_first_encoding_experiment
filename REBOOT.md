@@ -2,6 +2,44 @@
 
 Author: Carter Schonwald
 
+## 2026-08-08 21:42 NYC — First treatment admitted; launch is next
+
+The active branch remains
+`carter/wip/productofmadnese/root257-singleton-summed-circular-logits`.
+Verified model/oracle commit `f6bbb0a` implements the independent root-257 input
+and summed circular output axes. Commit `df9eed8` adds the named
+`learned_raw_inverse_residual` scale law, codebook hashes, atomic experiment
+board, UV-only treatment launcher, UV-active dashboard launcher, and board unit
+tests. The tracked tree was clean after `df9eed8`; generated prepared-input data
+and the uncommitted Haskell oracle package remain deliberately excluded.
+
+The immutable admission is
+[Root-257 Singleton Summed-Circular Treatment Admission](root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
+SHA3-256
+`55098ac6ddb9656f66fc5dc75a735fa1e2b1e487b716a57703066c01b23cc29c`.
+It fixes FP32 compiled Euclidean execution, fixed repeated root-257 input, direct
+all-263-residual summed circular output, learned raw scale initialized `1/263`,
+seed `1847293651`, 10,000 updates, 105,370,000 target bytes, every-step
+telemetry, validation every 25 updates, and logarithmic checkpoints.
+
+All math and implementation gates passed: NumPy maximum error `5.55e-15`, the
+real Cabal/GHC test maximum error `5.44e-15`, safe-thread CPU model smoke, exact
+CUDA readout eager/compiled comparison, and exact 11-block CUDA loss with global
+gradient relative L2 `7.50e-6`. The pinned custom Torch CPU wheel has a proven
+parallel reduction defect (up to exact `32x` duplicate work); the launcher
+therefore records and enforces `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` while
+the model runs on CUDA. Carter explicitly deferred clean/portable Haskell import
+style until after launch.
+
+Immediate continuation: commit this non-treatment admission/archive descendant,
+launch `launchers/launch_productofmadnese_dashboard.py`, then launch
+`launchers/launch_productofmadnese_root257_singleton_summed_circular_logits.py`
+through the pinned `uv run --active --no-sync` environment. Verify the board row
+exists before worker start, the one-step preflight completes and restricted-loads
+its checkpoint, then allow the admitted 10K run to begin. Dashboard target is
+`http://127.0.0.1:6015/`; board target is
+`runs/productofmadnese/experiment_board.json`.
+
 ## 2026-08-08 21:00 NYC — Active product-of-madness continuation
 
 ### Goal

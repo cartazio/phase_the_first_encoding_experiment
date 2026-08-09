@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 — First root-257 singleton treatment admitted
+
+The first named product-grid cell is admitted as a compiled FP32, Euclidean,
+fixed-root-257 singleton treatment: 260 repeated input byte phases plus three
+semantic facts, all 263 final phases voting through direct summed oriented
+circular logits, and a learned raw-resultant positive scale initialized at
+`1/263`. Its measurement run is explicitly 10,000 updates / 105,370,000 target
+bytes with every-update telemetry, validation every 25 updates, and independent
+logarithmic checkpoints. The one-update run remains a gate, never a result.
+
+The exact axes, exposure, numerical evidence, CPU-runtime constraint, preflight
+contract, board schema, paths, and dashboard are fixed in
+[Root-257 Singleton Summed-Circular Treatment Admission](root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
+SHA3-256
+`55098ac6ddb9656f66fc5dc75a735fa1e2b1e487b716a57703066c01b23cc29c`.
+
 ## 2026-08-08 — Product-of-madness treatments are branch-identical
 
 Every admitted product-space treatment has a complete descriptive identity and
