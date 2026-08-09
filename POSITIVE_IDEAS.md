@@ -8,6 +8,28 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-08 23:23:40 NYC — Break exchangeability among circular category voters
+
+The direct positive-mass baseline gives all 263 residual lanes identical readout
+semantics: fixed uniformly spaced byte roots, unit lane trust, one shared
+concentration initialized at one, and the same target-category objective. The
+network's emitted phases are not uniformly or identically initialized—Euclidean
+matrices use Xavier-normal weights and circular offsets are random uniform—but
+the output law remains permutation-symmetric across lanes. This makes a
+coherent chorus an especially easy solution.
+
+The live baseline's early trajectory supports, but does not prove, that failure
+mode: voter coherence moved from `0.46326` at step one to above `0.98` by step
+100 while shared concentration moved only `1.0 -> 1.03085`, and BPB remained
+above seven. Future cells should break readout exchangeability explicitly while
+preserving positive categorical mass: per-lane normalized kernels with seeded
+nonidentical `beta_j`, separately normalized positive trust `alpha_j`, or
+lane-specific projected voter banks. Equal versus symmetry-broken
+initialization is itself an axis; do not initialize new per-lane parameters
+identically and then mislabel the treatment diversified. Avoid a generic
+diversity penalty that forces incorrect disagreement; specialization should be
+expressed as precision, trust/abstention, or distinct learned observations.
+
 ## 2026-08-08 23:19:34 NYC — Per-lane categorical trust and kernel precision
 
 Let each residual readout lane emit its own circular category kernel
