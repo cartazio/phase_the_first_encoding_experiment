@@ -8,6 +8,27 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-09 00:29:38 NYC — Group-valued routing highway around nonlinear compute
+
+Use the group circuit as a structured routing shortcut rather than requiring
+the entire block to be a group action. A group-valued branch transports,
+permutes, or couples named phase registers around the ordinary attention/MLP
+compute branch; the following layer receives both branches and blends the
+routed state back into computation. This is not the existing identity residual:
+the shortcut itself learns where information moves while preserving its group
+law, and it gives the final categorical loss a short gradient path into routing.
+
+For circular state, do not average raw wrapped angles. Either merge tangent
+increments at a shared base phase, use a guarded geodesic interpolation, or
+retain both route and compute observations until the next layer chooses between
+them. The clean boundary treatment uses phase-coded byte bits in the first
+eight input lanes, a direct joint 256-way categorical decoder on the last eight
+output lanes, no learned global output observer, and a small routed register
+that bypasses each MLP. Fixed versus learned routing topology, continuous gate
+parameters, merge law, merge location, and whole-state versus register-only
+routing remain separate axes. This is future design work, not part of the live
+positive-mass run.
+
 ## 2026-08-08 23:27:53 NYC — Coprime clocks rotate ranked voter roles
 
 Break fixed-lane symmetry by assigning each physical voter a deterministic role
