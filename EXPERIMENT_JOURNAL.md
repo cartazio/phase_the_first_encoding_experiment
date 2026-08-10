@@ -89,7 +89,9 @@ head's long-horizon growth: after both fixes a residual ~0.25 remains and
 still grows with steps — the distance-geometry readout approaching a capacity
 ceiling. This is the measured on-ramp for the campaign notes' bigger levers:
 multi-harmonic scores, projected circular voter banks, or a hybrid
-phase-to-linear decode. A phase32 + 3x-codebook stacking arm is queued.
+phase-to-linear decode. The stacking arm landed at 2.8537 (gap +0.2510): the two levers compose,
+optimizer-side treatments are exhausted, and the ~0.25 residual is confirmed
+as the architecture-tier boundary.
 
 ## 2026-08-10 — Live step matching closes the compact tax; horizon exposes a head-side optimizer gap
 
