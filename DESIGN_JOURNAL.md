@@ -7,6 +7,176 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-09 00:56:19 NYC — Circle input keeps the historical Phase decoder exact
+
+The admitted input-isolation cell uses the ordered 256 byte points at roots 1
+through 256 of the order-257 circle, repeated across the 260 mutable input
+lanes, while retaining the historical basic Phase output law unchanged. That
+output law is the learned `526 -> 8` observer over sine/cosine of all 263 final
+phases, followed by fixed centered orthogonal projective byte arrangements,
+the joint norm of eight projective-ray distances, and one 256-way categorical
+loss with logits `-4 * distance`.
+
+“Historical” includes Xavier-normal observer weights with gain `sqrt(2)` and a
+zero bias. The direct-last-eight categorical head remains a distinct future
+treatment. Full identity, CUDA parity, and the runtime admission boundary are
+in [the treatment admission](notes/root257_repeated_input_historical_projective_admission_v1_20260809T005619NYC_899f9cd982e8.md),
+SHA3-256
+`899f9cd982e8943569e3c41a518d7d4fb6ebd053d757d5537ce811bb1141c770`.
+
+## 2026-08-08 23:34:55 NYC — Next cell isolates repeated root-257 input
+
+After both direct circular output laws converged toward the same exchangeable
+one-harmonic chorus, the next information-gaining singleton cell keeps the
+repeated fixed root-257 input but restores the established learned
+`526 -> 8` projective-bit output head. This is the `I1×O0` input-isolation
+control: it tests root-257 input/attention geometry without requiring direct
+residual voters to remain multimodal.
+
+The dedicated branch is
+`carter/wip/productofmadnese/root257-singleton-repeated-input-learned-projective-output`.
+Its board identity names the projective codebook, learned observation,
+eight-ray joint distance, fixed four-logits-per-radian scale, and the fact that
+the schema's root-257 scale argument does not apply. Preparation is not
+admission: full-model FP32 CUDA eager/compiled agreement and a one-step
+preflight remain mandatory after the live GPU run releases the device.
+
+## 2026-08-08 23:27 NYC — Aligned positive voters collapse exactly to one harmonic
+
+The direct positive-mass decoder is richer than a summed cosine only while its
+263 voters retain distinct modes. If all voter phases align, its
+`logmeanexp_j(kappa*cos(phi_j-theta_x))` reduces exactly to one oriented cosine
+with concentration `kappa`; the retired summed-cosine decoder has the same
+family with effective concentration `scale*263`. Equal trust, one shared
+concentration, common roots, and one common target make that chorus an easy
+permutation-symmetric solution even though the backbone weights themselves are
+not initialized identically.
+
+The exact limit, entity separation, full equal-step table through step 275, and
+later-cell consequences are preserved in
+[Exchangeable Positive Circular Voters Collapse Back to One Harmonic](notes/root257_positive_mass_exchangeable_chorus_analysis_v1_20260808T232527NYC_982c4e244bbf.md),
+SHA3-256
+`982c4e244bbf910960aaa6f0260c6d14fa1f5d0e5ac8eb261c7523967047926c`.
+Per-lane trust/precision is not automatically a fix: its parameterization and
+initialization must actually break exchangeability.
+
+## 2026-08-08 23:12 NYC — Category mass remains categorical through sampling
+
+Each of the 263 residual readouts first emits a complete 256-category distance-
+mass vector `m_j(x)`. The direct-mass cell combines these vectors pointwise as
+`C(x)=sum_j m_j(x)` and normalizes only afterward:
+`p(x)=C(x)/sum_y C(y)`. It never averages readout phases and decodes a midpoint.
+Multiple modes remain multiple categorical alternatives until sampling; greedy
+decoding selects their maximum. Nearby clusters can still merge when the
+distance kernel is too broad, which is a kernel-concentration effect.
+
+The implementation's centered `logmeanexp` logits are exactly the stable log of
+that normalized accumulated mass; division by the fixed voter count cancels.
+Direct normalization of `C` and `softmax(beta*C)` are distinct combination-law
+cells and must retain separate branches and runs. The later double-nested design
+remains outside this grid. Full equations, independent axes, and the preserved
+interrupted-preflight facts are in
+[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+SHA3-256
+`95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
+
+## 2026-08-08 23:00 NYC — Positive circular mass preserves multiple voter modes
+
+The next circular decoder converts each final residual phase's oriented cosine
+affinity into full-support positive mass before aggregating voters:
+`w_j(x)=exp(kappa*cos(phi_j-theta_x))`, then `p(x)` is globally normalized
+`sum_j w_j(x)`. This is a circular radial kernel because
+`exp(kappa*cos(delta))` is proportional to
+`exp(-kappa*d_chord(delta)^2/2)`. Unlike the retired signed-score sum, opposing
+or multimodal voters cannot destructively erase one another before category
+decoding; all voter/candidate affinities retain nonzero signed cross-entropy
+feedback.
+
+The admitted concentration is one learned positive global `kappa`, initialized
+at one and excluded from weight decay. Global positive-mass normalization,
+per-voter equal-soft-ballot normalization, and exact two-neighbor barycentric
+votes are distinct aggregation/kernel cells. The last has local support and is
+not silently substituted for this full-support treatment. Exact scope, runtime,
+proofs, and gates are fixed in
+[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md),
+SHA3-256
+`52199fced424f74f00185281be1127f58c302ef42e877869e7ba71ada30bcc96`.
+
+## 2026-08-08 22:38 NYC — Direct summed circular output is rank two
+
+The active direct summed-cosine output head factors exactly through one complex
+resultant: all 256 logits and their backward error depend on only two aggregate
+coordinates. Repeating 263 direct output voters therefore increases coherent
+amplitude but does not create independent categorical feedback channels. This
+fact applies to the current summed-logit output cell; it does not invalidate
+root-257 input geometry or other circular readouts. The proof and equal-step
+comparison are preserved in
+[Direct First-Harmonic Root-257 Readout Has a Two-Coordinate Error Channel](notes/root257_direct_readout_rank_two_analysis_v1_20260808T2217NYC_2ecc3248adf0.md),
+SHA3-256
+`2ecc3248adf00a222847eeca1403911e6dd27f19d60957c578a41472337896cd`.
+
+The measured diagonal cell was terminated at step 2,918 after remaining far
+worse than the learned projective decoder. Retire this direct summed-cosine
+decoder as an underperforming cell; do not infer that repeated root-257 input is
+dead until the input-isolation cell runs with the established decoder.
+
+Carter's later double-nested/double-parallel amplification idea is explicitly
+outside the currently planned grid. It is not an alias for accumulated positive
+votes, projected circular voter banks, multiple output harmonics, or the active
+diagonal treatment. Walk the stamped grid first; specify the double-nested
+architecture separately later.
+
+## 2026-08-08 — First root-257 singleton treatment admitted
+
+The first named product-grid cell is admitted as a compiled FP32, Euclidean,
+fixed-root-257 singleton treatment: 260 repeated input byte phases plus three
+semantic facts, all 263 final phases voting through direct summed oriented
+circular logits, and a learned raw-resultant positive scale initialized at
+`1/263`. Its measurement run is explicitly 10,000 updates / 105,370,000 target
+bytes with every-update telemetry, validation every 25 updates, and independent
+logarithmic checkpoints. The one-update run remains a gate, never a result.
+
+The exact axes, exposure, numerical evidence, CPU-runtime constraint, preflight
+contract, board schema, paths, and dashboard are fixed in
+[Root-257 Singleton Summed-Circular Treatment Admission](root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
+SHA3-256
+`55098ac6ddb9656f66fc5dc75a735fa1e2b1e487b716a57703066c01b23cc29c`.
+
+## 2026-08-08 — Product-of-madness treatments are branch-identical
+
+Every admitted product-space treatment has a complete descriptive identity and
+exactly one branch under `carter/wip/productofmadnese/`. Grid sizes and update
+counts are planning values until an individual treatment record fixes them;
+causal-axis changes create new treatments rather than inheriting unnamed
+launcher defaults. The stamped governing correction is
+[Product-of-Madness Treatment Identity and Branch Law](productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
+
+## 2026-08-08 — Root-257 byte circles and semantic-class-run product space
+
+The accepted byte coordinate uses roots 1 through 256 of the 257 roots of unity;
+root 0 is the typed null/nope/padding state. The initial singleton treatment
+repeats the byte root across mutable residual phases, uses the same coordinate
+for oriented circular output votes, sums every candidate's residual votes, and
+then applies an ordinary 256-way softmax. Projective output remains a lossy
+diagnostic because it identifies antipodes.
+
+Singleton segmentation, class-run packing, width/order representation,
+structured parallel per-byte output, holistic run distance, fact layout, vote
+scaling, and residual use are independent axes. Their controlled panels, branch
+topology, verification gates, and unresolved choices are recorded in the fully
+stamped root design:
+[Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
+Summed circular logits, normalized accumulated positive votes, scale laws, and
+singleton/run output units remain independent experimental cells rather than a
+single prematurely selected readout; the explicit matrix and per-cell branches
+are in the stamped
+[Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md).
+Input and output encodings are independent axes; fixed versus learned root
+locations, shared versus untied geometry, exact resultant computation, the
+bounded 16-to-32-cell factorial, 10,000-update admission rule, and coherence
+telemetry are specified in
+[Root-257 Input/Output Axes and Exact Resultant Law](root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
+
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 
 Model experiments should not independently implement provenance, measurement

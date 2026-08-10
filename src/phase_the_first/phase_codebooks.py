@@ -14,6 +14,7 @@ from .byte_language_model import binary_phase_targets, fixed_bit_targets
 from .geometry import Phase, retract_phase
 
 PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
+ROOT257_ORDER = 257
 
 
 def quarter_turn_set_bit_phases() -> Tensor:
@@ -53,6 +54,12 @@ def centered_orthogonal_bit_byte_codebook() -> Tensor:
     """Encode byte bits as symmetric rays at minus/plus one eighth turn."""
     zero, one = centered_orthogonal_bit_phases()
     return binary_phase_targets(torch.arange(256, dtype=torch.int64), zero, one)
+
+
+def root257_ordered_byte_codebook() -> Tensor:
+    """Map bytes 0..255 to roots 1..256 while reserving root zero as null."""
+    byte_roots = torch.arange(1, ROOT257_ORDER, dtype=torch.float32)
+    return math.tau * byte_roots[:, None] / ROOT257_ORDER
 
 
 def coprime_residue_byte_codebook() -> Tensor:

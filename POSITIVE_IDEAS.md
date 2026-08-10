@@ -8,6 +8,113 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-09 00:35:10 NYC — Fast-scrambling router, not lane consensus
+
+Treat structured routing as a fast-mixing problem: local neighbor updates have
+long commute times, while an expander-like or butterfly schedule can give every
+routed lane global influence in logarithmic depth. Preserve identities while
+transporting them. Reversible pairwise group couplers and permutations should
+scramble support without averaging values into another coherent chorus. A
+particularly concrete layout uses a 256-lane routed subregister with an exact
+eight-stage butterfly and keeps the remaining seven lanes as named facts,
+controls, or auxiliary registers; a deterministic sequence of sparse matchings
+is an alternative when all 263 lanes participate.
+
+Two notions of slow mixing must remain separate. The live positive-mass run
+shows slow optimization escape from an exchangeable voter chorus; a fast
+routing graph addresses architectural information propagation but does not by
+itself break that parameter symmetry. The treatment therefore needs both a
+large-gap routing topology and nonexchangeable roles or observations. Admission
+should measure routing-graph spectral gap or diameter, layerwise Jacobian
+support growth, lane-to-output Jacobian rank/singular values, voter coherence,
+and gradient reach to the input register. This is a future routing treatment,
+not a reinterpretation of the live run.
+
+## 2026-08-09 00:29:38 NYC — Group-valued routing highway around nonlinear compute
+
+Use the group circuit as a structured routing shortcut rather than requiring
+the entire block to be a group action. A group-valued branch transports,
+permutes, or couples named phase registers around the ordinary attention/MLP
+compute branch; the following layer receives both branches and blends the
+routed state back into computation. This is not the existing identity residual:
+the shortcut itself learns where information moves while preserving its group
+law, and it gives the final categorical loss a short gradient path into routing.
+
+For circular state, do not average raw wrapped angles. Either merge tangent
+increments at a shared base phase, use a guarded geodesic interpolation, or
+retain both route and compute observations until the next layer chooses between
+them. The clean boundary treatment uses phase-coded byte bits in the first
+eight input lanes, a direct joint 256-way categorical decoder on the last eight
+output lanes, no learned global output observer, and a small routed register
+that bypasses each MLP. Fixed versus learned routing topology, continuous gate
+parameters, merge law, merge location, and whole-state versus register-only
+routing remain separate axes. This is future design work, not part of the live
+positive-mass run.
+
+## 2026-08-08 23:27:53 NYC — Coprime clocks rotate ranked voter roles
+
+Break fixed-lane symmetry by assigning each physical voter a deterministic role
+that cycles with context position and, if intermediate readouts exist, inference
+depth. A simple schedule is `r(j,l,t)=(j+a*l+b*t) mod K`; paired mod-3 and mod-7
+clocks give 21 recurrent role states without permanently making one lane the
+first or loudest voter. Context size/position and layer depth are separate clock
+axes and must not be silently identified.
+
+Two meanings of "rank position" remain distinct. Candidate-rank roles mean
+first-choice, second-choice, and later categorical alternatives, but ordinary
+single-target cross-entropy directly labels only the winning byte; lower ranks
+need an explicit list/set or latent-assignment law. Future-position roles mean
+predicting bytes at `t+1`, `t+2`, and later offsets; those roles have direct
+training labels, the offset-one ballot decides the next byte, and deeper ballots
+can serve auxiliary or speculative prediction.
+
+Clocking alone is a gauge/no-op if it only permutes identical voters and then
+undoes that permutation before summing. A real treatment must attach material
+role differences—role-specific learned observations, horizons, trust
+`alpha_r`, precision `beta_r`, or abstention—and prove that its schedule changes
+the executed gradient law. Candidate rank, future offset, context clock,
+depth clock, modulus, and role parameterization are independent axes. This is a
+future design, not part of the live positive-mass baseline.
+
+## 2026-08-08 23:23:40 NYC — Break exchangeability among circular category voters
+
+The direct positive-mass baseline gives all 263 residual lanes identical readout
+semantics: fixed uniformly spaced byte roots, unit lane trust, one shared
+concentration initialized at one, and the same target-category objective. The
+network's emitted phases are not uniformly or identically initialized—Euclidean
+matrices use Xavier-normal weights and circular offsets are random uniform—but
+the output law remains permutation-symmetric across lanes. This makes a
+coherent chorus an especially easy solution.
+
+The live baseline's early trajectory supports, but does not prove, that failure
+mode: voter coherence moved from `0.46326` at step one to above `0.98` by step
+100 while shared concentration moved only `1.0 -> 1.03085`, and BPB remained
+above seven. Future cells should break readout exchangeability explicitly while
+preserving positive categorical mass: per-lane normalized kernels with seeded
+nonidentical `beta_j`, separately normalized positive trust `alpha_j`, or
+lane-specific projected voter banks. Equal versus symmetry-broken
+initialization is itself an axis; do not initialize new per-lane parameters
+identically and then mislabel the treatment diversified. Avoid a generic
+diversity penalty that forces incorrect disagreement; specialization should be
+expressed as precision, trust/abstention, or distinct learned observations.
+
+## 2026-08-08 23:19:34 NYC — Per-lane categorical trust and kernel precision
+
+Let each residual readout lane emit its own circular category kernel
+`m_j(x)=alpha_j*K_beta_j(d(phi_j,theta_x))`. Here positive `alpha_j` is the
+lane's relative vote strength or trust, while positive `beta_j` is its
+selectivity or inverse bandwidth. This is a later treatment axis, not the live
+equal-trust/shared-concentration baseline.
+
+To keep the two meanings identifiable, normalize each lane's kernel before
+combination: `q_j(x)=softmax_x(beta_j*cos(phi_j-theta_x))`, then
+`C(x)=sum_j alpha_j*q_j(x)` and normalize `C` categorically. Otherwise changing
+`beta_j` changes both sharpness and total emitted mass. Only relative
+`alpha_j` values survive final normalization, so parameterize or constrain them
+accordingly—for example, a softmax over lane trust or positive weights with
+mean one. Preserve shared versus per-lane concentration, fixed versus learned
+trust, and the final category-mass combination law as separate grid axes.
+
 ## 2026-08-07 — Minibatch-level document-coordinate dropout
 
 On a configured fraction of training minibatches, replace the entire available

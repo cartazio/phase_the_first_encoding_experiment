@@ -1,0 +1,144 @@
+"""Restricted-loader regression tests for PrimePhase checkpoints.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+
+from phase_the_first.compact_matrix import MatrixParameterization
+from phase_the_first.prime_phase_language_model import (
+    PrimePhaseByteInput,
+    PrimePhaseByteOutput,
+    PrimePhaseLanguageModel,
+    PrimePhaseOutputHead,
+    PrimePhaseProjectiveReadoutInitialization,
+    PrimePhaseRoot257ScaleLaw,
+    Root257AccumulatedPositiveCircularVoteOutputHead,
+    Root257SummedCircularOutputHead,
+    initialize_projective_readout_,
+)
+from phase_the_first.prime_phase_training import (
+    PrimePhaseTrainingConfig,
+    checkpoint_config_record,
+    output_byte_codebook,
+)
+
+
+class PrimePhaseCheckpointTests(unittest.TestCase):
+    def test_projective_readout_initialization_laws_are_distinct(self) -> None:
+        zero = PrimePhaseOutputHead()
+        initialize_projective_readout_(
+            zero,
+            PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO,
+        )
+        self.assertEqual(int(torch.count_nonzero(zero.phase_readout.weight)), 0)
+        self.assertEqual(int(torch.count_nonzero(zero.phase_readout.bias)), 0)
+
+        torch.manual_seed(0xC0FFEE)
+        historical = PrimePhaseOutputHead()
+        initialize_projective_readout_(
+            historical,
+            PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2,
+        )
+        self.assertGreater(int(torch.count_nonzero(historical.phase_readout.weight)), 0)
+        self.assertEqual(int(torch.count_nonzero(historical.phase_readout.bias)), 0)
+
+    def test_model_records_selected_projective_initialization(self) -> None:
+        model = PrimePhaseLanguageModel(
+            projective_readout_initialization=(
+                PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
+            )
+        )
+        self.assertEqual(
+            model.projective_readout_initialization,
+            PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2,
+        )
+        assert isinstance(model.output, PrimePhaseOutputHead)
+        self.assertGreater(
+            int(torch.count_nonzero(model.output.phase_readout.weight)), 0
+        )
+
+    def test_every_output_head_exposes_exact_candidate_codebook(self) -> None:
+        projective = output_byte_codebook(PrimePhaseOutputHead())
+        summed = output_byte_codebook(Root257SummedCircularOutputHead())
+        positive = output_byte_codebook(
+            Root257AccumulatedPositiveCircularVoteOutputHead()
+        )
+
+        self.assertEqual(tuple(projective.shape), (256, 8))
+        self.assertEqual(tuple(summed.shape), (256,))
+        self.assertEqual(tuple(positive.shape), (256,))
+        torch.testing.assert_close(summed, positive, rtol=0.0, atol=0.0)
+
+    def test_training_config_has_no_pickle_globals(self) -> None:
+        config = PrimePhaseTrainingConfig(
+            steps=1,
+            matrix_parameterization=MatrixParameterization.EUCLIDEAN,
+            phase_dtype="float32",
+            byte_input=PrimePhaseByteInput.REPEATED_ROOT257,
+            byte_output=PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS,
+            root257_scale_law=(PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL),
+        )
+        config_record = checkpoint_config_record(config)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "checkpoint.pt"
+            torch.save(
+                {
+                    "config": config_record,
+                    "metadata": {"config": config_record},
+                    "step": 1,
+                },
+                checkpoint,
+            )
+
+            self.assertEqual(
+                torch.serialization.get_unsafe_globals_in_checkpoint(checkpoint), []
+            )
+            payload = torch.load(checkpoint, weights_only=True)
+
+        self.assertEqual(payload["config"]["matrix_parameterization"], "euclidean")
+        self.assertEqual(payload["config"]["byte_input"], "repeated_root257")
+        self.assertEqual(
+            payload["config"]["byte_output"], "summed_root257_circular_logits"
+        )
+
+    def test_positive_vote_config_has_no_pickle_globals(self) -> None:
+        config = PrimePhaseTrainingConfig(
+            steps=1,
+            matrix_parameterization=MatrixParameterization.EUCLIDEAN,
+            phase_dtype="float32",
+            byte_input=PrimePhaseByteInput.REPEATED_ROOT257,
+            byte_output=(
+                PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
+            ),
+            root257_scale_law=(PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION),
+        )
+        config_record = checkpoint_config_record(config)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "positive-votes.pt"
+            torch.save({"config": config_record, "step": 1}, checkpoint)
+            self.assertEqual(
+                torch.serialization.get_unsafe_globals_in_checkpoint(checkpoint), []
+            )
+            payload = torch.load(checkpoint, weights_only=True)
+
+        self.assertEqual(
+            payload["config"]["byte_output"],
+            "accumulated_positive_root257_circular_votes",
+        )
+        self.assertEqual(
+            payload["config"]["root257_scale_law"],
+            "learned_unit_concentration",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

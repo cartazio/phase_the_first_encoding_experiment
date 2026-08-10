@@ -6,6 +6,7 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import torch
 import torch.nn.functional as F
@@ -56,9 +57,29 @@ class PrimePhaseTrainingObjective(torch.nn.Module):
         targets: Tensor,
         facts: TokenInputFacts,
         context: LayerSequencePosition,
-    ) -> Tensor:
+    ) -> PrimePhaseObjectiveMeasurement:
         prediction = self.model(tokens, facts, context)
-        return F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
+        loss = F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
+        telemetry = prediction.readout
+        return PrimePhaseObjectiveMeasurement(
+            loss,
+            telemetry.resultant_magnitude,
+            telemetry.normalized_coherence,
+            telemetry.effective_concentration,
+            telemetry.logit_rms,
+            telemetry.entropy,
+            telemetry.logit_scale,
+        )
+
+
+class PrimePhaseObjectiveMeasurement(NamedTuple):
+    loss: Tensor
+    resultant_magnitude: Tensor
+    normalized_coherence: Tensor
+    effective_concentration: Tensor
+    logit_rms: Tensor
+    entropy: Tensor
+    logit_scale: Tensor
 
 
 class PinnedBatchSlot:
@@ -123,7 +144,9 @@ class PinnedBatchSlot:
         return copied(self.tokens), copied(self.targets), facts, context
 
 
-def chunk_ranges(logical_batch_size: int, physical_cap: int) -> tuple[tuple[int, int], ...]:
+def chunk_ranges(
+    logical_batch_size: int, physical_cap: int
+) -> tuple[tuple[int, int], ...]:
     """Partition a logical batch into deterministic physical microbatches."""
     if not 1 <= physical_cap <= logical_batch_size:
         raise ValueError("physical cap must lie inside the logical batch")

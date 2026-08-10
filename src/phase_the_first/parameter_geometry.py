@@ -23,6 +23,10 @@ class CircularMatrixParameterModule(nn.Module):
     """Marker for linear maps whose matrix entries are circular coordinates."""
 
 
+class LogPositiveScalarGainParameterModule(nn.Module):
+    """Marker for direct parameters that log-parameterize positive scalar gains."""
+
+
 class CircularPhaseOffsets(PhaseAngleParameterModule):
     """A tensor of learned offsets on a product of circles."""
 

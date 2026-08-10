@@ -30,6 +30,7 @@ from .corpus_sampling import (
     exposure_budget,
     map_corpus,
 )
+from .packing import tensor_content_hash
 from .phase_scalar_hybrid import (
     checkpoint_provenance,
     file_sha3_256,
@@ -41,10 +42,18 @@ from .phase_scalar_hybrid import (
 from .prime_phase_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
+    PrimePhaseByteInput,
+    PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
+    PrimePhaseOutputHead,
+    PrimePhaseProjectiveReadoutInitialization,
+    PrimePhaseRoot257ScaleLaw,
+    Root257AccumulatedPositiveCircularVoteOutputHead,
+    Root257SummedCircularOutputHead,
 )
 from .prime_phase_pipeline import (
     PinnedBatchSlot,
+    PrimePhaseObjectiveMeasurement,
     PrimePhaseTrainingObjective,
     ProducerFailure,
     ReadyMessage,
@@ -74,6 +83,14 @@ class PrimePhaseTrainingConfig:
     compile_model: bool = True
     matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN
     phase_dtype: str = "float16"
+    byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
+    byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
+    root257_scale_law: PrimePhaseRoot257ScaleLaw = (
+        PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+    )
+    projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
+        PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+    )
 
     @property
     def targets_per_update(self) -> int:
@@ -93,6 +110,27 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         raise ValueError("validation settings must be positive")
     if config.phase_dtype not in {"float16", "bfloat16", "float32"}:
         raise ValueError("phase dtype must be float16, bfloat16, or float32")
+    if (
+        config.byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS
+        and config.root257_scale_law
+        is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+    ):
+        raise ValueError("summed root-257 logits require inverse-residual scale")
+    if (
+        config.byte_output
+        is PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
+        and config.root257_scale_law
+        is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+    ):
+        raise ValueError("positive root-257 votes require unit concentration")
+    if (
+        config.byte_output is not PrimePhaseByteOutput.PROJECTIVE_BITS
+        and config.projective_readout_initialization
+        is not PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+    ):
+        raise ValueError(
+            "historical projective initialization requires projective byte output"
+        )
 
 
 def _torch_dtype(name: str) -> torch.dtype:
@@ -101,6 +139,21 @@ def _torch_dtype(name: str) -> torch.dtype:
         "bfloat16": torch.bfloat16,
         "float32": torch.float32,
     }[name]
+
+
+def output_byte_codebook(output: nn.Module) -> Tensor:
+    """Return the exact candidate table used by any PrimePhase byte head."""
+    if isinstance(output, PrimePhaseOutputHead):
+        return output.byte_arrangements
+    if isinstance(
+        output,
+        (
+            Root257SummedCircularOutputHead,
+            Root257AccumulatedPositiveCircularVoteOutputHead,
+        ),
+    ):
+        return output.candidate_angles
+    raise TypeError(f"unsupported PrimePhase byte output head: {type(output)!r}")
 
 
 def _file_sha3(path: Path) -> str:
@@ -184,7 +237,7 @@ def _evaluate(
                 start, stop, device, _torch_dtype(config.phase_dtype)
             )
             weight = (stop - start) / config.logical_batch_size
-            logical_loss += weight * float(objective(*batch).detach())
+            logical_loss += weight * float(objective(*batch).loss.detach())
         total += logical_loss
     sampler.load_state_dict(sampler_state)
     model.train(was_training)
@@ -206,7 +259,7 @@ def _save_checkpoint(
         {
             "architecture_key": ARCHITECTURE_KEY,
             "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
-            "config": _checkpoint_config(config),
+            "config": checkpoint_config_record(config),
             "metadata": metadata,
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
@@ -224,10 +277,16 @@ def _save_checkpoint(
 PythonRandomState = tuple[int, tuple[int, ...], float | None]
 
 
-def _checkpoint_config(config: PrimePhaseTrainingConfig) -> dict[str, object]:
+def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, object]:
     """Represent checkpoint configuration using restricted-loader-safe primitives."""
     record = cast(dict[str, object], asdict(config))
     record["matrix_parameterization"] = config.matrix_parameterization.value
+    record["byte_input"] = config.byte_input.value
+    record["byte_output"] = config.byte_output.value
+    record["root257_scale_law"] = config.root257_scale_law.value
+    record["projective_readout_initialization"] = (
+        config.projective_readout_initialization.value
+    )
     return record
 
 
@@ -248,7 +307,7 @@ def _restore_checkpoint(
         raise ValueError("resume checkpoint architecture schema differs")
 
     saved_config = cast(dict[str, object], payload["config"])
-    for key, value in _checkpoint_config(config).items():
+    for key, value in checkpoint_config_record(config).items():
         if key != "steps" and saved_config.get(key) != value:
             raise ValueError(f"resume configuration differs at {key}")
     start_step = cast(int, payload["step"])
@@ -373,9 +432,13 @@ def run(
     phase_dtype = _torch_dtype(config.phase_dtype)
     if phase_dtype is torch.bfloat16 and not torch.cuda.is_bf16_supported():
         raise RuntimeError("bfloat16 training requires CUDA BF16 support")
-    model = PrimePhaseLanguageModel(config.matrix_parameterization).to(
-        device=device, dtype=phase_dtype
-    )
+    model = PrimePhaseLanguageModel(
+        matrix_parameterization=config.matrix_parameterization,
+        byte_input=config.byte_input,
+        byte_output=config.byte_output,
+        root257_scale_law=config.root257_scale_law,
+        projective_readout_initialization=(config.projective_readout_initialization),
+    ).to(device=device, dtype=phase_dtype)
     eager_objective = PrimePhaseTrainingObjective(model)
     training_objective: nn.Module = eager_objective
     if config.compile_model:
@@ -416,7 +479,10 @@ def run(
         "event": "start",
         "architecture_key": ARCHITECTURE_KEY,
         "architecture_schema_version": ARCHITECTURE_SCHEMA_VERSION,
-        "config": asdict(config),
+        # Keep the journal/checkpoint metadata representation restricted-loader
+        # safe.  The enum members are str subclasses and therefore serialize to
+        # JSON without complaint, but pickle still records their Python globals.
+        "config": checkpoint_config_record(config),
         "corpus_content_hash": packed.sha3_256,
         "corpus_content_hash_source": packed.sha3_256_source,
         "spans_content_hash": file_sha3_256(spans_path),
@@ -430,11 +496,28 @@ def run(
         "schedule": "fixed",
         "precision": f"{config.phase_dtype}_parameters_compute_and_loss",
         "matrix_parameterization": config.matrix_parameterization.value,
+        "byte_input": config.byte_input.value,
+        "byte_output": config.byte_output.value,
+        "root257_scale_law": config.root257_scale_law.value,
+        "projective_readout_initialization": (
+            config.projective_readout_initialization.value
+        ),
+        "input_byte_codebook": {
+            "sha3_256": tensor_content_hash(model.token_codebook),
+            "shape": list(model.token_codebook.shape),
+            "dtype": str(model.token_codebook.dtype),
+        },
         "chunks": chunk_ranges(config.logical_batch_size, config.physical_cap),
         "training_exposure": exposure._asdict(),
         "device": torch.cuda.get_device_name(),
         "runner_source_sha3_256": file_sha3_256(Path(__file__)),
         **provenance.payload(),
+    }
+    output_codebook = output_byte_codebook(model.output)
+    metadata["output_byte_codebook"] = {
+        "sha3_256": tensor_content_hash(output_codebook),
+        "shape": list(output_codebook.shape),
+        "dtype": str(output_codebook.dtype),
     }
     if resume_path is not None:
         assert resumed_metadata is not None
@@ -505,12 +588,24 @@ def run(
             update_started = time.perf_counter()
             optimizer.zero_grad(set_to_none=True)
             logical_loss = torch.zeros((), device=device, dtype=phase_dtype)
+            readout_metrics = torch.zeros(6, device=device, dtype=torch.float32)
             for start, stop in chunks:
                 batch = slot.device_chunk(start, stop, device, phase_dtype)
-                chunk_loss = cast(Tensor, training_objective(*batch))
+                chunk = cast(PrimePhaseObjectiveMeasurement, training_objective(*batch))
                 weight = (stop - start) / config.logical_batch_size
-                (weight * chunk_loss).backward()
-                logical_loss += weight * chunk_loss.detach()
+                (weight * chunk.loss).backward()
+                logical_loss += weight * chunk.loss.detach()
+                chunk_metrics = torch.stack(
+                    (
+                        chunk.resultant_magnitude,
+                        chunk.normalized_coherence,
+                        chunk.effective_concentration,
+                        chunk.logit_rms,
+                        chunk.entropy,
+                        chunk.logit_scale,
+                    )
+                ).float()
+                readout_metrics += weight * chunk_metrics.detach()
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 model.parameters(), config.grad_clip, error_if_nonfinite=True
             )
@@ -534,6 +629,12 @@ def run(
                 "bpb/train": train_bpb,
                 "optimization/gradient_norm": float(gradient_norm),
                 "optimization/learning_rate": config.learning_rate,
+                "readout/resultant_magnitude": float(readout_metrics[0]),
+                "readout/normalized_coherence": float(readout_metrics[1]),
+                "readout/effective_concentration": float(readout_metrics[2]),
+                "readout/logit_rms": float(readout_metrics[3]),
+                "readout/entropy_nats": float(readout_metrics[4]),
+                "readout/logit_scale": float(readout_metrics[5]),
                 "data/targets_seen": targets_seen,
                 "data/effective_passes": (
                     targets_seen / exposure.sampleable_targets_per_pass
@@ -658,6 +759,26 @@ def arguments() -> argparse.Namespace:
         choices=tuple(item.value for item in MatrixParameterization),
         default=MatrixParameterization.EUCLIDEAN.value,
     )
+    parser.add_argument(
+        "--byte-input",
+        choices=tuple(item.value for item in PrimePhaseByteInput),
+        default=PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS.value,
+    )
+    parser.add_argument(
+        "--byte-output",
+        choices=tuple(item.value for item in PrimePhaseByteOutput),
+        default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
+    )
+    parser.add_argument(
+        "--root257-scale-law",
+        choices=tuple(item.value for item in PrimePhaseRoot257ScaleLaw),
+        default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
+    )
+    parser.add_argument(
+        "--projective-readout-initialization",
+        choices=tuple(item.value for item in PrimePhaseProjectiveReadoutInitialization),
+        default=(PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO.value),
+    )
     return parser.parse_args()
 
 
@@ -675,6 +796,12 @@ def main() -> None:
             cast(str, args.matrix_parameterization)
         ),
         phase_dtype=cast(str, args.phase_dtype),
+        byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
+        byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
+        root257_scale_law=PrimePhaseRoot257ScaleLaw(cast(str, args.root257_scale_law)),
+        projective_readout_initialization=PrimePhaseProjectiveReadoutInitialization(
+            cast(str, args.projective_readout_initialization)
+        ),
     )
     run(
         config,

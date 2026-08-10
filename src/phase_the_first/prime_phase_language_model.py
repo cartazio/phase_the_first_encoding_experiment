@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from enum import Enum
 from typing import NamedTuple, cast
 
 import torch
@@ -31,8 +32,15 @@ from .compact_matrix import (
     replace_linear_matrices_,
 )
 from .geometry import Phase, retract_phase
-from .parameter_geometry import CircularPhaseOffsets, CompactSignedAmplitudes
-from .phase_codebooks import centered_orthogonal_bit_byte_codebook
+from .parameter_geometry import (
+    CircularPhaseOffsets,
+    CompactSignedAmplitudes,
+    LogPositiveScalarGainParameterModule,
+)
+from .phase_codebooks import (
+    centered_orthogonal_bit_byte_codebook,
+    root257_ordered_byte_codebook,
+)
 from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
 from .semantic_coordinates import (
     LayerSequencePosition,
@@ -47,6 +55,38 @@ BYTE_INPUT_PHASES = 8
 BYTE_OUTPUT_PHASES = 8
 TOKEN_INPUT_FACT_PHASES = 3
 BYTE_DISTANCE_LOGITS_PER_RADIAN = 4.0
+ROOT257_REPEATED_BYTE_PHASES = RESIDUAL_PHASES - TOKEN_INPUT_FACT_PHASES
+
+
+class PrimePhaseByteInput(str, Enum):
+    """Named byte-identity initialization treatments."""
+
+    CENTERED_ORTHOGONAL_BITS = "centered_orthogonal_bits"
+    REPEATED_ROOT257 = "repeated_root257"
+
+
+class PrimePhaseByteOutput(str, Enum):
+    """Named byte categorical readout treatments."""
+
+    PROJECTIVE_BITS = "projective_bits"
+    SUMMED_ROOT257_CIRCULAR_LOGITS = "summed_root257_circular_logits"
+    ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES = (
+        "accumulated_positive_root257_circular_votes"
+    )
+
+
+class PrimePhaseProjectiveReadoutInitialization(str, Enum):
+    """Named initialization laws for the learned projective byte observer."""
+
+    UNIFORM_LOGITS_ZERO = "uniform_logits_zero"
+    HISTORICAL_XAVIER_NORMAL_SQRT2 = "historical_xavier_normal_sqrt2"
+
+
+class PrimePhaseRoot257ScaleLaw(str, Enum):
+    """Named scale parameterizations for root-257 circular candidate logits."""
+
+    LEARNED_RAW_INVERSE_RESIDUAL = "learned_raw_inverse_residual"
+    LEARNED_UNIT_CONCENTRATION = "learned_unit_concentration"
 
 
 @dataclass(frozen=True)
@@ -54,9 +94,19 @@ class ByteCategoricalLogits:
     values: Tensor
 
 
+class PrimePhaseReadoutTelemetry(NamedTuple):
+    resultant_magnitude: Tensor
+    normalized_coherence: Tensor
+    effective_concentration: Tensor
+    logit_rms: Tensor
+    entropy: Tensor
+    logit_scale: Tensor
+
+
 @dataclass(frozen=True)
 class PrimePhasePrediction:
     byte: ByteCategoricalLogits
+    readout: PrimePhaseReadoutTelemetry
 
 
 class PrimePhaseAttentionTelemetry(NamedTuple):
@@ -283,7 +333,163 @@ class PrimePhaseOutputHead(nn.Module):
         )
         joint_distance = cast(Tensor, torch.linalg.vector_norm(byte_distance, dim=-1))
         byte_logits = -BYTE_DISTANCE_LOGITS_PER_RADIAN * joint_distance
-        return PrimePhasePrediction(byte=ByteCategoricalLogits(byte_logits))
+        probabilities = torch.softmax(byte_logits.float(), dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        zero = byte_logits.new_zeros(())
+        telemetry = PrimePhaseReadoutTelemetry(
+            zero,
+            zero,
+            zero,
+            byte_logits.float().square().mean().sqrt(),
+            entropy.mean(),
+            zero,
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
+
+
+@torch.no_grad()
+def initialize_projective_readout_(
+    output: PrimePhaseOutputHead,
+    initialization: PrimePhaseProjectiveReadoutInitialization,
+) -> None:
+    """Initialize the learned observer under one explicit treatment law."""
+    if (
+        initialization
+        is PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
+    ):
+        nn.init.xavier_normal_(output.phase_readout.weight, gain=math.sqrt(2.0))
+    else:
+        nn.init.zeros_(output.phase_readout.weight)
+    nn.init.zeros_(output.phase_readout.bias)
+
+
+class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
+    """Use every residual phase as a root-257 circular logit voter."""
+
+    candidate_angles: Tensor
+    candidate_cosine: Tensor
+    candidate_sine: Tensor
+
+    def __init__(
+        self,
+        scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        ),
+    ) -> None:
+        super().__init__()
+        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL:
+            raise ValueError("summed root-257 logits require inverse-residual scale")
+        self.scale_law = scale_law
+        angles = root257_ordered_byte_codebook().squeeze(-1)
+        self.register_buffer("candidate_angles", angles, persistent=True)
+        self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
+        self.register_buffer("candidate_sine", torch.sin(angles), persistent=True)
+        self.logit_log_scale = nn.Parameter(
+            torch.tensor(-math.log(RESIDUAL_PHASES), dtype=torch.float32)
+        )
+
+    def forward(self, residual: Phase) -> PrimePhasePrediction:
+        radians = residual.radians
+        if radians.shape[-1] != RESIDUAL_PHASES:
+            raise ValueError("root-257 readout requires all 263 residual phases")
+        cosine_sum = torch.cos(radians).sum(dim=-1)
+        sine_sum = torch.sin(radians).sum(dim=-1)
+        scale = torch.exp(self.logit_log_scale).to(dtype=radians.dtype)
+        byte_logits = scale * (
+            cosine_sum[..., None] * self.candidate_cosine
+            + sine_sum[..., None] * self.candidate_sine
+        )
+        magnitude = torch.sqrt(cosine_sum.float().square() + sine_sum.float().square())
+        coherence = magnitude / RESIDUAL_PHASES
+        probabilities = torch.softmax(byte_logits.float(), dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        telemetry = PrimePhaseReadoutTelemetry(
+            magnitude.mean(),
+            coherence.mean(),
+            (scale.float() * magnitude).mean(),
+            byte_logits.float().square().mean().sqrt(),
+            entropy.mean(),
+            scale.float(),
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
+
+
+def accumulated_positive_vote_logits(
+    candidate_affinity: Tensor, concentration: Tensor
+) -> Tensor:
+    """Return stable logits for globally normalized positive voter mass."""
+    if candidate_affinity.shape[-2:] != (RESIDUAL_PHASES, 256):
+        raise ValueError("positive vote affinities must have shape [..., 263, 256]")
+    log_mean_mass = torch.logsumexp(
+        (concentration * candidate_affinity).float(), dim=-2
+    ) - math.log(RESIDUAL_PHASES)
+    return log_mean_mass - log_mean_mass.mean(dim=-1, keepdim=True)
+
+
+class Root257AccumulatedPositiveCircularVoteOutputHead(
+    LogPositiveScalarGainParameterModule
+):
+    """Accumulate full-support positive mass from every residual phase."""
+
+    candidate_angles: Tensor
+    candidate_cosine: Tensor
+    candidate_sine: Tensor
+
+    def __init__(
+        self,
+        scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+        ),
+    ) -> None:
+        super().__init__()
+        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION:
+            raise ValueError(
+                "positive root-257 votes require learned unit concentration"
+            )
+        self.scale_law = scale_law
+        angles = root257_ordered_byte_codebook().squeeze(-1)
+        self.register_buffer("candidate_angles", angles, persistent=True)
+        self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
+        self.register_buffer("candidate_sine", torch.sin(angles), persistent=True)
+        self.logit_log_scale = nn.Parameter(torch.zeros((), dtype=torch.float32))
+
+    def forward(self, residual: Phase) -> PrimePhasePrediction:
+        radians = residual.radians
+        if radians.shape[-1] != RESIDUAL_PHASES:
+            raise ValueError("root-257 readout requires all 263 residual phases")
+        residual_cosine = torch.cos(radians)
+        residual_sine = torch.sin(radians)
+        scale = torch.exp(self.logit_log_scale).to(dtype=radians.dtype)
+        candidate_affinity = (
+            residual_cosine[..., :, None] * self.candidate_cosine
+            + residual_sine[..., :, None] * self.candidate_sine
+        )
+        # The stable log-mean-exp retains full support: cross-entropy supplies
+        # target attraction and non-target repulsion to every voter/candidate
+        # affinity. Centering preserves the distribution and makes RMS useful.
+        byte_logits = accumulated_positive_vote_logits(candidate_affinity, scale)
+
+        cosine_sum = residual_cosine.float().sum(dim=-1)
+        sine_sum = residual_sine.float().sum(dim=-1)
+        magnitude = torch.sqrt(cosine_sum.square() + sine_sum.square())
+        coherence = magnitude / RESIDUAL_PHASES
+        probabilities = torch.softmax(byte_logits, dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
+        telemetry = PrimePhaseReadoutTelemetry(
+            magnitude.mean(),
+            coherence.mean(),
+            scale.float(),
+            byte_logits.square().mean().sqrt(),
+            entropy.mean(),
+            scale.float(),
+        )
+        return PrimePhasePrediction(ByteCategoricalLogits(byte_logits), telemetry)
 
 
 class PrimePhaseLanguageModel(nn.Module):
@@ -294,23 +500,54 @@ class PrimePhaseLanguageModel(nn.Module):
     def __init__(
         self,
         matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN,
+        byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS,
+        byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS,
+        root257_scale_law: PrimePhaseRoot257ScaleLaw = (
+            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        ),
+        projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
+            PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+        ),
     ) -> None:
         super().__init__()
+        self.byte_input = byte_input
+        self.byte_output = byte_output
+        self.root257_scale_law = root257_scale_law
+        self.projective_readout_initialization = projective_readout_initialization
+        token_codebook = (
+            centered_orthogonal_bit_byte_codebook()
+            if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
+            else root257_ordered_byte_codebook()
+        )
         self.register_buffer(
             "token_codebook",
-            centered_orthogonal_bit_byte_codebook(),
+            token_codebook,
             persistent=True,
         )
         self.blocks = nn.ModuleList(
             PrimePhaseBlock(index) for index in range(MODEL_LAYERS)
         )
-        self.output = PrimePhaseOutputHead()
+        self.output: (
+            PrimePhaseOutputHead
+            | Root257SummedCircularOutputHead
+            | Root257AccumulatedPositiveCircularVoteOutputHead
+        )
+        if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
+            self.output = PrimePhaseOutputHead()
+        elif byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS:
+            self.output = Root257SummedCircularOutputHead(root257_scale_law)
+        else:
+            self.output = Root257AccumulatedPositiveCircularVoteOutputHead(
+                root257_scale_law
+            )
         for module in self.blocks:
             if not isinstance(module, PrimePhaseBlock):
                 raise TypeError("prime model contains a non-prime block")
             initialize_prime_phase_block(module)
-        nn.init.zeros_(self.output.phase_readout.weight)
-        nn.init.zeros_(self.output.phase_readout.bias)
+        if isinstance(self.output, PrimePhaseOutputHead):
+            initialize_projective_readout_(
+                self.output, projective_readout_initialization
+            )
         replace_linear_matrices_(self, matrix_parameterization)
         self.matrix_parameterization = matrix_parameterization
 
@@ -325,24 +562,27 @@ class PrimePhaseLanguageModel(nn.Module):
             ((tokens >= 0) & (tokens <= 255)).all(),
             "byte tokens must lie in 0..255",
         )
-        bits = self.token_codebook[tokens.to(torch.int64)]
+        byte_code = self.token_codebook[tokens.to(torch.int64)]
         facts = input_facts.phase_lanes().radians.to(
-            device=bits.device, dtype=bits.dtype
+            device=byte_code.device, dtype=byte_code.dtype
         )
         if (
             facts.shape[:-1] != tokens.shape
             or facts.shape[-1] != TOKEN_INPUT_FACT_PHASES
         ):
             raise ValueError("token input facts must provide three aligned phase lanes")
+        if self.byte_input is PrimePhaseByteInput.REPEATED_ROOT257:
+            repeated = byte_code.expand(*tokens.shape, ROOT257_REPEATED_BYTE_PHASES)
+            return Phase(torch.cat((repeated, facts), dim=-1))
         workspace = torch.zeros(
             (
                 *tokens.shape,
                 RESIDUAL_PHASES - BYTE_INPUT_PHASES - TOKEN_INPUT_FACT_PHASES,
             ),
             device=tokens.device,
-            dtype=bits.dtype,
+            dtype=byte_code.dtype,
         )
-        return Phase(torch.cat((bits, facts, workspace), dim=-1))
+        return Phase(torch.cat((byte_code, facts, workspace), dim=-1))
 
     def forward(
         self,

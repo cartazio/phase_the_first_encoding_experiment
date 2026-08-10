@@ -71,6 +71,7 @@ from .packing import (
 )
 from .parameter_geometry import (
     CompactIntervalParameterModule,
+    LogPositiveScalarGainParameterModule,
     PhaseAngleParameterModule,
 )
 
@@ -573,6 +574,7 @@ class ParameterGeometry(str, Enum):
     NORMALIZATION_GAIN = "normalization_gain"
     PHASE_ANGLE = "phase_angle"
     SCALAR_GAIN = "scalar_gain"
+    LOG_POSITIVE_SCALAR_GAIN = "log_positive_scalar_gain"
 
 
 class ClassifiedParameter(NamedTuple):
@@ -609,6 +611,8 @@ def classify_parameters(model: nn.Module) -> list[ClassifiedParameter]:
                 geometry = ParameterGeometry.PHASE_ANGLE
             elif isinstance(module, CompactIntervalParameterModule):
                 geometry = ParameterGeometry.COMPACT_INTERVAL
+            elif isinstance(module, LogPositiveScalarGainParameterModule):
+                geometry = ParameterGeometry.LOG_POSITIVE_SCALAR_GAIN
             elif isinstance(module, MixedPhaseScalarDecoder):
                 if local_name == "phase_prototypes":
                     geometry = ParameterGeometry.PHASE_ANGLE

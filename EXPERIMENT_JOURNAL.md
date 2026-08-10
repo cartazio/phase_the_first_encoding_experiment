@@ -9,6 +9,250 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-09 06:08:26 NYC — Circle-input/historical-decoder run completed
+
+The 10K repeated-root-257-input/historical-projective-output treatment
+completed successfully from loaded commit `621091b`, with return code zero,
+10,000 measurements, 401 validations, zero parse errors, empty stderr, and a
+restricted-loadable terminal checkpoint. Terminal train/IID/OOD BPB was
+`2.7280803028 / 3.1513639076 / 3.0129022096`; gradient norm was finite at
+`3.0498480797`, steady throughput was about 16,243 target bytes/second, and
+the run consumed 105,370,000 target bytes or 1.235308 effective passes.
+
+At equal step 750, circle input reported IID BPB `7.01531`, versus `3.80589`
+for the matched Euclidean float32 binary-input treatment with the same
+historical projective decoder. The circle model eventually becomes coherent,
+but only after far more updates; its terminal 10K value is not an equal-compute
+win over the 1K binary control. Exact trajectory, hashes, and interpretation
+boundary are in [the terminal record](notes/root257_repeated_input_historical_projective_terminal_v1_20260809T060826NYC_2c4d9335ddea.md),
+SHA3-256
+`2c4d9335ddeabb8d1f5c4c8516f7f383f4e0ad7124380c3246dc29eb9f61c447`.
+
+## 2026-08-09 01:06:24 NYC — Circle-input/historical-decoder 10K run is live
+
+The admitted repeated-root-257-input/historical-projective-output treatment is
+running from immutable source commit `621091b9cc1f09628ec317f054c9139dc770eb0a`.
+Its compiled FP32 one-step preflight returned zero, produced finite metrics,
+and restricted-loaded checkpoint SHA3-256
+`c4060e6622820d31f5524c302f148b1a9870fb18b3667ce1c64d6c0c6998a790`.
+The board key is
+`primephase_root257_singleton_repeated_input_historical_xavier_learned_projective_bit_output_float32_compiled_10k_seed1847293651__2026-08-09_00-58-18_NYC`;
+the dashboard is `http://127.0.0.1:6015/`.
+
+The full worker is healthy through step 116 with zero journal parse errors and
+empty worker stderr. Validation improved from IID/OOD BPB
+`10.2933504995 / 10.3861790162` at the one-step preflight to
+`9.4057289902 / 9.4567130667` at full-run step 100; train BPB was
+`9.6087161071`. The step-116 train sample was `9.2329230081`, gradient norm was
+finite at `27.1276435852` before clipping, and steady throughput was about
+15,606 target bytes/second. This is an early trajectory, not a terminal result.
+
+## 2026-08-09 00:56:19 NYC — Historical projective control passes CUDA admission
+
+The repeated-root-257-input/historical-projective-output cell passed its
+decoder-only and full 11-block CUDA eager/compiled gates across all five
+physical chunks. Decoder-only weighted loss was `6.8959644015` eager versus
+`6.8959642852` compiled, with gradient cosine `1.0` and relative L2
+`2.9456e-8`. Full-model weighted loss was `7.0444683680` eager versus
+`7.0444687518` compiled; gradient cosine was `0.9999490380`, relative L2
+`0.0101115881`, and the matched post-step parameter relative L2 was
+`0.0007373206`.
+
+The full compiled gradient is strongly aligned but not bitwise equivalent;
+the exact discrepancy is preserved rather than normalized away. The treatment
+is admitted only to the launcher's independent compiled one-step preflight,
+which must still verify finite metrics, treatment metadata, and restricted
+checkpoint loading before starting 10K. Exact treatment identity and parity
+metrics are in [the admission record](notes/root257_repeated_input_historical_projective_admission_v1_20260809T005619NYC_899f9cd982e8.md),
+SHA3-256
+`899f9cd982e8943569e3c41a518d7d4fb6ebd053d757d5537ce811bb1141c770`.
+
+## 2026-08-09 00:42:02 NYC — Positive-mass circular run terminated at step 4,893
+
+Carter stopped the admitted positive-mass circular-output treatment after it
+remained decisively worse than the established joint categorical Phase
+decoder. Its last measurement was step 4,893 with train BPB `5.9888837459`;
+the last validation at step 4,875 reported train/IID/OOD BPB
+`6.0088963351 / 6.0015866487 / 5.9961504239`. Gradient norms remained finite.
+Concentration reached `4.2620453835` and coherence had fallen to
+`0.9395667911`, showing slow voter separation without competitive quality.
+
+The supervisor recorded board state `failed` with forced-termination code
+`4294967295`; the dashboard reports `interrupted`, last step 4,893, and zero
+parse errors. All 4,893 measurements are unique and contiguous, all 196
+expected validations are present, and there is no fabricated completion
+record. Full integrity evidence and hashes are in
+[the partial terminal record](notes/root257_positive_mass_partial_terminal_v1_20260809T004202NYC_04111ac02868.md),
+SHA3-256
+`04111ac02868e009b8e02d43d8d954ac4b178143eb0f9a75f5f037790b1a777d`.
+
+## 2026-08-08 23:41:20 NYC — Positive mass converges to summed cosine at step 1,250
+
+At the same-seed step-1,250 validation, positive mass reported train/IID/OOD
+BPB `6.8018959554 / 6.7961353546 / 6.7945697294`; summed cosine reported
+`6.7943328464 / 6.7961326952 / 6.7907444409`. Their IID difference was only
+`+0.0000026594` BPB for positive mass, while positive mass remained
+`+0.0038252885` worse OOD and `+0.0075631091` worse on the sampled training
+batch.
+
+Positive-mass voter coherence was `0.9966992736` versus `0.9935030341` for
+summed cosine, with effective concentrations `1.4547920227` and
+`1.4444682598` respectively. The dashboard independently indexed the live
+journal as active with zero parse errors. This is another trajectory milestone
+supporting the exchangeable-chorus account; the admitted positive-mass run is
+still active and has not produced a terminal 10K result.
+
+## 2026-08-08 23:37:12 NYC — Positive mass reaches the same 1K regime
+
+At step 1,000, the live positive-mass treatment reported train/IID/OOD BPB
+`6.8853990359 / 6.8757734899 / 6.8740074420`. The same-seed direct
+summed-cosine treatment reported `6.8639665579 / 6.8622300155 /
+6.8586642195` at the same step. Positive mass was therefore worse by
+`0.0135434744` IID BPB and `0.0153432225` OOD BPB rather than recovering the
+missing categorical capacity.
+
+Their readout states were likewise nearly identical. Positive mass had
+concentration `1.3502244949`, coherence `0.9951917529`, entropy
+`5.2100343704`, and logit RMS `0.9497504234`; summed cosine had effective
+concentration `1.3383882046`, coherence `0.9915678501`, entropy
+`5.2107777596`, and logit RMS `0.9461750984`. The positive-mass gradient norm
+was finite but elevated at `2.0641391277` before clipping. The run remained
+active after this milestone; this is a trajectory result, not a terminal 10K
+record.
+
+## 2026-08-08 23:27 NYC — Positive mass follows the summed-cosine trajectory
+
+The live positive-mass cell and the retired summed-cosine cell are nearly
+indistinguishable at equal validation steps after their voters align. At step
+250, positive-mass IID BPB was `7.099508` versus `7.107399` for summed cosine;
+at step 275 they were `7.087288` versus `7.092974`. The same-seed learned
+binary-input/projective-output control was already at `4.537560` and `4.484750`
+IID respectively. Positive mass therefore has not recovered the missing
+categorical capacity in the observed interval.
+
+The positive-mass voter coherence rose from `0.463256` at step one to
+`0.987820` at step 275 while shared concentration moved only `1.0 -> 1.086730`.
+This supports the exchangeable-chorus hypothesis and matches the exact
+aligned-voter limit, but the 10K run remains active and no terminal result is
+claimed. Full measurements and source journals are in
+[the chorus-collapse analysis](notes/root257_positive_mass_exchangeable_chorus_analysis_v1_20260808T232527NYC_982c4e244bbf.md),
+SHA3-256
+`982c4e244bbf910960aaa6f0260c6d14fa1f5d0e5ac8eb261c7523967047926c`.
+
+## 2026-08-08 23:21 NYC — Direct category-mass 10K run admitted and live
+
+The repeated-root-257-input/direct-positive-category-mass treatment passed its
+compiled FP32 one-update gate and entered the admitted 10,000-update run from
+source commit `4fb55a005f08758db6f931915073ad3e7ae2ada1`. Board key:
+`primephase_root257_singleton_repeated_input_positive_mass_votes_unit_concentration_float32_compiled_10k_seed1847293651__2026-08-08_23-13-06_NYC`.
+The preflight produced train BPB `7.7425646954`, IID `7.7373951989`, OOD
+`7.7456242248`, and finite gradient norm `1.9552741051`. Its restricted-loaded
+step-one checkpoint hashes to
+`888f383a9fc342a77b6d589fb708893a1d4d468abde2218cc32879eb223567aa`.
+
+At step 50, train BPB was `7.2333075558`, IID `7.2295110682`, and OOD
+`7.2375357031`; gradient norm was finite at `0.6222425103`. Shared kernel
+concentration had moved only `1.0 -> 1.0151575804`, while residual-voter
+coherence reached `0.9732447863`, category entropy was `5.3416185379` nats,
+and logit RMS was `0.6970753670`. Steady throughput was approximately 14,347
+target bytes/second. Dashboard `http://127.0.0.1:6015/` independently indexed
+the full journal as active with zero parse errors.
+
+The full journal is
+`logs/productofmadnese/<board-key>__admitted_10k.ndjson`. The current branch HEAD
+may advance with documentation-only commits, but the loaded trainer and its
+start record remain fixed to source commit `4fb55a0`; do not misattribute later
+notes to the running model.
+
+## 2026-08-08 23:12 NYC — Positive-mass preflight interrupted before step one
+
+The first positive-category-mass launch at commit `d77b070` was deliberately
+stopped while its semantics were clarified. Board key
+`primephase_root257_singleton_repeated_input_positive_mass_votes_unit_concentration_float32_compiled_10k_seed1847293651__2026-08-08_23-03-47_NYC`
+is durably `failed` with preflight return code `0xFFFFFFFF` and worker return
+code `1`. Its journal has one start record and eleven build-activity records;
+the last heartbeat was 121.4096625 build seconds, 17 artifacts, and 1,097,786
+artifact bytes.
+
+It produced zero optimizer measurements, validations, checkpoints, completion
+records, or full-10K process. Therefore it is interrupted compilation evidence,
+not a quality result. All artifacts and the board row remain preserved. The
+direct normalized-category-mass cell will relaunch under a fresh key; its exact
+mathematics and the distinct later `softmax(beta*C)` cell are recorded in
+[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+SHA3-256
+`95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
+
+## 2026-08-08 23:00 NYC — Positive-mass decoder pre-admission CUDA parity passed
+
+The direct accumulated-positive-circular-vote implementation passed its
+synthetic pre-admission gates on the pinned custom Torch environment with host
+threads fixed at one. The executable root-257 smoke proved exact agreement with
+a candidate-at-a-time scalar positive-mass oracle, normalized positive
+probabilities, finite gradients to every residual voter, and target-attractive/
+non-target-repulsive feedback for every voter/candidate affinity. Five restricted
+checkpoint, board, and dashboard unit tests also passed.
+
+At physical cap 10, the decoder-only eager and Inductor losses were both
+`5.777191162109375`; gradient relative L2 was `7.041942e-8`. With all 11 blocks,
+both losses were `5.621910095214844`; gradient cosine was `0.9999995232`, relative
+L2 `3.369802e-4`, and maximum absolute difference `4.524481e-7`. These are
+random-batch correctness/feasibility measurements, not language-model quality
+results. No board row or training process had been launched when this entry was
+written. Full admission details and exact scope are in
+[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md).
+
+## 2026-08-08 22:40 NYC — Direct summed-cosine decoder terminated
+
+Carter stopped the repeated-root-257-input/direct-summed-cosine-output cell at
+step 2,918 for decisive underperformance. Its last train BPB was `6.41715`; the
+last completed step-2,900 validation was `6.43839` IID and `6.42816` OOD. The
+same-seed Euclidean binary-input/learned-projective-output control had already
+reached `3.80589` IID at step 750. The active cell learned smoothly, but its
+single-resultant decoder remained dramatically worse after nearly four times
+that update count.
+
+The board row is durably `failed` with forced-termination return code
+`0xFFFFFFFF`, while the dashboard classifies the complete partial journal as
+`interrupted` with zero parse errors and last step 2,918. The journal contains
+2,918 measurements, 42 checkpoints, and no fabricated completion record. The
+last checkpoint is step 2,896 with SHA3-256
+`46aeefb60142765bdd92aeca50d2d159ee8fe3cc2a50e8844c30a83b4a553eed`.
+Nothing was deleted. The next grid cell keeps repeated root-257 input and
+restores the existing learned eight-axis projective decoder.
+
+## 2026-08-08 21:57 NYC — Admitted root-257 singleton run started
+
+The first admitted product-grid treatment is running from commit `67b3a4c` on
+`carter/wip/productofmadnese/root257-singleton-summed-circular-logits`. Its
+board key ends `2026-08-08_21-56-37_NYC`; the full journal is
+`logs/productofmadnese/primephase_root257_singleton_fixed_repeated_input_direct_summed_circular_logits_learned_raw_inverse_residual_scale_float32_compiled_10k_seed1847293651__2026-08-08_21-56-37_NYC__admitted_10k.ndjson`.
+The board state changed to `running` at 21:56:59 NYC only after the compiled
+one-update gate passed finite metrics, exact axes and hashes, and restricted
+checkpoint loading. Dashboard `http://127.0.0.1:6015/` indexes the full run with
+zero parse errors.
+
+The first launch at commit `7d0b7c1` completed its numerical gate but stopped
+before the admitted run: checkpoint metadata retained four `str`-Enum globals
+that JSON displayed as strings but `weights_only=True` correctly rejected. The
+failed row ending `2026-08-08_21-45-39_NYC`, its journal, and checkpoint hash
+`492ab6503384ca14f989159cc176da2f2e4bb8a663bb0b85b30845b0b52b097e`
+remain intact. Commit `67b3a4c` makes one primitive-only config record feed
+checkpoint config, resume comparison, and metadata; Ruff, strict Pyright, and
+three UV tests passed, including a zero-unsafe-global restricted-load test.
+
+At the 1,000-update comparison point (22:12 NYC), train BPB was `6.86397`, IID
+validation `6.86223`, and OOD validation `6.85866`. This covered 10,537,000
+target bytes / `0.12353` effective corpus passes. Gradient norm was finite at
+`0.89749`; normalized circular coherence was `0.99157`, learned scale was
+`0.00513220`, effective concentration was `1.33839`, and steady throughput was
+approximately 15,592 target bytes/second. These are a trajectory milestone,
+not a terminal treatment result. At equal step 750, the prior Euclidean
+binary-input/projective-output control reported `3.80589` IID BPB versus
+`6.92894` for the active repeated-root/direct-summed diagonal. The structural
+interpretation and primary journal paths are recorded in
+[the rank-two readout analysis](notes/root257_direct_readout_rank_two_analysis_v1_20260808T2217NYC_2ecc3248adf0.md).
+
 ## 2026-08-08 — Pretrained-input micro-Qwen3 FP32 run completed
 
 The compiled 12-layer, width-352 micro-Qwen3 treatment completed 1,000 updates
