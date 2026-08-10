@@ -57,3 +57,40 @@ Costs (best-vs-best): compact box **+0.163**, compact Stiefel **+0.256**,
   `src/phase_the_first/compact_matrix.py` are the same idea with different
   scaling conventions (radius/√fan_in vs bare sin); unify before building on
   either.
+
+# Class-run packet panel
+
+`class_run_packet_lm.py` (+ `class_run_packet_statistics.py`) tokenizes the
+byte stream as maximal same-kind runs (alphanumeric / whitespace / symbolic /
+other — the SemanticRunKind collapse of the CP1252 classes), capacity-split at
+k=8 into continuation packets. Segmentation is a deterministic transducer of
+the bytes, so p(bytes) factorizes exactly per byte with zero boundary
+probability mass; a causal microdecoder emits each packet's bytes one at a
+time. Tokens are LEGIBLE: each is a word-run, whitespace-run, or
+punctuation-run with explicit kind, length, and content fields. Imported
+2026-08-10 from an external session (`class_run_packet_bundle_v1`), results
+verified against the raw JSONL. Runs in `results/class_run_packets/`.
+
+At ~820k cumulative byte targets on the prose corpus, seed 20260810:
+
+| variant | trainable params | val BPB |
+|---|---:|---:|
+| `packet_vanilla` (64 packets ≈ 160-byte field) | 761,888 | **2.755** |
+| `packet_box` (100% compact-support parameters) | 761,888 | 2.9631 |
+| byte-level `vanilla_full` (panel above, 128-byte field) | 192,512 | 3.4327 |
+| byte-level `box_full` | 192,512 | 3.6047 |
+
+Readings and caveats:
+
+- The within-packet compact tax (0.208 BPB) is parameter-matched and agrees
+  with the byte-level panel's 0.16–0.26 range — third consistent measurement
+  of "all-compact weights are cheap."
+- The packet-vs-byte gain (0.678 BPB) is NOT parameter-matched (4x params,
+  2.15x compute per byte target, 160- vs 128-byte receptive field — all
+  disclosed in the bundle summary). Treat as an existence proof that class-run
+  packet embeddings train well, not as a settled efficiency claim; the
+  param/compute-matched rerun is the required follow-up.
+- Mojibake finding (now in DEBT_JOURNAL): the prose corpus is UTF-8 read
+  through the CP1252 classifier, so multibyte characters fragment into
+  spurious runs (0xE2 is a top-10 "alphanumeric" participant). Fix the
+  encoding story before building further on class-run statistics.

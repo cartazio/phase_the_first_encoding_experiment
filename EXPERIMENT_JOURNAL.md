@@ -9,6 +9,21 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Class-run packet panel imported and verified
+
+A second external-session bundle tokenizes the prose corpus as maximal
+same-kind class runs (capacity-split at k=8) with a causal per-packet byte
+microdecoder; segmentation is a deterministic transducer, so byte BPB stays
+exactly comparable. At ~820k cumulative byte targets: packet_vanilla 2.755
+val BPB and packet_box (100% compact parameters) 2.9631, against 3.4327 /
+3.6047 for the byte-level panel — but the packet-vs-byte gain carries a
+disclosed 4x parameter and 2.15x compute-per-byte confound, so it is an
+existence proof, not an efficiency claim. The within-packet compact tax
+(0.208, parameter-matched) is the third consistent measurement of cheap
+compact support. The bundle's run census also surfaced the CP1252-vs-UTF-8
+mojibake defect, journaled in DEBT_JOURNAL with its discharge condition.
+Details and replication: `experiments/compact_support/README.md`.
+
 ## 2026-08-10 — Compact-support cost panel imported and verified
 
 A target-matched 400-step CPU byte-LM panel on the prose corpus (width 64,

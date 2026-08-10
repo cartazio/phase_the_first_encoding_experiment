@@ -1,0 +1,27 @@
+{
+  "comparison": "class-run packet LM (k=8, P=64 packets ~160B context) vs byte-level runs from earlier bundle; same corpus/seed; matched on cumulative byte targets (~820k)",
+  "validation_bpb_at_~820k_targets": {
+    "byte_vanilla_full (prior bundle)": 3.4327,
+    "byte_box_full (prior bundle)": 3.6047,
+    "packet_vanilla": 2.755,
+    "packet_box_100pct_compact": 2.9631
+  },
+  "packet_gain_vs_byte_vanilla_bpb": 0.678,
+  "compact_tax_within_packet_bpb": 0.208,
+  "not_matched": {
+    "trainable_parameters": {
+      "byte": 192512,
+      "packet": 761888
+    },
+    "compute_ms_per_byte_target": {
+      "byte": 0.092,
+      "packet": 0.198
+    },
+    "receptive_field_bytes": {
+      "byte": 128,
+      "packet": "~160 (64 packets x 2.506)"
+    }
+  },
+  "exactness": "segmentation is a deterministic transducer of the bytes; p(bytes) factorizes exactly per byte with zero boundary probability mass",
+  "mojibake_finding": "corpus v2 is UTF-8 read through CP1252 classifier: 0xE2 ('\u00e2') is a top-10 alphanumeric run; multibyte characters fragment into letter+symbolic runs"
+}

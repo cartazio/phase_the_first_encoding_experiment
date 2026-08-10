@@ -7,6 +7,22 @@ consequence and an executable discharge condition. This is not a general TODO
 list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted laws in
 `DESIGN_JOURNAL.md`, and measurements in `EXPERIMENT_JOURNAL.md`.
 
+## 2026-08-10 — CP1252 byte classifier mislabels UTF-8 corpora
+
+Evidence: the class-run economics census of `phase_prose_corpus_v2`
+(`results/class_run_packets/class_run_economics_corpusv2_v1_*.json`) shows
+`0xE2` — the leading byte of UTF-8 punctuation such as curly quotes and em
+dashes — among the top-ten "alphanumeric" run participants, because the corpus
+is UTF-8 bytes read through the CP1252 class table. Multibyte characters
+fragment into spurious letter+symbolic runs. Consequence: every consumer of
+the CP1252 semantic classes on a UTF-8 corpus inherits systematically wrong
+class labels — the prime model's byte-class phase lane, `semantic_structure`
+run parsing, and any class-run tokenization. Discharge condition: either
+declare corpora to be genuinely CP1252-encoded at harvest (transcoding UTF-8
+sources), or make the classifier encoding-aware; then regenerate the semantic
+index (its identity record includes the parser schema, so stale indexes are
+already refused) and re-census the run statistics.
+
 ## 2026-08-08 — Extract one typed experiment runtime
 
 PrimePhase and Qwen3 independently grew the same runtime machinery: durable

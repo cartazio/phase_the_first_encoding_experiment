@@ -1,0 +1,18 @@
+{"kind": "header", "config": {"variant": "packet_vanilla", "corpus": "corpus.txt", "seed": 20260810, "capacity": 8, "packet_context": 64, "global_width": 128, "global_layers": 3, "global_heads": 4, "global_hidden": 384, "byte_embed_width": 32, "micro_width": 64, "micro_heads": 2, "micro_hidden": 192, "batch_size": 16, "steps": 340, "warmup_steps": 20, "learning_rate": 0.003, "minimum_learning_rate": 0.0003, "gradient_clip": 1.0, "evaluate_every": 20, "evaluation_batches": 8, "validation_bytes": 524288, "guard_bytes": 4096}, "trainable_parameters": 761888, "training_packets": 4763707, "validation_packets": 207080, "mean_bytes_per_packet": 2.5057, "torch_version": "2.13.0+cpu"}
+{"kind": "heartbeat", "step": 20, "byte_targets": 51282, "train_bpb": 6.2627, "validation_bpb": 4.07, "seconds": 12.35}
+{"kind": "heartbeat", "step": 40, "byte_targets": 102596, "train_bpb": 3.6425, "validation_bpb": 3.3391, "seconds": 21.33}
+{"kind": "heartbeat", "step": 60, "byte_targets": 154230, "train_bpb": 3.3089, "validation_bpb": 3.1789, "seconds": 30.64}
+{"kind": "heartbeat", "step": 80, "byte_targets": 205690, "train_bpb": 3.1855, "validation_bpb": 3.0865, "seconds": 39.61}
+{"kind": "heartbeat", "step": 100, "byte_targets": 257177, "train_bpb": 3.0799, "validation_bpb": 2.9877, "seconds": 48.84}
+{"kind": "heartbeat", "step": 120, "byte_targets": 308550, "train_bpb": 2.9844, "validation_bpb": 2.9492, "seconds": 58.47}
+{"kind": "heartbeat", "step": 140, "byte_targets": 359526, "train_bpb": 2.9426, "validation_bpb": 2.9215, "seconds": 67.87}
+{"kind": "heartbeat", "step": 160, "byte_targets": 410427, "train_bpb": 2.885, "validation_bpb": 2.8693, "seconds": 77.41}
+{"kind": "heartbeat", "step": 180, "byte_targets": 462009, "train_bpb": 2.8856, "validation_bpb": 2.8651, "seconds": 86.74}
+{"kind": "heartbeat", "step": 200, "byte_targets": 513033, "train_bpb": 2.854, "validation_bpb": 2.8558, "seconds": 98.55}
+{"kind": "heartbeat", "step": 220, "byte_targets": 564782, "train_bpb": 2.8392, "validation_bpb": 2.8339, "seconds": 110.27}
+{"kind": "heartbeat", "step": 240, "byte_targets": 616215, "train_bpb": 2.8554, "validation_bpb": 2.8123, "seconds": 120.76}
+{"kind": "heartbeat", "step": 260, "byte_targets": 667424, "train_bpb": 2.7822, "validation_bpb": 2.7918, "seconds": 130.83}
+{"kind": "heartbeat", "step": 280, "byte_targets": 718762, "train_bpb": 2.8088, "validation_bpb": 2.7981, "seconds": 140.51}
+{"kind": "heartbeat", "step": 300, "byte_targets": 769880, "train_bpb": 2.76, "validation_bpb": 2.7582, "seconds": 150.9}
+{"kind": "heartbeat", "step": 320, "byte_targets": 821375, "train_bpb": 2.7813, "validation_bpb": 2.755, "seconds": 162.22}
+{"kind": "heartbeat", "step": 340, "byte_targets": 872444, "train_bpb": 2.7752, "validation_bpb": 2.7714, "seconds": 172.44}

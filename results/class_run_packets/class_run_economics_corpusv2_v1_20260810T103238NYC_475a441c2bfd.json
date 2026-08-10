@@ -1,0 +1,150 @@
+{
+  "corpus_bytes": 12459411,
+  "maximal_runs": 4810942,
+  "bytes_per_run_overall": {
+    "count": 4810942,
+    "mean": 2.59,
+    "p50": 1.0,
+    "p90": 6.0,
+    "p99": 10.0,
+    "max": 71
+  },
+  "bytes_per_run_by_kind": {
+    "alphanumeric": {
+      "count": 2236580,
+      "mean": 4.367,
+      "p50": 4.0,
+      "p90": 8.0,
+      "p99": 11.0,
+      "max": 71
+    },
+    "whitespace": {
+      "count": 2170564,
+      "mean": 1.037,
+      "p50": 1.0,
+      "p90": 1.0,
+      "p99": 2.0,
+      "max": 63
+    },
+    "symbolic": {
+      "count": 389805,
+      "mean": 1.096,
+      "p50": 1.0,
+      "p90": 1.0,
+      "p99": 2.0,
+      "max": 70
+    },
+    "other": {
+      "count": 13993,
+      "mean": 1.0,
+      "p50": 1.0,
+      "p90": 1.0,
+      "p99": 1.0,
+      "max": 1
+    }
+  },
+  "run_share_by_kind": {
+    "alphanumeric": 0.4649,
+    "whitespace": 0.4512,
+    "symbolic": 0.081,
+    "other": 0.0029
+  },
+  "packetization": [
+    {
+      "capacity_k": 2,
+      "total_packets": 8038765,
+      "bytes_per_packet": 1.55,
+      "continuation_fraction": 0.3606,
+      "bytes_in_256_packets": 397,
+      "phase_lanes_for_bytes": 16
+    },
+    {
+      "capacity_k": 4,
+      "total_packets": 5839036,
+      "bytes_per_packet": 2.134,
+      "continuation_fraction": 0.1783,
+      "bytes_in_256_packets": 546,
+      "phase_lanes_for_bytes": 32
+    },
+    {
+      "capacity_k": 6,
+      "total_packets": 5239921,
+      "bytes_per_packet": 2.378,
+      "continuation_fraction": 0.0873,
+      "bytes_in_256_packets": 609,
+      "phase_lanes_for_bytes": 48
+    },
+    {
+      "capacity_k": 8,
+      "total_packets": 4972369,
+      "bytes_per_packet": 2.506,
+      "continuation_fraction": 0.0334,
+      "bytes_in_256_packets": 641,
+      "phase_lanes_for_bytes": 64
+    },
+    {
+      "capacity_k": 12,
+      "total_packets": 4819455,
+      "bytes_per_packet": 2.585,
+      "continuation_fraction": 0.0017,
+      "bytes_in_256_packets": 662,
+      "phase_lanes_for_bytes": 96
+    },
+    {
+      "capacity_k": 16,
+      "total_packets": 4811501,
+      "bytes_per_packet": 2.59,
+      "continuation_fraction": 0.0001,
+      "bytes_in_256_packets": 663,
+      "phase_lanes_for_bytes": 128
+    }
+  ],
+  "alphanumeric_vocabulary": {
+    "distinct_runs": 50096,
+    "occurrences": 2236580,
+    "top10": [
+      {
+        "run": "the",
+        "count": 134728
+      },
+      {
+        "run": "of",
+        "count": 79667
+      },
+      {
+        "run": "and",
+        "count": 66645
+      },
+      {
+        "run": "to",
+        "count": 54712
+      },
+      {
+        "run": "a",
+        "count": 43543
+      },
+      {
+        "run": "I",
+        "count": 34995
+      },
+      {
+        "run": "in",
+        "count": 32856
+      },
+      {
+        "run": "\u00e2",
+        "count": 29977
+      },
+      {
+        "run": "that",
+        "count": 28002
+      },
+      {
+        "run": "was",
+        "count": 26426
+      }
+    ],
+    "types_for_50pct_coverage": 101,
+    "types_for_90pct_coverage": 5367
+  }
+}
