@@ -9,6 +9,7 @@ import json
 
 import torch
 import torch.nn.functional as F
+
 from phase_the_first.character_convolution import (
     MODEL_LAYERS,
     RESIDUAL_PHASES,

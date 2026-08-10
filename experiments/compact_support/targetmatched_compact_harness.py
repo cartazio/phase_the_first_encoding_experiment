@@ -31,11 +31,10 @@ import math
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import cast
 
 import torch
 import torch.nn.functional as F
-from torch import Tensor, nn
-
 from compact_support_linear import (
     CompactBoxEmbedding,
     CompactBoxLinear,
@@ -45,6 +44,7 @@ from compact_support_linear import (
     project_compact_parameters_,
     projective_ray_distance,
 )
+from torch import Tensor, nn
 
 BYTE_VOCABULARY = 256
 BYTE_DISTANCE_LOGITS_PER_RADIAN = 4.0
@@ -126,7 +126,7 @@ class Block(nn.Module):
         self.residual_scale = 1.0 / math.sqrt(2.0 * config.layers)
 
     def _split(self, values: Tensor) -> Tensor:
-        batch, length, width = values.shape
+        batch, length, _width = values.shape
         return values.view(batch, length, self.heads, self.head_dimension).transpose(
             1, 2
         )
@@ -172,7 +172,7 @@ class PhaseDistanceHead(nn.Module):
         distance = projective_ray_distance(
             angles[..., None, :], self.byte_arrangements
         )
-        joint = torch.linalg.vector_norm(distance, dim=-1)
+        joint = cast(Tensor, torch.linalg.vector_norm(distance, dim=-1))
         return -BYTE_DISTANCE_LOGITS_PER_RADIAN * joint
 
 

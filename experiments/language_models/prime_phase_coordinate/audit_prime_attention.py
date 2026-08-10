@@ -16,8 +16,8 @@ import torch.nn.functional as F
 from phase_the_first.geometry import Phase
 from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
     ContextPositionPhase,
+    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
     context_position_phase,

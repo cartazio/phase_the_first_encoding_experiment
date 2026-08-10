@@ -32,6 +32,7 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import math
+from typing import cast
 
 import torch
 from torch import Tensor, nn
@@ -195,7 +196,7 @@ class CompactStiefelLinear(CompactIntervalParameterModule):
         upper = torch.where(self.triangle_mask, self.raw, torch.zeros(()))
         skew = upper - upper.transpose(-2, -1)
         identity = torch.eye(self.frame, device=skew.device, dtype=skew.dtype)
-        return torch.linalg.solve(identity + skew, identity - skew)
+        return cast(Tensor, torch.linalg.solve(identity + skew, identity - skew))
 
     @property
     def effective_weight(self) -> Tensor:

@@ -18,9 +18,14 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from attention_ablation_lab import (
+    MicroConfig,
+    MicroPhaseLM,
+    QwenMicroLM,
+    RealTransformerLM,
+    parameter_count,
+)
 from torch import nn
-
-from attention_ablation_lab import MicroConfig, MicroPhaseLM, QwenMicroLM, RealTransformerLM, parameter_count
 
 LEARNING_RATE = 2e-3
 

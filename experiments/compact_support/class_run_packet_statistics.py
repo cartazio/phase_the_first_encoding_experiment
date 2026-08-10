@@ -116,7 +116,7 @@ def main() -> None:
                 "continuation_fraction": round(
                     float((packets > 1).sum() / lengths.size), 4
                 ),
-                "bytes_in_256_packets": int(round(256 * data.size / total_packets)),
+                "bytes_in_256_packets": round(256 * data.size / total_packets),
                 "phase_lanes_for_bytes": 8 * capacity,
             }
         )

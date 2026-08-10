@@ -35,7 +35,8 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from phase_the_first.qwen3_nano import Config as QwenConfig, Qwen3Block
+from phase_the_first.qwen3_nano import Config as QwenConfig
+from phase_the_first.qwen3_nano import Qwen3Block
 
 ObservationMode = Literal["unit", "chord", "chord_rms"]
 PositionMode = Literal["broadcast", "characters", "root_characters", "rope_clocks", "gated_broadcast", "none"]
@@ -564,7 +565,7 @@ class RunSpec:
 
 
 def specs(seed: int) -> list[RunSpec]:
-    base = dict(seed=seed)
+    base = {"seed": seed}
     return [
         RunSpec("phase_original", "phase", MicroConfig(**base)),
         RunSpec("phase_chord_rms", "phase", MicroConfig(observation="chord_rms", **base)),

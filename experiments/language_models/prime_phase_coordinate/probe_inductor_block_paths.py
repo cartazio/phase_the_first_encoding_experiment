@@ -10,15 +10,15 @@ from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
+from torch import nn
+
 from phase_the_first.character_convolution import RESIDUAL_PHASES
 from phase_the_first.geometry import Phase, retract_phase
+from phase_the_first.prime_phase_language_model import PrimePhaseBlock
 from phase_the_first.semantic_coordinates import (
     LayerSequencePosition,
     context_position_phase,
 )
-from torch import nn
-
-from phase_the_first.prime_phase_language_model import PrimePhaseBlock
 
 BATCH = 10
 SEQUENCE_LENGTH = 257

@@ -36,8 +36,6 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch import Tensor, nn
-
 from class_run_packet_statistics import maximal_runs
 from compact_support_linear import (
     CompactBoxEmbedding,
@@ -47,11 +45,14 @@ from compact_support_linear import (
 )
 from targetmatched_compact_harness import (
     Block,
-    Config as BackboneConfig,
     learning_rate,
     rms_normalize,
     sinusoidal_positions,
 )
+from targetmatched_compact_harness import (
+    Config as BackboneConfig,
+)
+from torch import Tensor, nn
 
 ABSENT_OR_BEGIN = 256
 RUN_KINDS = 4
@@ -177,6 +178,9 @@ class PacketCorpus:
 
 
 class ClassRunPacketModel(nn.Module):
+    packet_positions: Tensor
+    micro_positions: Tensor
+
     def __init__(self, config: PacketConfig) -> None:
         super().__init__()
         flavor = {"packet_vanilla": "vanilla", "packet_box": "box"}[config.variant]
@@ -344,7 +348,7 @@ def run(config: PacketConfig, output: Path) -> None:
         running += bpb.item()
         cumulative_targets += count
         if (step + 1) % config.evaluate_every == 0:
-            heartbeat = {
+            heartbeat: dict[str, object] = {
                 "kind": "heartbeat",
                 "step": step + 1,
                 "byte_targets": cumulative_targets,

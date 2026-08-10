@@ -11,7 +11,13 @@ from collections.abc import Callable, Sequence
 
 import torch
 import torch.nn.functional as F
+from torch import Tensor
+
 from phase_the_first.geometry import Phase
+from phase_the_first.prime_phase_language_model import (
+    PrimePhaseBlock,
+    PrimePhaseLanguageModel,
+)
 from phase_the_first.semantic_coordinates import (
     CP1252SemanticClassifier,
     LayerSequencePosition,
@@ -19,12 +25,6 @@ from phase_the_first.semantic_coordinates import (
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
-)
-from torch import Tensor
-
-from phase_the_first.prime_phase_language_model import (
-    PrimePhaseBlock,
-    PrimePhaseLanguageModel,
 )
 
 BATCH = 10
