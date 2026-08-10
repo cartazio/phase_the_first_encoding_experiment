@@ -1,0 +1,43 @@
+{
+  "byte_lm_200_matched_seed_repeats": {
+    "20260826": {
+      "phase_original": 3.526267642210834,
+      "phase_realQK": 3.380587183855127
+    },
+    "20260843": {
+      "phase_original": 3.528263234300988,
+      "phase_realQK": 3.3828679661760743
+    }
+  },
+  "byte_lm_500_seed_20260809": {
+    "phase_original": 3.290191451528186,
+    "phase_realQK_no_rope": 3.305895264770662,
+    "phase_realQK_rope_keep_receiver_clock": 3.0672630937282888,
+    "phase_rope_clocks": 3.1882181481148,
+    "qwen_fixed_phase_input": 3.0455816966880396,
+    "qwen_learned_embedding": 2.8322983065303116
+  },
+  "canonical_model": {
+    "initial_variable_carrier_lanes_by_head": [
+      21,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    ],
+    "late_expected_lag_with_position": 67.62654113769531,
+    "late_expected_lag_without_position": 95.29725646972656,
+    "parameters": 23284836,
+    "position_delta_lag_256_mean_logits": -3.196664571762085,
+    "step0_first_block_grad_through_zero_decoder": 0.0
+  },
+  "scope": "CPU microbench and exact initialization audit; not canonical training results"
+}

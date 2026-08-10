@@ -1,0 +1,140 @@
+{"checkpoints": [{"accuracy": 0.125, "loss_bits": 4.1448173142197655, "step": 1}, {"accuracy": 0.21875, "loss_bits": 3.1828990858871804, "step": 10}, {"accuracy": 0.125, "loss_bits": 3.1160023062504703, "step": 25}, {"accuracy": 0.09375, "loss_bits": 2.956862287858191, "step": 50}, {"accuracy": 0.375, "loss_bits": 2.693504566661369, "step": 100}, {"accuracy": 0.34375, "loss_bits": 2.6183020568838904, "step": 200}, {"accuracy": 0.4375, "loss_bits": 2.0852033064208215, "step": 300}], "config": {"first_carrier_fanout": true, "first_layer_observation": null, "heads": 5, "layers": 3, "mlp_hidden": 61, "observation": "unit", "phases_per_head": 11, "position": "broadcast", "qk_bias": "zero", "qk_carrier": "shared", "residual": 31, "seed": 20260809, "values": "coherent", "vocab": 16}, "eval_accuracy": 0.4546875, "eval_bits": 2.1986361664256306, "last_attention_entropy": 1.405476450920105, "last_score_std": 0.8376829028129578, "name": "phase_first_carrier_fanout", "parameters": 81399, "seconds": 5.859449667000035, "steps_per_second": 51.199347558112265, "task": "induction", "train_first_bits": 4.1448173142197655, "train_last_accuracy": 0.4375, "train_last_bits": 2.0852033064208215}
+{"checkpoints": [{"accuracy": 0.0625, "loss_bits": 4.138463243200989, "step": 1}, {"accuracy": 0.125, "loss_bits": 3.305440164279949, "step": 10}, {"accuracy": 0.09375, "loss_bits": 3.2007367824693693, "step": 25}, {"accuracy": 0.1875, "loss_bits": 2.965186592125253, "step": 50}, {"accuracy": 0.46875, "loss_bits": 2.553443787607857, "step": 100}, {"accuracy": 0.34375, "loss_bits": 2.5795973613072154, "step": 200}, {"accuracy": 0.34375, "loss_bits": 2.4534885028222977, "step": 300}], "config": {"first_carrier_fanout": true, "first_layer_observation": "chord_rms", "heads": 5, "layers": 3, "mlp_hidden": 61, "observation": "unit", "phases_per_head": 11, "position": "broadcast", "qk_bias": "zero", "qk_carrier": "shared", "residual": 31, "seed": 20260809, "values": "coherent", "vocab": 16}, "eval_accuracy": 0.35625, "eval_bits": 2.4296750540575673, "last_attention_entropy": 1.413464903831482, "last_score_std": 0.775336503982544, "name": "phase_first_fanout_chord", "parameters": 81399, "seconds": 5.9341403240000545, "steps_per_second": 50.55492179493618, "task": "induction", "train_first_bits": 4.138463243200989, "train_last_accuracy": 0.34375, "train_last_bits": 2.4534885028222977}
+{
+  "summary": [
+    {
+      "checkpoints": [
+        {
+          "accuracy": 0.125,
+          "loss_bits": 4.1448173142197655,
+          "step": 1
+        },
+        {
+          "accuracy": 0.21875,
+          "loss_bits": 3.1828990858871804,
+          "step": 10
+        },
+        {
+          "accuracy": 0.125,
+          "loss_bits": 3.1160023062504703,
+          "step": 25
+        },
+        {
+          "accuracy": 0.09375,
+          "loss_bits": 2.956862287858191,
+          "step": 50
+        },
+        {
+          "accuracy": 0.375,
+          "loss_bits": 2.693504566661369,
+          "step": 100
+        },
+        {
+          "accuracy": 0.34375,
+          "loss_bits": 2.6183020568838904,
+          "step": 200
+        },
+        {
+          "accuracy": 0.4375,
+          "loss_bits": 2.0852033064208215,
+          "step": 300
+        }
+      ],
+      "config": {
+        "first_carrier_fanout": true,
+        "first_layer_observation": null,
+        "heads": 5,
+        "layers": 3,
+        "mlp_hidden": 61,
+        "observation": "unit",
+        "phases_per_head": 11,
+        "position": "broadcast",
+        "qk_bias": "zero",
+        "qk_carrier": "shared",
+        "residual": 31,
+        "seed": 20260809,
+        "values": "coherent",
+        "vocab": 16
+      },
+      "eval_accuracy": 0.4546875,
+      "eval_bits": 2.1986361664256306,
+      "last_attention_entropy": 1.405476450920105,
+      "last_score_std": 0.8376829028129578,
+      "name": "phase_first_carrier_fanout",
+      "parameters": 81399,
+      "seconds": 5.859449667000035,
+      "steps_per_second": 51.199347558112265,
+      "task": "induction",
+      "train_first_bits": 4.1448173142197655,
+      "train_last_accuracy": 0.4375,
+      "train_last_bits": 2.0852033064208215
+    },
+    {
+      "checkpoints": [
+        {
+          "accuracy": 0.0625,
+          "loss_bits": 4.138463243200989,
+          "step": 1
+        },
+        {
+          "accuracy": 0.125,
+          "loss_bits": 3.305440164279949,
+          "step": 10
+        },
+        {
+          "accuracy": 0.09375,
+          "loss_bits": 3.2007367824693693,
+          "step": 25
+        },
+        {
+          "accuracy": 0.1875,
+          "loss_bits": 2.965186592125253,
+          "step": 50
+        },
+        {
+          "accuracy": 0.46875,
+          "loss_bits": 2.553443787607857,
+          "step": 100
+        },
+        {
+          "accuracy": 0.34375,
+          "loss_bits": 2.5795973613072154,
+          "step": 200
+        },
+        {
+          "accuracy": 0.34375,
+          "loss_bits": 2.4534885028222977,
+          "step": 300
+        }
+      ],
+      "config": {
+        "first_carrier_fanout": true,
+        "first_layer_observation": "chord_rms",
+        "heads": 5,
+        "layers": 3,
+        "mlp_hidden": 61,
+        "observation": "unit",
+        "phases_per_head": 11,
+        "position": "broadcast",
+        "qk_bias": "zero",
+        "qk_carrier": "shared",
+        "residual": 31,
+        "seed": 20260809,
+        "values": "coherent",
+        "vocab": 16
+      },
+      "eval_accuracy": 0.35625,
+      "eval_bits": 2.4296750540575673,
+      "last_attention_entropy": 1.413464903831482,
+      "last_score_std": 0.775336503982544,
+      "name": "phase_first_fanout_chord",
+      "parameters": 81399,
+      "seconds": 5.9341403240000545,
+      "steps_per_second": 50.55492179493618,
+      "task": "induction",
+      "train_first_bits": 4.138463243200989,
+      "train_last_accuracy": 0.34375,
+      "train_last_bits": 2.4534885028222977
+    }
+  ]
+}

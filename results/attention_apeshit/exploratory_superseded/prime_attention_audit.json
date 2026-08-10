@@ -1,0 +1,74 @@
+{
+  "content_turns": {
+    "k": {
+      "token_variation_fraction": 0.13158009946346283,
+      "token_variation_rms": 0.09493312239646912,
+      "total_rms": 0.721485435962677
+    },
+    "q": {
+      "token_variation_fraction": 0.12587447464466095,
+      "token_variation_rms": 0.09473955631256104,
+      "total_rms": 0.752651035785675
+    },
+    "v": {
+      "token_variation_fraction": 0.12511929869651794,
+      "token_variation_rms": 0.09412612020969391,
+      "total_rms": 0.7522909641265869
+    }
+  },
+  "declared_objective_step0_decoder_grad_norm": 9.076774597167969,
+  "declared_objective_step0_first_block_grad_norm": 0.0,
+  "direct_sequence_probe_grad_norm": 0.021843861788511276,
+  "initial_nonzero_phase_fraction": 0.04177331179380417,
+  "parameters": 23284836,
+  "position_score_delta": {
+    "max": 2.1900088787078857,
+    "mean": -0.5916812419891357,
+    "min": -5.1856279373168945,
+    "rms": 1.0106996297836304,
+    "std": 0.8194066882133484
+  },
+  "position_score_delta_by_lag": {
+    "1": {
+      "mean": 0.0006480460288003087,
+      "std": 0.00296708638779819
+    },
+    "128": {
+      "mean": -0.915139377117157,
+      "std": 0.4925784468650818
+    },
+    "16": {
+      "mean": -0.005064008757472038,
+      "std": 0.0488881915807724
+    },
+    "256": {
+      "mean": -3.196664571762085,
+      "std": 1.3500362634658813
+    },
+    "4": {
+      "mean": 0.0018186287488788366,
+      "std": 0.011950524523854256
+    },
+    "64": {
+      "mean": -0.21745538711547852,
+      "std": 0.21348163485527039
+    }
+  },
+  "score_no_position": {
+    "max": 4.84355354309082,
+    "mean": 3.46807861328125,
+    "min": -0.9295644164085388,
+    "rms": 3.5826406478881836,
+    "std": 0.8987463712692261
+  },
+  "score_with_position": {
+    "max": 4.860570430755615,
+    "mean": 2.8763973712921143,
+    "min": -1.2271533012390137,
+    "rms": 3.048165798187256,
+    "std": 1.0087884664535522
+  },
+  "unit_observation_mean": 0.49720972776412964,
+  "unit_observation_rms": 0.7071067690849304,
+  "zero_referenced_chord_rms": 0.11034262180328369
+}

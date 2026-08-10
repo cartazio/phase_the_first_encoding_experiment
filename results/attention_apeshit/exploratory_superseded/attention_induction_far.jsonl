@@ -1,0 +1,126 @@
+{"checkpoints": [{"accuracy": 0.09375, "loss_bits": 4.284967008303774, "step": 1}, {"accuracy": 0.1875, "loss_bits": 3.3529778888049377, "step": 10}, {"accuracy": 0.25, "loss_bits": 2.9735184636289524, "step": 25}, {"accuracy": 0.875, "loss_bits": 1.4839772404541194, "step": 50}, {"accuracy": 1.0, "loss_bits": 0.08160365567247178, "step": 100}, {"accuracy": 1.0, "loss_bits": 0.0033191952937002937, "step": 200}, {"accuracy": 1.0, "loss_bits": 0.000293468554390124, "step": 300}], "config": {"carrier_round_robin": false, "first_carrier_fanout": false, "first_layer_observation": null, "heads": 5, "layers": 3, "mlp_hidden": 61, "observation": "unit", "phases_per_head": 11, "position": "broadcast", "qk_bias": "zero", "qk_carrier": "shared", "residual": 31, "seed": 20260809, "values": "coherent", "vocab": 16}, "eval_accuracy": 1.0, "eval_bits": 0.0002801418545371147, "last_attention_entropy": 1.3297604322433472, "last_score_std": 0.9415828585624695, "name": "phase_original", "parameters": 81399, "seconds": 7.368743131999963, "steps_per_second": 40.71250613923578, "task": "induction_far", "train_first_bits": 4.284967008303774, "train_last_accuracy": 1.0, "train_last_bits": 0.000293468554390124}
+{"checkpoints": [{"accuracy": 0.0625, "loss_bits": 3.920057659356084, "step": 1}, {"accuracy": 0.28125, "loss_bits": 2.911852020370282, "step": 10}, {"accuracy": 1.0, "loss_bits": 0.3780612062244708, "step": 25}, {"accuracy": 1.0, "loss_bits": 0.030190046823542087, "step": 50}, {"accuracy": 1.0, "loss_bits": 0.00486470361363071, "step": 100}, {"accuracy": 1.0, "loss_bits": 0.00037946187424924216, "step": 200}, {"accuracy": 1.0, "loss_bits": 2.510924658922274e-05, "step": 300}], "config": null, "eval_accuracy": 1.0, "eval_bits": 2.4741909350149985e-05, "last_attention_entropy": NaN, "last_score_std": NaN, "name": "real_transformer", "parameters": 104896, "seconds": 3.5731561430000056, "steps_per_second": 83.95938716188354, "task": "induction_far", "train_first_bits": 3.920057659356084, "train_last_accuracy": 1.0, "train_last_bits": 2.510924658922274e-05}
+{
+  "summary": [
+    {
+      "checkpoints": [
+        {
+          "accuracy": 0.09375,
+          "loss_bits": 4.284967008303774,
+          "step": 1
+        },
+        {
+          "accuracy": 0.1875,
+          "loss_bits": 3.3529778888049377,
+          "step": 10
+        },
+        {
+          "accuracy": 0.25,
+          "loss_bits": 2.9735184636289524,
+          "step": 25
+        },
+        {
+          "accuracy": 0.875,
+          "loss_bits": 1.4839772404541194,
+          "step": 50
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.08160365567247178,
+          "step": 100
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.0033191952937002937,
+          "step": 200
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.000293468554390124,
+          "step": 300
+        }
+      ],
+      "config": {
+        "carrier_round_robin": false,
+        "first_carrier_fanout": false,
+        "first_layer_observation": null,
+        "heads": 5,
+        "layers": 3,
+        "mlp_hidden": 61,
+        "observation": "unit",
+        "phases_per_head": 11,
+        "position": "broadcast",
+        "qk_bias": "zero",
+        "qk_carrier": "shared",
+        "residual": 31,
+        "seed": 20260809,
+        "values": "coherent",
+        "vocab": 16
+      },
+      "eval_accuracy": 1.0,
+      "eval_bits": 0.0002801418545371147,
+      "last_attention_entropy": 1.3297604322433472,
+      "last_score_std": 0.9415828585624695,
+      "name": "phase_original",
+      "parameters": 81399,
+      "seconds": 7.368743131999963,
+      "steps_per_second": 40.71250613923578,
+      "task": "induction_far",
+      "train_first_bits": 4.284967008303774,
+      "train_last_accuracy": 1.0,
+      "train_last_bits": 0.000293468554390124
+    },
+    {
+      "checkpoints": [
+        {
+          "accuracy": 0.0625,
+          "loss_bits": 3.920057659356084,
+          "step": 1
+        },
+        {
+          "accuracy": 0.28125,
+          "loss_bits": 2.911852020370282,
+          "step": 10
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.3780612062244708,
+          "step": 25
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.030190046823542087,
+          "step": 50
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.00486470361363071,
+          "step": 100
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 0.00037946187424924216,
+          "step": 200
+        },
+        {
+          "accuracy": 1.0,
+          "loss_bits": 2.510924658922274e-05,
+          "step": 300
+        }
+      ],
+      "config": null,
+      "eval_accuracy": 1.0,
+      "eval_bits": 2.4741909350149985e-05,
+      "last_attention_entropy": NaN,
+      "last_score_std": NaN,
+      "name": "real_transformer",
+      "parameters": 104896,
+      "seconds": 3.5731561430000056,
+      "steps_per_second": 83.95938716188354,
+      "task": "induction_far",
+      "train_first_bits": 3.920057659356084,
+      "train_last_accuracy": 1.0,
+      "train_last_bits": 2.510924658922274e-05
+    }
+  ]
+}

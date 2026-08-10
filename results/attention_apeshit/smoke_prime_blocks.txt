@@ -1,0 +1,24 @@
+{
+  "blocks": 11,
+  "byte_class_counts": [
+    5,
+    126,
+    16,
+    11,
+    45,
+    28,
+    25,
+    0
+  ],
+  "initial_fact_lanes": 11,
+  "loss": 5.545177936553955,
+  "parameters": 23284836,
+  "prefix_causality": "bit-identical",
+  "residual_shape": [
+    2,
+    7,
+    263
+  ],
+  "sequence_gradient_norm": 0.015496402978897095,
+  "workspace_lanes": 252
+}
