@@ -9,6 +9,31 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Compiled BF16 PrimePhase matrix suite completed
+
+The sequential PrimePhase suite completed 1,000 updates for each of
+`euclidean`, `sine_centered`, and `wrapped_linear`, all return code zero. Shared
+configuration was BF16 compiled execution, seed `1847293651`, physical cap 18,
+two host slots, four evaluation batches, and validation every 25 updates on the
+same Math+SciFi corpus, spans, and CP1252 semantic index. The preserved patched
+Torch `2.14.0a0+gitb1b3de0` build was used after the mandatory Inductor
+reshape-layout reproducer passed. Suite wall time was `3101.114569` seconds.
+
+| Treatment | Terminal train/IID/OOD BPB | Wall seconds | Journal SHA3-256 |
+|---|---|---:|---|
+| `euclidean` | `3.6292797122 / 3.7502373757 / 3.6318912982` | `1020.4106138` | `2007700388153e9ee06782781d9e208e9b2fba91ca96aaa18fc487a2053953ca` |
+| `sine_centered` | `7.2134752044 / 7.2022041494 / 7.1719647336` | `1035.0605151` | `32519f16e02b9859dc46977fb39c62844d678811768de5f7bd23f1299b45b1ad` |
+| `wrapped_linear` | `7.2134752044 / 7.2022041494 / 7.1769130016` | `1020.9684203` | `d86582684f7da17f346dd38e78ee090bb0d64db82e693ee36142e16e75027148` |
+
+Each NDJSON journal under `logs/phase_prime_fp16/` contains exactly 1,000
+measurement events from step 1 through step 1,000, 36 checkpoint events, one
+completion event, and a present terminal checkpoint whose SHA3 matches the
+completion record. Exact command line:
+
+```powershell
+$env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; uv run --active --no-sync python launchers/launch_prime_phase_suite.py
+```
+
 ## 2026-08-10 — Matched byte-input micro-Qwen3 control completed
 
 The compiled FP32 byte-input control completed 1,000 updates on the same
