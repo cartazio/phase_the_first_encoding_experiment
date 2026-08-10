@@ -177,7 +177,7 @@ def observe_phase(phase: Phase) -> PhaseObservation:
 
 
 def retract_phase(phase: Phase) -> Phase:
-    radians = phase.radians.float()
+    radians = phase.radians
     return Phase(torch.remainder(radians + math.pi, math.tau) - math.pi)
 
 

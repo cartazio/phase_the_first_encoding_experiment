@@ -70,6 +70,7 @@ from .packing import (
     tensor_content_hash,
 )
 from .parameter_geometry import (
+    CircularMatrixParameterModule,
     CompactIntervalParameterModule,
     LogPositiveScalarGainParameterModule,
     PhaseAngleParameterModule,
@@ -613,6 +614,15 @@ def classify_parameters(model: nn.Module) -> list[ClassifiedParameter]:
                 geometry = ParameterGeometry.COMPACT_INTERVAL
             elif isinstance(module, LogPositiveScalarGainParameterModule):
                 geometry = ParameterGeometry.LOG_POSITIVE_SCALAR_GAIN
+            elif isinstance(module, CircularMatrixParameterModule):
+                if local_name == "angles":
+                    geometry = ParameterGeometry.PHASE_ANGLE
+                elif local_name == "bias":
+                    geometry = ParameterGeometry.SCALAR_BIAS
+                else:
+                    raise ValueError(
+                        f"unclassified circular matrix parameter {full_name}"
+                    )
             elif isinstance(module, MixedPhaseScalarDecoder):
                 if local_name == "phase_prototypes":
                     geometry = ParameterGeometry.PHASE_ANGLE
