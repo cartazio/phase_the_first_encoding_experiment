@@ -73,7 +73,16 @@ class CompactPhaseLinear(CircularMatrixParameterModule):
 
     @torch.no_grad()
     def retract_parameters_(self) -> None:
-        self.angles.copy_(torch.remainder(self.angles + math.pi, math.tau) - math.pi)
+        # The +pi shift must be computed in float32: in BF16 the addition lands
+        # at magnitude ~pi where one ulp is ~0.0125, so a parameter-dtype
+        # retraction injects rounding noise ~13x an Adam step (3e-4) every
+        # update - measured mean net movement 3.9e-3 vs 3.0e-4 applied. That
+        # noise domination is what held the 2026-08-10 BF16 sine_centered and
+        # wrapped_linear arms at 7.2 BPB while euclidean (no retraction)
+        # trained to 3.75.
+        self.angles.copy_(
+            torch.remainder(self.angles.float() + math.pi, math.tau) - math.pi
+        )
 
 
 def replace_linear_matrices_(

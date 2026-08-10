@@ -9,6 +9,23 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — BF16 compact-arm failure diagnosed: retraction noise, not capacity
+
+The identical 7.2 BPB of the BF16 `sine_centered` and `wrapped_linear` arms is
+not a property of compact matrices. `CompactPhaseLinear.retract_parameters_`
+computed `remainder(theta + pi, tau) - pi` in parameter dtype; in BF16 the
+`+pi` shift lands where one ulp is ~0.0125, so every post-step retraction
+injects rounding noise with mean net movement 3.9e-3 against a 3.0e-4 Adam
+step — 13x noise-to-signal, measured by direct simulation (1.4% of steps
+fully erased; fp32 retraction preserves 3.04e-4 faithfully). Both compact
+arms trained noise-dominated from identical effective inits while
+`euclidean`, which never retracts, trained normally to 3.7502 IID; BF16 loss
+telemetry buckets the two crippled curves onto identical printed values.
+The retraction now upcasts to float32 (CircularPhaseOffsets already did).
+Decisive test: rerun the two compact arms on the GPU box at the fixed
+commit — prediction is both land near the euclidean arm, consistent with
+the CPU panel's ~0.05-0.2 compact tax.
+
 ## 2026-08-10 — Compiled BF16 PrimePhase matrix suite completed
 
 The sequential PrimePhase suite completed 1,000 updates for each of
