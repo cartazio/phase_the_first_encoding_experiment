@@ -36,6 +36,24 @@ Exact command line:
 $env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; $env:PYTHONPATH='C:\Users\carte\Documents\carter_code_science\phase_the_first_transformer\src'; uv run --active --no-sync python experiments/language_models/qwen3_inputs/run.py --treatment byte --batch-size 32 --output logs/phase_1k_bakeoff/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC.ndjson --checkpoint-directory runs/phase_1k_bakeoff/checkpoints/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC --byte-corpus C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_v1.bin --byte-spans C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_semantic_spans_v1_20260807T222100NYC_3680046bce6d.tsv
 ```
 
+## 2026-08-10 — Live step matching closes the compact tax; horizon exposes a head-side optimizer gap
+
+Phase B/C of the probe batch (`results/replication_20260810/probe_*.jsonl`,
+`long1600_*.jsonl`). Dividing the static sqrt(fan)/r compensation by each
+tensor's live mean |cos(theta)| cuts the all-compact-weights tax to 0.023 at
+400 steps and **0.014 at 1600 steps** (box 2.6171 vs vanilla 2.6027) — the
+direct path to standard-architecture performance with every weight on a
+compact domain is essentially closed at this scale. Wider learned
+constellations keep helping with diminishing returns: 16/24/32 angles give
+head taxes 0.213 / 0.174 / 0.160 at 400 steps.
+
+The honest complication: at 1600 steps the phase-head gaps GROW (phase16
+learned-codebook 0.216 -> 0.356; the fully compact capstone 0.24 -> 0.52).
+The head's codebook angles and readout currently receive no realized-step
+treatment — the same Adam step-scale mismatch just eliminated in the
+backbone. Next probe: extend matched-step multipliers to the head's angle
+parameters before reaching for architecture changes.
+
 ## 2026-08-10 — Encoding-matched cells: the toroidal state is nearly free
 
 Two parameter-matched Qwen3-recipe cells consuming the phase arms' identical
