@@ -179,7 +179,7 @@ records, or full-10K process. Therefore it is interrupted compilation evidence,
 not a quality result. All artifacts and the board row remain preserved. The
 direct normalized-category-mass cell will relaunch under a fresh key; its exact
 mathematics and the distinct later `softmax(beta*C)` cell are recorded in
-[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+[the category-mass combination clarification](notes/root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
 SHA3-256
 `95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
 
@@ -200,7 +200,7 @@ L2 `3.369802e-4`, and maximum absolute difference `4.524481e-7`. These are
 random-batch correctness/feasibility measurements, not language-model quality
 results. No board row or training process had been launched when this entry was
 written. Full admission details and exact scope are in
-[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md).
+[the positive circular vote admission](notes/root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md).
 
 ## 2026-08-08 22:40 NYC — Direct summed-cosine decoder terminated
 

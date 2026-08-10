@@ -187,7 +187,7 @@ categorical distribution until sampling or argmax. The stable centered
 `logmeanexp` implementation is mathematically this same law, not phase-location
 averaging. `softmax(beta*C)` is a different future branch; the double-nested
 design remains outside the present grid. Governing clarification:
-`root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md`,
+`notes/root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md`,
 full SHA3-256
 `95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
 
@@ -214,7 +214,7 @@ later double-nested design.
 Implementation commit `cdf1a2b` is on
 `carter/wip/productofmadnese/root257-singleton-positive-circular-votes`. The
 content-addressed admission is
-`root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md`,
+`notes/root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md`,
 full SHA3-256
 `52199fced424f74f00185281be1127f58c302ef42e877869e7ba71ada30bcc96`.
 The head uses stable centered log-mean-exp logits, a learned positive shared
@@ -326,7 +326,7 @@ tests. The tracked tree was clean after `df9eed8`; generated prepared-input data
 and the uncommitted Haskell oracle package remain deliberately excluded.
 
 The immutable admission is
-[Root-257 Singleton Summed-Circular Treatment Admission](root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
+[Root-257 Singleton Summed-Circular Treatment Admission](notes/root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
 SHA3-256
 `55098ac6ddb9656f66fc5dc75a735fa1e2b1e487b716a57703066c01b23cc29c`.
 It fixes FP32 compiled Euclidean execution, fixed repeated root-257 input, direct
@@ -364,16 +364,16 @@ named and live on exactly one dedicated branch.
 
 ### Governing artifacts, newest correction first
 
-- [Product-of-Madness Treatment Identity and Branch Law](productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md),
+- [Product-of-Madness Treatment Identity and Branch Law](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md),
   SHA3-256
   `5cd746626d91a05afe6fa35a3c7e2209228e14b905f57822f1fbd38a749d1ca1`.
-- [Root-257 Input/Output Axes and Exact Resultant Law](root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md),
+- [Root-257 Input/Output Axes and Exact Resultant Law](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md),
   SHA3-256
   `f8c90e0bde94b602cccb8621b7362932293cae2814c999f9557139921217a2c1`.
-- [Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md),
+- [Root-257 Vote-Aggregation Product Grid](notes/root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md),
   SHA3-256
   `8d309cbae07205243c207001cf75f826d3de10c6458b486cd02dc2f567f7c92c`.
-- [Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md),
+- [Wrapped-Byte and Semantic-Class-Run Product Space](notes/rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md),
   SHA3-256
   `cfad55eabd484eec666563170be7ba14e69f016d85a3346a5fd68f0b50b03037`.
 

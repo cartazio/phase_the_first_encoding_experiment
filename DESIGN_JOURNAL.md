@@ -76,7 +76,7 @@ Direct normalization of `C` and `softmax(beta*C)` are distinct combination-law
 cells and must retain separate branches and runs. The later double-nested design
 remains outside this grid. Full equations, independent axes, and the preserved
 interrupted-preflight facts are in
-[the category-mass combination clarification](root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
+[the category-mass combination clarification](notes/root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md),
 SHA3-256
 `95b42d00c7bed9309e2dd2f06fb41624e4c2eb66f2a8cbe738d5b072b5b7dd27`.
 
@@ -98,7 +98,7 @@ per-voter equal-soft-ballot normalization, and exact two-neighbor barycentric
 votes are distinct aggregation/kernel cells. The last has local support and is
 not silently substituted for this full-support treatment. Exact scope, runtime,
 proofs, and gates are fixed in
-[the positive circular vote admission](root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md),
+[the positive circular vote admission](notes/root257_singleton_positive_circular_votes_admission_v1_20260808T230014NYC_52199fced424.md),
 SHA3-256
 `52199fced424f74f00185281be1127f58c302ef42e877869e7ba71ada30bcc96`.
 
@@ -138,7 +138,7 @@ logarithmic checkpoints. The one-update run remains a gate, never a result.
 
 The exact axes, exposure, numerical evidence, CPU-runtime constraint, preflight
 contract, board schema, paths, and dashboard are fixed in
-[Root-257 Singleton Summed-Circular Treatment Admission](root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
+[Root-257 Singleton Summed-Circular Treatment Admission](notes/root257_singleton_summed_circular_admission_v1_20260808T214141NYC_55098ac6ddb9.md),
 SHA3-256
 `55098ac6ddb9656f66fc5dc75a735fa1e2b1e487b716a57703066c01b23cc29c`.
 
@@ -149,7 +149,7 @@ exactly one branch under `carter/wip/productofmadnese/`. Grid sizes and update
 counts are planning values until an individual treatment record fixes them;
 causal-axis changes create new treatments rather than inheriting unnamed
 launcher defaults. The stamped governing correction is
-[Product-of-Madness Treatment Identity and Branch Law](productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
+[Product-of-Madness Treatment Identity and Branch Law](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
 
 ## 2026-08-08 — Root-257 byte circles and semantic-class-run product space
 
@@ -165,17 +165,17 @@ structured parallel per-byte output, holistic run distance, fact layout, vote
 scaling, and residual use are independent axes. Their controlled panels, branch
 topology, verification gates, and unresolved choices are recorded in the fully
 stamped root design:
-[Wrapped-Byte and Semantic-Class-Run Product Space](rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
+[Wrapped-Byte and Semantic-Class-Run Product Space](notes/rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
 Summed circular logits, normalized accumulated positive votes, scale laws, and
 singleton/run output units remain independent experimental cells rather than a
 single prematurely selected readout; the explicit matrix and per-cell branches
 are in the stamped
-[Root-257 Vote-Aggregation Product Grid](root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md).
+[Root-257 Vote-Aggregation Product Grid](notes/root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md).
 Input and output encodings are independent axes; fixed versus learned root
 locations, shared versus untied geometry, exact resultant computation, the
 bounded 16-to-32-cell factorial, 10,000-update admission rule, and coherence
 telemetry are specified in
-[Root-257 Input/Output Axes and Exact Resultant Law](root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
+[Root-257 Input/Output Axes and Exact Resultant Law](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
 
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 
