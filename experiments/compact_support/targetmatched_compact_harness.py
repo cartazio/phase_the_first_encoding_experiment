@@ -155,16 +155,54 @@ class FullHead(nn.Module):
 
 
 class PhaseDistanceHead(nn.Module):
-    """Width -> 8 angles -> negative joint projective-ray distance logits."""
+    """Width -> output angles -> negative joint projective-ray distance logits.
+
+    Options isolate the suspected head-tax mechanisms one at a time:
+
+    * ``learned_scale`` replaces the fixed 4.0 logits-per-radian constant with
+      ``exp(log_scale)`` (a temperature-calibration probe; not compact).
+    * ``learned_codebook`` promotes the byte arrangements from a fixed buffer
+      to circle-valued parameters initialized at the centered-orthogonal code,
+      retracted to (-pi, pi] after every step.
+    * ``output_angles=16`` doubles the logit-manifold dimension; the codebook
+      initializes as two copies of the bit code that learning may then
+      differentiate (only meaningful together with ``learned_codebook``).
+    """
 
     byte_arrangements: Tensor
+    log_scale: nn.Parameter | None
 
-    def __init__(self, config: Config, flavor: str) -> None:
+    def __init__(
+        self,
+        config: Config,
+        flavor: str,
+        output_angles: int = 8,
+        learned_codebook: bool = False,
+        learned_scale: bool = False,
+    ) -> None:
         super().__init__()
-        self.readout = make_linear(flavor, config.width, 8)
-        self.register_buffer(
-            "byte_arrangements", centered_orthogonal_bit_byte_codebook(), persistent=True
-        )
+        if output_angles % 8 != 0:
+            raise ValueError("output angles must tile the eight-bit code")
+        self.readout = make_linear(flavor, config.width, output_angles)
+        code = centered_orthogonal_bit_byte_codebook().repeat(1, output_angles // 8)
+        if learned_codebook:
+            self.byte_arrangements = nn.Parameter(code)
+        else:
+            self.register_buffer("byte_arrangements", code, persistent=True)
+        if learned_scale:
+            self.log_scale = nn.Parameter(
+                torch.tensor(math.log(BYTE_DISTANCE_LOGITS_PER_RADIAN))
+            )
+        else:
+            self.log_scale = None
+
+    @torch.no_grad()
+    def retract_parameters_(self) -> None:
+        if isinstance(self.byte_arrangements, nn.Parameter):
+            self.byte_arrangements.copy_(
+                torch.remainder(self.byte_arrangements.float() + math.pi, math.tau)
+                - math.pi
+            )
 
     def forward(self, features: Tensor) -> Tensor:
         angles = self.readout(features)
@@ -173,7 +211,12 @@ class PhaseDistanceHead(nn.Module):
             angles[..., None, :], self.byte_arrangements
         )
         joint = cast(Tensor, torch.linalg.vector_norm(distance, dim=-1))
-        return -BYTE_DISTANCE_LOGITS_PER_RADIAN * joint
+        scale = (
+            torch.exp(self.log_scale)
+            if self.log_scale is not None
+            else BYTE_DISTANCE_LOGITS_PER_RADIAN
+        )
+        return -scale * joint
 
 
 class ByteLanguageModel(nn.Module):
@@ -184,8 +227,13 @@ class ByteLanguageModel(nn.Module):
         backbone_flavor = {
             "vanilla_full": "vanilla",
             "box_full": "box",
+            "box_full_matched_step": "box",
             "stiefel_full": "stiefel",
             "vanilla_phase8": "vanilla",
+            "vanilla_phase8_learned_scale": "vanilla",
+            "vanilla_phase8_learned_codebook": "vanilla",
+            "vanilla_phase16_learned_codebook": "vanilla",
+            "box_phase8": "box",
         }[config.variant]
         self.embedding = make_embedding(backbone_flavor, config.width)
         self.register_buffer(
@@ -196,8 +244,16 @@ class ByteLanguageModel(nn.Module):
         self.blocks = nn.ModuleList(
             Block(config, backbone_flavor) for _ in range(config.layers)
         )
-        if config.variant == "vanilla_phase8":
+        if config.variant in ("vanilla_phase8", "box_phase8"):
             self.head: nn.Module = PhaseDistanceHead(config, backbone_flavor)
+        elif config.variant == "vanilla_phase8_learned_scale":
+            self.head = PhaseDistanceHead(config, backbone_flavor, learned_scale=True)
+        elif config.variant == "vanilla_phase8_learned_codebook":
+            self.head = PhaseDistanceHead(config, backbone_flavor, learned_codebook=True)
+        elif config.variant == "vanilla_phase16_learned_codebook":
+            self.head = PhaseDistanceHead(
+                config, backbone_flavor, output_angles=16, learned_codebook=True
+            )
         else:
             self.head = FullHead(config, backbone_flavor)
 
@@ -260,16 +316,50 @@ def evaluate_bpb(model: nn.Module, windows: ByteWindows, config: Config) -> floa
     return (total / config.evaluation_batches / math.log(2.0)).item()
 
 
+def parameter_groups(
+    model: nn.Module, config: Config
+) -> list[dict[str, object]]:
+    """One optimizer group per update-scale family.
+
+    Under ``box_full_matched_step`` every stored angle receives the learning
+    rate multiplier that equalizes the REALIZED weight step with the vanilla
+    parameterization: Adam's per-parameter step is ~lr on theta, but the
+    realized weight moves by d(r*sin(theta)/sqrt(fan))/d(theta) ~ r/sqrt(fan)
+    of that, so linear angles get sqrt(fan_in)/r and embedding angles 1/r.
+    Every other variant keeps the single default group.
+    """
+    if config.variant != "box_full_matched_step":
+        return [{"params": list(model.parameters())}]
+    groups: list[dict[str, object]] = []
+    grouped: set[int] = set()
+    for module in model.modules():
+        if isinstance(module, CompactBoxLinear):
+            multiplier = math.sqrt(module.in_features) / module.radius
+        elif isinstance(module, CompactBoxEmbedding):
+            multiplier = 1.0 / module.radius
+        else:
+            continue
+        direct = list(module.parameters(recurse=False))
+        grouped.update(id(parameter) for parameter in direct)
+        groups.append({"params": direct, "lr_multiplier": multiplier})
+    remaining = [
+        parameter for parameter in model.parameters() if id(parameter) not in grouped
+    ]
+    if remaining:
+        groups.append({"params": remaining})
+    return groups
+
+
 def run(config: Config, output: Path) -> None:
     torch.manual_seed(config.seed)
     generator = torch.Generator().manual_seed(config.seed + 1)
     windows = ByteWindows(config, generator)
     model = ByteLanguageModel(config)
-    if config.variant == "stiefel_full":
+    if config.variant in ("stiefel_full", "box_full", "box_full_matched_step", "box_phase8"):
         assert_all_parameters_compact(model)
     parameter_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=config.learning_rate, weight_decay=0.0
+        parameter_groups(model, config), lr=config.learning_rate, weight_decay=0.0
     )
     records: list[dict[str, object]] = []
     header: dict[str, object] = {
@@ -285,7 +375,7 @@ def run(config: Config, output: Path) -> None:
     running_loss = 0.0
     for step in range(config.steps):
         for group in optimizer.param_groups:
-            group["lr"] = learning_rate(config, step)
+            group["lr"] = learning_rate(config, step) * group.get("lr_multiplier", 1.0)
         inputs, targets = windows.training_batch(config.batch_size)
         logits = model(inputs)
         loss = F.cross_entropy(logits.flatten(0, 1), targets.flatten(0, 1))
@@ -321,7 +411,17 @@ def main() -> None:
     parser.add_argument(
         "--variant",
         required=True,
-        choices=["vanilla_full", "box_full", "stiefel_full", "vanilla_phase8"],
+        choices=[
+            "vanilla_full",
+            "box_full",
+            "box_full_matched_step",
+            "stiefel_full",
+            "vanilla_phase8",
+            "vanilla_phase8_learned_scale",
+            "vanilla_phase8_learned_codebook",
+            "vanilla_phase16_learned_codebook",
+            "box_phase8",
+        ],
     )
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--steps", type=int, default=400)

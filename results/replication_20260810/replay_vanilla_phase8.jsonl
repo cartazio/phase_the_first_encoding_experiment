@@ -1,0 +1,17 @@
+{"kind": "header", "config": {"variant": "vanilla_phase8", "corpus": "../../data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt", "seed": 20260810, "width": 64, "layers": 3, "heads": 4, "hidden": 192, "context": 128, "batch_size": 16, "steps": 400, "warmup_steps": 20, "learning_rate": 0.003, "minimum_learning_rate": 0.0003, "gradient_clip": 1.0, "evaluate_every": 25, "evaluation_batches": 8, "validation_bytes": 524288, "guard_bytes": 4096}, "trainable_parameters": 176640, "training_bytes": 11931027, "validation_bytes": 524288, "torch_version": "2.13.0+cu130"}
+{"kind": "heartbeat", "step": 25, "targets": 51200, "train_bpb": 8.8621, "validation_bpb": 7.1025, "seconds": 5.27}
+{"kind": "heartbeat", "step": 50, "targets": 102400, "train_bpb": 6.3604, "validation_bpb": 5.7678, "seconds": 8.11}
+{"kind": "heartbeat", "step": 75, "targets": 153600, "train_bpb": 5.683, "validation_bpb": 5.4501, "seconds": 10.94}
+{"kind": "heartbeat", "step": 100, "targets": 204800, "train_bpb": 5.494, "validation_bpb": 5.3831, "seconds": 13.58}
+{"kind": "heartbeat", "step": 125, "targets": 256000, "train_bpb": 5.3946, "validation_bpb": 5.292, "seconds": 16.23}
+{"kind": "heartbeat", "step": 150, "targets": 307200, "train_bpb": 5.3275, "validation_bpb": 5.2734, "seconds": 18.86}
+{"kind": "heartbeat", "step": 175, "targets": 358400, "train_bpb": 5.3487, "validation_bpb": 5.2637, "seconds": 21.52}
+{"kind": "heartbeat", "step": 200, "targets": 409600, "train_bpb": 5.2967, "validation_bpb": 5.1843, "seconds": 24.24}
+{"kind": "heartbeat", "step": 225, "targets": 460800, "train_bpb": 5.2504, "validation_bpb": 5.2605, "seconds": 26.86}
+{"kind": "heartbeat", "step": 250, "targets": 512000, "train_bpb": 5.2637, "validation_bpb": 5.1835, "seconds": 29.49}
+{"kind": "heartbeat", "step": 275, "targets": 563200, "train_bpb": 5.2306, "validation_bpb": 5.1506, "seconds": 32.73}
+{"kind": "heartbeat", "step": 300, "targets": 614400, "train_bpb": 5.21, "validation_bpb": 5.1686, "seconds": 35.65}
+{"kind": "heartbeat", "step": 325, "targets": 665600, "train_bpb": 5.2083, "validation_bpb": 5.1748, "seconds": 38.83}
+{"kind": "heartbeat", "step": 350, "targets": 716800, "train_bpb": 5.1975, "validation_bpb": 5.165, "seconds": 42.17}
+{"kind": "heartbeat", "step": 375, "targets": 768000, "train_bpb": 5.1785, "validation_bpb": 5.1512, "seconds": 45.26}
+{"kind": "heartbeat", "step": 400, "targets": 819200, "train_bpb": 5.2082, "validation_bpb": 5.1515, "seconds": 48.05}

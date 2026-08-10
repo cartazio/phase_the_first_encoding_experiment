@@ -214,12 +214,21 @@ class CompactStiefelLinear(CompactIntervalParameterModule):
 
 @torch.no_grad()
 def project_compact_parameters_(module: nn.Module) -> None:
-    """Return every declared circular or interval parameter to its support."""
+    """Return every declared circular or interval parameter to its support.
+
+    Dispatch is structural: any module exposing ``retract_parameters_`` (circle
+    supports) or ``project_parameters_`` (interval supports) is returned to its
+    declared support, so new compact-support heads participate without editing
+    this traversal.
+    """
     for child in module.modules():
-        if isinstance(child, (CompactBoxLinear, CompactBoxEmbedding)):
-            child.retract_parameters_()
-        elif isinstance(child, CompactStiefelLinear):
-            child.project_parameters_()
+        retract = getattr(child, "retract_parameters_", None)
+        if callable(retract):
+            retract()
+            continue
+        project = getattr(child, "project_parameters_", None)
+        if callable(project):
+            project()
 
 
 def assert_all_parameters_compact(module: nn.Module) -> None:
