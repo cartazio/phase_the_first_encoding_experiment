@@ -9,6 +9,32 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — FP32 retraction rerun rescues sine-centered; wrapped-linear remains slower
+
+At source commit `704d3b5`, containing the FP32 parameter-retraction fix from
+`e55068f`, the two BF16 compact matrix arms reran for 1,000 updates with seed
+`1847293651`, physical cap 18, two host slots, four evaluation batches, and
+validation every 25 updates. The preserved patched Torch
+`2.14.0a0+gitb1b3de0` build passed the Inductor gradient gate. A direct 10,000-
+angle BF16 canary changed zero values under the fixed retraction, while the old
+expression changed 5,079 with mean absolute noise `0.0040887827`.
+
+| Treatment | Terminal train/IID/OOD BPB | Euclidean IID delta | Wall seconds | Journal SHA3-256 |
+|---|---|---:|---:|---|
+| `sine_centered` | `3.6518218223 / 3.7558729032 / 3.6607561951` | `+0.0056355275` | `697.4380266` | `cb4e9026a4afd21fbc9b2727ca0189726e870592be256001dc98df9342a09adc` |
+| `wrapped_linear` | `4.3731693427 / 4.7926725120 / 4.7368670445` | `+1.0424351363` | `698.4309203` | `dc5167e396a54e519fdede2ebdc9dfffaa7e6a8143d2a4b8c449efd05513d4a3` |
+
+Each journal under `logs/phase_prime_fp16/` contains exactly 1,000 contiguous
+measurement events, 36 checkpoints, one completion event, and a present
+terminal checkpoint matching the completion SHA3. The fix eliminates the 7.2
+BPB noise collapse and fully confirms the near-Euclidean prediction for
+`sine_centered`; it does not confirm that stronger prediction for
+`wrapped_linear`. Exact command line:
+
+```powershell
+$env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; uv run --active --no-sync python launchers/launch_prime_phase_suite.py --treatments sine_centered wrapped_linear
+```
+
 ## 2026-08-10 — BF16 compact-arm failure diagnosed: retraction noise, not capacity
 
 The identical 7.2 BPB of the BF16 `sine_centered` and `wrapped_linear` arms is
