@@ -196,6 +196,17 @@ class PhaseDistanceHead(nn.Module):
         else:
             self.log_scale = None
 
+    def compact_parameters(self) -> list[nn.Parameter]:
+        """Direct parameters with compact support: the codebook angles only.
+
+        ``log_scale`` is deliberately excluded — a log-parameterized positive
+        gain is unbounded, so a learned-scale arm can never claim to be fully
+        compact.
+        """
+        if isinstance(self.byte_arrangements, nn.Parameter):
+            return [self.byte_arrangements]
+        return []
+
     @torch.no_grad()
     def retract_parameters_(self) -> None:
         if isinstance(self.byte_arrangements, nn.Parameter):

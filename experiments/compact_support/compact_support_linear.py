@@ -32,6 +32,7 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
 from typing import cast
 
 import torch
@@ -232,7 +233,14 @@ def project_compact_parameters_(module: nn.Module) -> None:
 
 
 def assert_all_parameters_compact(module: nn.Module) -> None:
-    """Raise unless every trainable parameter belongs to a compact-support module."""
+    """Raise unless every trainable parameter belongs to a compact-support module.
+
+    Ownership is declared, not inferred: the three module families here own all
+    their direct parameters, and any other module may expose
+    ``compact_parameters()`` naming exactly the direct parameters whose support
+    is compact (so a module with one circle parameter and one unbounded gain
+    cannot bless the gain by association).
+    """
     compact_owned: set[int] = set()
     for child in module.modules():
         if isinstance(
@@ -241,6 +249,11 @@ def assert_all_parameters_compact(module: nn.Module) -> None:
         ):
             for parameter in child.parameters(recurse=False):
                 compact_owned.add(id(parameter))
+            continue
+        declared = getattr(child, "compact_parameters", None)
+        if callable(declared):
+            owned = cast(Callable[[], Iterable[nn.Parameter]], declared)()
+            compact_owned.update(id(parameter) for parameter in owned)
     loose = [
         name
         for name, parameter in module.named_parameters()
