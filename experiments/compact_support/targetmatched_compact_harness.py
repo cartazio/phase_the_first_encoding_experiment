@@ -234,6 +234,7 @@ class ByteLanguageModel(nn.Module):
             "vanilla_phase8_learned_codebook": "vanilla",
             "vanilla_phase16_learned_codebook": "vanilla",
             "box_phase8": "box",
+            "box_phase16_matched": "box",
         }[config.variant]
         self.embedding = make_embedding(backbone_flavor, config.width)
         self.register_buffer(
@@ -250,7 +251,7 @@ class ByteLanguageModel(nn.Module):
             self.head = PhaseDistanceHead(config, backbone_flavor, learned_scale=True)
         elif config.variant == "vanilla_phase8_learned_codebook":
             self.head = PhaseDistanceHead(config, backbone_flavor, learned_codebook=True)
-        elif config.variant == "vanilla_phase16_learned_codebook":
+        elif config.variant == "vanilla_phase16_learned_codebook" or config.variant == "box_phase16_matched":
             self.head = PhaseDistanceHead(
                 config, backbone_flavor, output_angles=16, learned_codebook=True
             )
@@ -328,7 +329,7 @@ def parameter_groups(
     of that, so linear angles get sqrt(fan_in)/r and embedding angles 1/r.
     Every other variant keeps the single default group.
     """
-    if config.variant != "box_full_matched_step":
+    if config.variant not in ("box_full_matched_step", "box_phase16_matched"):
         return [{"params": list(model.parameters())}]
     groups: list[dict[str, object]] = []
     grouped: set[int] = set()
@@ -355,7 +356,13 @@ def run(config: Config, output: Path) -> None:
     generator = torch.Generator().manual_seed(config.seed + 1)
     windows = ByteWindows(config, generator)
     model = ByteLanguageModel(config)
-    if config.variant in ("stiefel_full", "box_full", "box_full_matched_step", "box_phase8"):
+    if config.variant in (
+        "stiefel_full",
+        "box_full",
+        "box_full_matched_step",
+        "box_phase8",
+        "box_phase16_matched",
+    ):
         assert_all_parameters_compact(model)
     parameter_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     optimizer = torch.optim.AdamW(
@@ -421,6 +428,7 @@ def main() -> None:
             "vanilla_phase8_learned_codebook",
             "vanilla_phase16_learned_codebook",
             "box_phase8",
+            "box_phase16_matched",
         ],
     )
     parser.add_argument("--corpus", required=True)

@@ -9,6 +9,26 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Head tax decomposed: the fixed codebook was the bottleneck
+
+Five target-matched 400-step probe arms on the prose corpus (seed 20260810,
+CPU, `results/replication_20260810/probe_*.jsonl`) decompose the measured
+deficits. Direct path: `box_full_matched_step` — angle learning rates scaled
+sqrt(fan_in)/r (embeddings 1/r) to equalize realized weight steps — cuts the
+all-compact-weights tax from 0.172 to 0.049 BPB at identical parameters, and
+the growing-gap pathology disappears: most of the compact tax was Adam
+step-scale mismatch, not capacity.
+
+Symmetry path: against `vanilla_phase8`'s +1.716 head tax, a learned scale
+alone recovers ~0.06; promoting the byte arrangements to circle-valued
+parameters recovers ~1.28 (to +0.436); sixteen learned codebook angles reach
++0.216 (3.6483 final). The fixed centered-orthogonal bit-corner constellation
+— not the projective-distance mechanism — was the dominant cost: the model
+wants to learn its own byte constellation on the torus. `box_phase8` confirms
+the compact-weight and head taxes compose roughly additively (~+0.06 over
+vanilla_phase8). Next: `box_phase16_matched`, the fully compact configuration
+with both fixes.
+
 ## 2026-08-10 — Class-run packet panel imported and verified
 
 A second external-session bundle tokenizes the prose corpus as maximal
