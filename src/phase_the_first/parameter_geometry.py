@@ -19,6 +19,10 @@ class CompactIntervalParameterModule(nn.Module):
     """Marker for modules whose direct parameters live in a closed interval."""
 
 
+class CircularMatrixParameterModule(nn.Module):
+    """Marker for linear maps whose matrix entries are circular coordinates."""
+
+
 class CircularPhaseOffsets(PhaseAngleParameterModule):
     """A tensor of learned offsets on a product of circles."""
 

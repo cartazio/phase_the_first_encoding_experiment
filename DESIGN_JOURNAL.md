@@ -7,6 +7,15 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-08 — Experiment mechanics are one reusable runtime
+
+Model experiments should not independently implement provenance, measurement
+publication, validation cadence, checkpoints, resume, compilation visibility,
+or detached process launch. Those mechanisms form one typed runtime; a model
+adapter supplies its batches, loss, evaluation, and model-specific metadata.
+The evidenced extraction work and its executable discharge test are tracked in
+the [Debt Journal](DEBT_JOURNAL.md).
+
 ## 2026-08-07 — Fresh prime phase-coordinate model is active
 
 The active build is the newly initialized

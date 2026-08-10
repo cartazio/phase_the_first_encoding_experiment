@@ -2,7 +2,7 @@
 
 Author: Carter Schonwald
 
-Last verified: 2026-08-07 15:58 EDT (America/New_York)
+Last verified: 2026-08-08 (America/New_York)
 
 Status: operational recovery note, not canonical authority. Verify every claim
 against Git, source, journals, checkpoints, process state, and corpus manifests.
@@ -10,12 +10,9 @@ against Git, source, journals, checkpoints, process state, and corpus manifests.
 ## Coordinate
 
 - Windows Git root:
-  `C:\Users\carte\Documents\Codex\2026-08-04\plan-i-want-to-fogure-out`
-- WSL Git root:
-  `/mnt/c/Users/carte/Documents/Codex/2026-08-04/plan-i-want-to-fogure-out`
-- current branch before the prime-coordinate implementation commit:
-  `carter/wip/omg_its_full_of_bytes`
-- verified current commit: `75ea742`
+  `C:\Users\carte\Documents\carter_code_science\phase_the_first_transformer`
+- current branch at last check: `carters_intern/cpu-budget-8`
+- verified current commit: `9564a4d926692481cd6a814922ecbfe84aec6e5e`
 - remote: `git@github.com:cartazio/phase_the_first_encoding_experiment.git`
 - run Python only through `uv run ...`.
 - strict static gates are `uv run ruff check src experiments` and
