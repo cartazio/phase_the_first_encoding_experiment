@@ -9,6 +9,21 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Encoding-matched cells: the toroidal state is nearly free
+
+Two parameter-matched Qwen3-recipe cells consuming the phase arms' identical
+fixed sin/cos byte observation: with a learned bias-free input projection
+3.0309 eval BPB (95,160 params), with the archived zero-pad-plus-scalar path
+3.0465 (94,781), vs 2.9058 for the learned-embedding cell and 3.0673 for
+phase_realQK (`results/replication_20260810/microbench_qwen_encoding_matched.jsonl`).
+Corrected fully-matched decomposition: the fixed input encoding costs ~0.13
+even on a standard backbone; routing/positional law ~0.22; and given equal
+encoding and routing, the compact toroidal residual itself costs only ~0.04.
+The earlier 0.161 "state" gap was mostly encoding. The core compact-phase
+state is nearly free; the peripherals (frozen codes at input and output, and
+the score/clock law) carry the cost, and each has a demonstrated or specified
+fix.
+
 ## 2026-08-10 — First parameter-matched Qwen-law control
 
 `qwen_micro_matched` (full Qwen law at width 48 / intermediate 128, 97,560
