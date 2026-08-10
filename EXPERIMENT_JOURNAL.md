@@ -9,6 +9,33 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Matched byte-input micro-Qwen3 control completed
+
+The compiled FP32 byte-input control completed 1,000 updates on the same
+Math+SciFi source corpus, split law, seed `5024853525237355514`, 12-layer
+width-352 backbone, batch size 32, sequence length 64, eight evaluation
+batches, and 25-update validation interval as the recorded pretrained-input
+arm. The run used the preserved patched Torch `2.14.0a0+gitb1b3de0` build at
+Git `b1b3de07761d51bdaedde6ecb192761e40712cff`; the mandatory Inductor
+reshape-layout reproducer passed before launch. Terminal train/IID/OOD BPB was
+`2.2970542077 / 2.1931313897 / 2.1118953312`; wall time was
+`201.8424434` seconds.
+
+The primary journal is
+`logs/phase_1k_bakeoff/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC.ndjson`,
+SHA3-256
+`7baca96ee9855144bde1fd124838fec383d36c4d11fc32acce8e00be838379cb`.
+It contains 1,000 measurement events from step 1 through step 1,000, 36
+checkpoint events, and one completion event. The terminal checkpoint exists at
+step 1,000 and records SHA3-256
+`4e59663d3e2285dff9fd4355970d024650e0df9e8b8711eed3fd2ebca2d450ce`.
+
+Exact command line:
+
+```powershell
+$env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; $env:PYTHONPATH='C:\Users\carte\Documents\carter_code_science\phase_the_first_transformer\src'; uv run --active --no-sync python experiments/language_models/qwen3_inputs/run.py --treatment byte --batch-size 32 --output logs/phase_1k_bakeoff/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC.ndjson --checkpoint-directory runs/phase_1k_bakeoff/checkpoints/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC --byte-corpus C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_v1.bin --byte-spans C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_semantic_spans_v1_20260807T222100NYC_3680046bce6d.tsv
+```
+
 ## 2026-08-10 — Encoding-matched cells: the toroidal state is nearly free
 
 Two parameter-matched Qwen3-recipe cells consuming the phase arms' identical
