@@ -246,6 +246,9 @@ class ByteLanguageModel(nn.Module):
             "vanilla_phase16_learned_codebook": "vanilla",
             "box_phase8": "box",
             "box_phase16_matched": "box",
+            "vanilla_phase24_learned_codebook": "vanilla",
+            "vanilla_phase32_learned_codebook": "vanilla",
+            "box_full_matched_step_live": "box",
         }[config.variant]
         self.embedding = make_embedding(backbone_flavor, config.width)
         self.register_buffer(
@@ -265,6 +268,14 @@ class ByteLanguageModel(nn.Module):
         elif config.variant == "vanilla_phase16_learned_codebook" or config.variant == "box_phase16_matched":
             self.head = PhaseDistanceHead(
                 config, backbone_flavor, output_angles=16, learned_codebook=True
+            )
+        elif config.variant == "vanilla_phase24_learned_codebook":
+            self.head = PhaseDistanceHead(
+                config, backbone_flavor, output_angles=24, learned_codebook=True
+            )
+        elif config.variant == "vanilla_phase32_learned_codebook":
+            self.head = PhaseDistanceHead(
+                config, backbone_flavor, output_angles=32, learned_codebook=True
             )
         else:
             self.head = FullHead(config, backbone_flavor)
@@ -340,7 +351,11 @@ def parameter_groups(
     of that, so linear angles get sqrt(fan_in)/r and embedding angles 1/r.
     Every other variant keeps the single default group.
     """
-    if config.variant not in ("box_full_matched_step", "box_phase16_matched"):
+    if config.variant not in (
+        "box_full_matched_step",
+        "box_full_matched_step_live",
+        "box_phase16_matched",
+    ):
         return [{"params": list(model.parameters())}]
     groups: list[dict[str, object]] = []
     grouped: set[int] = set()
@@ -353,7 +368,14 @@ def parameter_groups(
             continue
         direct = list(module.parameters(recurse=False))
         grouped.update(id(parameter) for parameter in direct)
-        groups.append({"params": direct, "lr_multiplier": multiplier})
+        groups.append(
+            {
+                "params": direct,
+                "lr_multiplier": multiplier,
+                "base_multiplier": multiplier,
+                "box_module": module,
+            }
+        )
     remaining = [
         parameter for parameter in model.parameters() if id(parameter) not in grouped
     ]
@@ -371,6 +393,7 @@ def run(config: Config, output: Path) -> None:
         "stiefel_full",
         "box_full",
         "box_full_matched_step",
+        "box_full_matched_step_live",
         "box_phase8",
         "box_phase16_matched",
     ):
@@ -391,7 +414,22 @@ def run(config: Config, output: Path) -> None:
     records.append(header)
     started = time.monotonic()
     running_loss = 0.0
+    live_step_matching = config.variant == "box_full_matched_step_live"
     for step in range(config.steps):
+        if live_step_matching and step % config.evaluate_every == 0:
+            # The static sqrt(fan)/r compensation assumes cos(theta) ~ 1; as
+            # angles drift toward saturation the realized weight step shrinks
+            # by the tensor's mean |cos(theta)|. Track it live and divide.
+            with torch.no_grad():
+                for group in optimizer.param_groups:
+                    module = group.get("box_module")
+                    if module is None:
+                        continue
+                    angles = next(iter(group["params"]))
+                    cosine_bar = float(angles.cos().abs().mean())
+                    group["lr_multiplier"] = group["base_multiplier"] / max(
+                        cosine_bar, 0.1
+                    )
         for group in optimizer.param_groups:
             group["lr"] = learning_rate(config, step) * group.get("lr_multiplier", 1.0)
         inputs, targets = windows.training_batch(config.batch_size)
@@ -438,8 +476,11 @@ def main() -> None:
             "vanilla_phase8_learned_scale",
             "vanilla_phase8_learned_codebook",
             "vanilla_phase16_learned_codebook",
+            "vanilla_phase24_learned_codebook",
+            "vanilla_phase32_learned_codebook",
             "box_phase8",
             "box_phase16_matched",
+            "box_full_matched_step_live",
         ],
     )
     parser.add_argument("--corpus", required=True)

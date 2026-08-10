@@ -458,10 +458,12 @@ class QwenMicroLM(nn.Module):
         vocab: int = 16,
         fixed_phase_input: bool = False,
         config: QwenConfig | None = None,
+        projected_phase_input: bool = False,
     ) -> None:
         super().__init__()
         self.vocab = vocab
         self.fixed_phase_input = fixed_phase_input
+        self.projected_phase_input = projected_phase_input
         self.config = config or QwenConfig(
             layers=3,
             model_width=64,
@@ -470,7 +472,16 @@ class QwenMicroLM(nn.Module):
             vanilla_intermediate_size=128,
         )
         self.config.validate()
-        if fixed_phase_input:
+        if projected_phase_input:
+            # Fair fixed-encoding treatment: the same 62-wide sin/cos byte
+            # observation the phase arms consume, mixed into the residual
+            # basis by a learned bias-free projection instead of the
+            # zero-pad-plus-scalar-gain path (which bottlenecks the input
+            # through one parameter).
+            self.register_buffer("codebook", centered_bit_codebook(vocab, 31))
+            self.input_projection = nn.Linear(62, self.config.model_width, bias=False)
+            nn.init.xavier_normal_(self.input_projection.weight)
+        elif fixed_phase_input:
             self.register_buffer("codebook", centered_bit_codebook(vocab, 31))
             self.input_gain = nn.Parameter(torch.tensor(0.02))
         else:
@@ -486,7 +497,11 @@ class QwenMicroLM(nn.Module):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
     def forward(self, token: Tensor) -> tuple[Tensor, dict[str, Tensor]]:
-        if self.fixed_phase_input:
+        if self.projected_phase_input:
+            phase = self.codebook[token]
+            obs = torch.cat((torch.sin(phase), torch.cos(phase)), dim=-1)
+            x = self.input_projection(obs)
+        elif self.fixed_phase_input:
             phase = self.codebook[token]
             obs = torch.cat((torch.sin(phase), torch.cos(phase)), dim=-1)
             x = F.pad(obs, (0, self.config.model_width - obs.shape[-1])) * self.input_gain

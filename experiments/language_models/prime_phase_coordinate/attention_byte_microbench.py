@@ -21,10 +21,12 @@ import torch.nn.functional as F
 from attention_ablation_lab import (
     MicroConfig,
     MicroPhaseLM,
-    QwenConfig as QwenMicroConfig,
     QwenMicroLM,
     RealTransformerLM,
     parameter_count,
+)
+from attention_ablation_lab import (
+    QwenConfig as QwenMicroConfig,
 )
 from torch import nn
 
@@ -94,6 +96,36 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
         model = MicroPhaseLM(replace(base, score_mode="real_rope", values="real"))
     elif name == "qwen_micro":
         model = QwenMicroLM(vocab=256)
+    elif name == "qwen_matched_projected_phase":
+        # Parameter-matched (95,160) AND encoding-matched: the identical fixed
+        # sin/cos byte observation the phase arms consume, mixed in by a
+        # learned bias-free projection. The honest same-params/same-encoding
+        # Qwen3-recipe cell.
+        model = QwenMicroLM(
+            vocab=256,
+            projected_phase_input=True,
+            config=QwenMicroConfig(
+                layers=3,
+                model_width=48,
+                query_heads=4,
+                key_value_heads=1,
+                vanilla_intermediate_size=144,
+            ),
+        )
+    elif name == "qwen_matched_fixed_phase":
+        # Parameter-matched (94,781) continuity cell for the archived crippled
+        # zero-pad-plus-scalar-gain input path.
+        model = QwenMicroLM(
+            vocab=256,
+            fixed_phase_input=True,
+            config=QwenMicroConfig(
+                layers=3,
+                model_width=56,
+                query_heads=4,
+                key_value_heads=1,
+                vanilla_intermediate_size=112,
+            ),
+        )
     elif name == "qwen_micro_matched":
         # Parameter-matched Qwen-law control: width 48 / intermediate 128 gives
         # 97,560 parameters, within 1.1% of the 96,519-parameter phase arms
