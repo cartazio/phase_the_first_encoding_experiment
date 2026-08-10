@@ -9,6 +9,42 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Compact-support cost panel imported and verified
+
+A target-matched 400-step CPU byte-LM panel on the prose corpus (width 64,
+3 layers, seed 20260810; produced in an external session, results verified
+against the raw JSONL at import) priced the two open mechanisms. All-compact
+box weights (every parameter an angle, exactly parameter-matched at 192,512)
+cost 0.163 BPB best-vs-best against the vanilla control; all-compact Stiefel
+frames cost 0.256; the eight-angle projective-ray head on a vanilla backbone
+cost 1.740. Harness, module, caveats (single seed; the box gap grows with
+steps; the box+phase8 arm is missing), and one-command replication live in
+`experiments/compact_support/README.md`, results in `results/compact_support/`.
+
+Together with the parameter-matched attention audit below, the short-horizon
+deficit stack is ordered: projective-8 head (~1.7) >> routing/position law
+(~0.22) > compact-support weights (~0.16).
+
+## 2026-08-10 — Attention audit imported with corrected provenance
+
+The 2026-08-09 attention audit landed under `notes/prime_attention_audit_20260809.md`
+with its ablation lab, byte microbench, deterministic 23M-parameter init audit,
+and results (`results/attention_apeshit/`). The parameter-matched phase-arm
+panel (96,519 params, 500 steps, prose corpus) verifies exactly: phase score
+with the broadcast clock 3.290 BPB, geometric clock bank 3.188, real RMS Q/K
+with RoPE 3.067 — routing and the positional clock law dominate the phase-arm
+gap, while the toroidal residual, coherent value transport, and byte-bit input
+are exonerated. The Qwen rows are NOT parameter-matched (+26%/+43%) and three
+figures in the note have no backing artifact; the import annotations section
+lists them. The harness's order-dependent per-variant seed law was replaced at
+landing with a same-seed-for-every-variant law, and records now carry seed,
+learning rate, corpus SHA3, Torch version, and Git commit.
+
+The 2026-08-08 pretrained-input micro-Qwen3 entry below remains a singleton:
+its byte-embedding control arm has still never run, so 1.9414 IID is a datum,
+not a comparison. The cheapest completion is one 300-second run of the BYTE
+treatment with `--batch-size 32` pinned to defeat the 256-default asymmetry.
+
 ## 2026-08-09 06:08:26 NYC — Circle-input/historical-decoder run completed
 
 The 10K repeated-root-257-input/historical-projective-output treatment

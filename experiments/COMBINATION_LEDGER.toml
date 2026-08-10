@@ -149,9 +149,9 @@ validation_ood_exact_byte_accuracy = 0.4233398438
 
 [[combination]]
 id = "pure_phase_joint_byte_arrangement_distance_l8_sequence_harmonic"
-status = "active"
-observation = "Replaces eight independent Bernoulli measurements with one categorical distribution over joint distances to all 256 fixed byte arrangements. The unsquared norm couples bit lanes; finite distance logits remove the ray-NLL gradient pole."
-next_move = "Train from step zero on the full GITenberg snapshot; record every gradient norm through step 200 before judging the trajectory."
+status = "promising"
+observation = "Replaces eight independent Bernoulli measurements with one categorical distribution over joint distances to all 256 fixed byte arrangements. The unsquared norm couples bit lanes; finite distance logits remove the ray-NLL gradient pole. The full-GITenberg run terminated at 200,000 updates with 2.599 train / 2.760 IID / 2.751 OOD BPB, validation still improving at the cosine floor (journal entry 2026-08-07; evidence untracked, SHA3-bound in handoffs/CURRENT.md)."
+next_move = "Superseded as the active line by the prime phase-coordinate campaign; the 2026-08-10 compact-support panel prices this readout at ~1.7 BPB against a 256-way head at matched short-horizon steps, so readout capacity is the first lever before any rerun at scale."
 
 [combination.components]
 architecture = "pure_phase_per_layer_sequence_harmonic_spectral_joint_byte_arrangement_distance"
