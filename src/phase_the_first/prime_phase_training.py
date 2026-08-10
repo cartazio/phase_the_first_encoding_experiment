@@ -89,7 +89,7 @@ class PrimePhaseTrainingConfig:
         PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
     )
     projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
-        PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+        PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
     )
 
     @property
@@ -129,7 +129,9 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         is not PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
     ):
         raise ValueError(
-            "historical projective initialization requires projective byte output"
+            "projective readout initialization only applies to projective byte"
+            " output; set projective_readout_initialization=uniform_logits_zero"
+            " explicitly for root-257 heads"
         )
 
 

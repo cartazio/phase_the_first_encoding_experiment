@@ -80,6 +80,7 @@ class PrimePhaseProjectiveReadoutInitialization(str, Enum):
 
     UNIFORM_LOGITS_ZERO = "uniform_logits_zero"
     HISTORICAL_XAVIER_NORMAL_SQRT2 = "historical_xavier_normal_sqrt2"
+    SMALL_NONZERO_NORMAL_STD_1E3 = "small_nonzero_normal_std_1e3"
 
 
 class PrimePhaseRoot257ScaleLaw(str, Enum):
@@ -360,8 +361,15 @@ def initialize_projective_readout_(
         is PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
     ):
         nn.init.xavier_normal_(output.phase_readout.weight, gain=math.sqrt(2.0))
-    else:
+    elif (
+        initialization
+        is PrimePhaseProjectiveReadoutInitialization.SMALL_NONZERO_NORMAL_STD_1E3
+    ):
+        nn.init.normal_(output.phase_readout.weight, std=1.0e-3)
+    elif initialization is PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO:
         nn.init.zeros_(output.phase_readout.weight)
+    else:
+        raise ValueError(f"unhandled readout initialization {initialization!r}")
     nn.init.zeros_(output.phase_readout.bias)
 
 
@@ -506,7 +514,7 @@ class PrimePhaseLanguageModel(nn.Module):
             PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
         ),
         projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
-            PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+            PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
         ),
     ) -> None:
         super().__init__()

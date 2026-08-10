@@ -2,17 +2,27 @@
 
 Author: Carter Schonwald
 
-Last verified: 2026-08-08 (America/New_York)
+Last verified: 2026-08-10 (America/New_York)
 
 Status: operational recovery note, not canonical authority. Verify every claim
 against Git, source, journals, checkpoints, process state, and corpus manifests.
+
+**Live-state authority:** `REBOOT.md` at the repository root is the current
+operational state document; read it first. This handoff retains the verified
+terminal-run records below. As of the 2026-08-10 consolidation, the intern
+chains and the productofmadnese root257 campaign are merged into
+`carter_intern/cleanup/consolidate_20260810`, every pre-cleanup branch tip is
+preserved under an annotated `archive/<branch-name>` tag, and the readout
+initialization is an explicit named axis defaulting to the historical Xavier
+law (the silent zeros initialization is retired to a named option).
 
 ## Coordinate
 
 - Windows Git root:
   `C:\Users\carte\Documents\carter_code_science\phase_the_first_transformer`
-- current branch at last check: `carters_intern/cpu-budget-8`
-- verified current commit: `9564a4d926692481cd6a814922ecbfe84aec6e5e`
+- consolidation branch: `carter_intern/cleanup/consolidate_20260810`
+- pre-cleanup coordinate (superseded): branch `carters_intern/cpu-budget-8`
+  at `9564a4d926692481cd6a814922ecbfe84aec6e5e`
 - remote: `git@github.com:cartazio/phase_the_first_encoding_experiment.git`
 - run Python only through `uv run ...`.
 - strict static gates are `uv run ruff check src experiments` and

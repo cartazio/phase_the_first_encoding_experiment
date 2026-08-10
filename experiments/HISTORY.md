@@ -14,6 +14,19 @@ each coordinate remain the evidence.
 Every command below prints the exact historical file to standard output. Add an
 explicit destination redirection only when a working copy is actually needed.
 
+## Reachability (updated 2026-08-10)
+
+The objects these commands name live on the pre-squash lineage branches
+(`experiment/phase-scalar-hybrid`, `experiment/polar-native`,
+`experiment/paired-real-compile`, `docs/architecture-variant-ledger`), NOT in
+`main`'s squashed ancestry. A clone that fetches only `main` cannot resolve
+them and every command below fails with "bad object" — this happened in
+practice. As of the 2026-08-10 cleanup, each of those branch tips is preserved
+by an annotated `archive/<branch-name>` tag, so a full fetch of tags
+(`git fetch origin --tags`) is sufficient to make every command work even
+after the branches themselves are deleted. All 44 commands in this index were
+re-verified working against the archive tags on 2026-08-10.
+
 ## Files retired from `experiments/phase_token_transformer`
 
 These files are immutable experiment checkpoints, evidence notes, or analyzers
