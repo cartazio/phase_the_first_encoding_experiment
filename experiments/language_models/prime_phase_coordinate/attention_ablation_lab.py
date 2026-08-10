@@ -453,11 +453,16 @@ class MicroPhaseLM(nn.Module):
 class QwenMicroLM(nn.Module):
     """Small Qwen3-law control with configurable vocabulary."""
 
-    def __init__(self, vocab: int = 16, fixed_phase_input: bool = False) -> None:
+    def __init__(
+        self,
+        vocab: int = 16,
+        fixed_phase_input: bool = False,
+        config: QwenConfig | None = None,
+    ) -> None:
         super().__init__()
         self.vocab = vocab
         self.fixed_phase_input = fixed_phase_input
-        self.config = QwenConfig(
+        self.config = config or QwenConfig(
             layers=3,
             model_width=64,
             query_heads=4,

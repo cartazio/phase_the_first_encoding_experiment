@@ -21,6 +21,7 @@ import torch.nn.functional as F
 from attention_ablation_lab import (
     MicroConfig,
     MicroPhaseLM,
+    QwenConfig as QwenMicroConfig,
     QwenMicroLM,
     RealTransformerLM,
     parameter_count,
@@ -93,6 +94,20 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
         model = MicroPhaseLM(replace(base, score_mode="real_rope", values="real"))
     elif name == "qwen_micro":
         model = QwenMicroLM(vocab=256)
+    elif name == "qwen_micro_matched":
+        # Parameter-matched Qwen-law control: width 48 / intermediate 128 gives
+        # 97,560 parameters, within 1.1% of the 96,519-parameter phase arms
+        # (the default qwen_micro carries +43% and must not be compared).
+        model = QwenMicroLM(
+            vocab=256,
+            config=QwenMicroConfig(
+                layers=3,
+                model_width=48,
+                query_heads=4,
+                key_value_heads=1,
+                vanilla_intermediate_size=128,
+            ),
+        )
     elif name == "qwen_fixed_phase_input":
         model = QwenMicroLM(vocab=256, fixed_phase_input=True)
     elif name == "real_transformer":
