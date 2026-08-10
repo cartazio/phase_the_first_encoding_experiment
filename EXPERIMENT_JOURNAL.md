@@ -9,6 +9,20 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — First parameter-matched Qwen-law control
+
+`qwen_micro_matched` (full Qwen law at width 48 / intermediate 128, 97,560
+parameters — within 1.1% of the 96,519-parameter phase arms) ran against
+`phase_original` and `phase_realQK` in one same-seed invocation: 2.9058 vs
+3.2902 vs 3.0673 eval BPB at 500 steps
+(`results/replication_20260810/microbench_qwen_matched.jsonl`). Parameter
+matching cost the Qwen row 0.073 of its previous advantage, so the audit
+note's "0.022 near-equality" is corrected to a real matched gap of 0.161 for
+phase-residual-with-Qwen-routing, and 0.384 for the fully phase-native stack:
+routing/positional-clock ~0.22 plus toroidal-state/value-transport ~0.16.
+Every deficit component now has a measured magnitude against the strongest
+matched baseline.
+
 ## 2026-08-10 — Fully compact phase configuration reaches 3.65 BPB
 
 `box_phase16_matched` — box backbone and box readout with matched-step angle
