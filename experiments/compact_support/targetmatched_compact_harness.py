@@ -55,6 +55,7 @@ class Config:
     variant: str
     corpus: str
     seed: int = 20260810
+    codebook_lr_multiplier: float = 1.0
     width: int = 64
     layers: int = 3
     heads: int = 4
@@ -351,14 +352,35 @@ def parameter_groups(
     of that, so linear angles get sqrt(fan_in)/r and embedding angles 1/r.
     Every other variant keeps the single default group.
     """
+    codebook_params: list[nn.Parameter] = [
+        module.byte_arrangements
+        for module in model.modules()
+        if isinstance(module, PhaseDistanceHead)
+        and isinstance(module.byte_arrangements, nn.Parameter)
+    ]
+    codebook_ids = {id(parameter) for parameter in codebook_params}
     if config.variant not in (
         "box_full_matched_step",
         "box_full_matched_step_live",
         "box_phase16_matched",
     ):
-        return [{"params": list(model.parameters())}]
+        if not codebook_params or config.codebook_lr_multiplier == 1.0:
+            return [{"params": list(model.parameters())}]
+        rest = [
+            parameter
+            for parameter in model.parameters()
+            if id(parameter) not in codebook_ids
+        ]
+        return [
+            {"params": codebook_params, "lr_multiplier": config.codebook_lr_multiplier},
+            {"params": rest},
+        ]
     groups: list[dict[str, object]] = []
-    grouped: set[int] = set()
+    grouped: set[int] = set(codebook_ids)
+    if codebook_params:
+        groups.append(
+            {"params": codebook_params, "lr_multiplier": config.codebook_lr_multiplier}
+        )
     for module in model.modules():
         if isinstance(module, CompactBoxLinear):
             multiplier = math.sqrt(module.in_features) / module.radius
@@ -465,6 +487,12 @@ def run(config: Config, output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--codebook-lr-multiplier",
+        type=float,
+        default=1.0,
+        help="learning-rate multiplier for learned codebook angles",
+    )
+    parser.add_argument(
         "--variant",
         required=True,
         choices=[
@@ -488,7 +516,10 @@ def main() -> None:
     parser.add_argument("--output", required=True)
     arguments = parser.parse_args()
     config = Config(
-        variant=arguments.variant, corpus=arguments.corpus, steps=arguments.steps
+        variant=arguments.variant,
+        corpus=arguments.corpus,
+        steps=arguments.steps,
+        codebook_lr_multiplier=arguments.codebook_lr_multiplier,
     )
     run(config, Path(arguments.output))
 
