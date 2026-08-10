@@ -7,6 +7,18 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-10 — Packet boundaries by grapheme, emission by byte
+
+Accepted (Carter, live): class-run packet tokenization segments at grapheme
+boundaries — encoding-aware by construction, which discharges the CP1252
+classifier-on-UTF-8 debt at the boundary layer — while the packet
+microdecoder emits raw bytes, whose 256-symbol alphabet is total. Words and
+graphemes remain emergent spellings, never enumerated vocabulary classes; a
+novel character at test time is a new byte spelling, not a missing row. The
+closed-alphabet caveat of character-level emission (a 147-code-point corpus
+alphabet has no row for an unseen character) is thereby scoped away, and all
+measured byte-BPB panels remain directly comparable.
+
 ## 2026-08-09 00:56:19 NYC — Circle input keeps the historical Phase decoder exact
 
 The admitted input-isolation cell uses the ordered 256 byte points at roots 1
