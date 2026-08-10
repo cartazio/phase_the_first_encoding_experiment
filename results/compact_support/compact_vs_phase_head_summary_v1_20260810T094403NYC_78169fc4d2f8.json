@@ -1,0 +1,22 @@
+{
+  "comparison": "target-matched byte LM, phase_prose_corpus_v2, 400 steps x 2048 targets = 819200 targets, width64 l3 h4 ctx128 seed20260810",
+  "final_validation_bpb": {
+    "vanilla_full": 3.4327,
+    "box_full": 3.6047,
+    "stiefel_full": 3.6934,
+    "vanilla_phase8": 5.1487
+  },
+  "best_validation_bpb": {
+    "vanilla_full": 3.4091,
+    "box_full": 3.5721,
+    "stiefel_full": 3.6646,
+    "vanilla_phase8": 5.1487
+  },
+  "compact_support_cost_bpb": {
+    "box": 0.163,
+    "stiefel": 0.2555
+  },
+  "phase8_head_cost_bpb": 1.7396,
+  "corpus_sha3_12": "23e139d6c69c",
+  "corpus_source": "phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt (from uploaded repo zip)"
+}
