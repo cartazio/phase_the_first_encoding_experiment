@@ -9,6 +9,20 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-10 — Fully compact phase configuration reaches 3.65 BPB
+
+`box_phase16_matched` — box backbone and box readout with matched-step angle
+learning rates, sixteen-angle learned torus codebook, fixed logit scale;
+every trainable parameter on compact support by declared-ownership assertion
+— reaches 3.6466 best / 3.6773 final validation BPB at 400 steps (181,248
+parameters), against vanilla_full 3.4091 / 3.4327 and this morning's
+box_phase8 at 5.2075. The combined compact-plus-phase-head price is now
+about 0.24 BPB at this scale, the compact backbone adds only ~0.03 under the
+phase head (the taxes compose additively), and the trajectory is still
+descending at step 400. Remaining levers, in expected order: wider learned
+constellations (24/32 angles), cos-bar-compensated step matching, longer
+horizon, then the routing/positional-clock fix on the prime backbone.
+
 ## 2026-08-10 — Head tax decomposed: the fixed codebook was the bottleneck
 
 Five target-matched 400-step probe arms on the prose corpus (seed 20260810,
