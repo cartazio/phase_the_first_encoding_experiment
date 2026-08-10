@@ -432,6 +432,7 @@ def run(config: Config, output: Path) -> None:
         "training_bytes": int(windows.training.numel()),
         "validation_bytes": int(windows.validation.numel()),
         "torch_version": torch.__version__,
+        "torch_threads": torch.get_num_threads(),
     }
     records.append(header)
     started = time.monotonic()

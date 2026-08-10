@@ -214,6 +214,7 @@ def main() -> None:
         "corpus": str(args.corpus),
         "corpus_sha3_12": corpus_sha3_12(args.corpus),
         "torch_version": torch.__version__,
+        "torch_threads": torch.get_num_threads(),
         "git_commit": git_commit(),
     }
     # Every variant trains from the SAME seed: matched-seed comparison. The
