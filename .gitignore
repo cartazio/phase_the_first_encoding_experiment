@@ -9,3 +9,6 @@ data/gitenberg_shelves/
 data/gitenberg_full/
 data/training_corpora/
 logs/
+
+# Packet segmentation caches are derived data, rebuilt on demand.
+experiments/compact_support/packet_cache_*.pt
