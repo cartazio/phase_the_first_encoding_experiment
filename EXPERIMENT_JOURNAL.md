@@ -36,6 +36,19 @@ Exact command line:
 $env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; $env:PYTHONPATH='C:\Users\carte\Documents\carter_code_science\phase_the_first_transformer\src'; uv run --active --no-sync python experiments/language_models/qwen3_inputs/run.py --treatment byte --batch-size 32 --output logs/phase_1k_bakeoff/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC.ndjson --checkpoint-directory runs/phase_1k_bakeoff/checkpoints/qwen3_nano_byte_math_scifi_l12_w352_i1179_1k_seed5024853525237355514__2026-08-10_12-36-19_NYC --byte-corpus C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_v1.bin --byte-spans C:\Users\carte\Documents\training_data_generated\training_corpora\gitenberg_math_scifi_semantic_spans_v1_20260807T222100NYC_3680046bce6d.tsv
 ```
 
+## 2026-08-10 — Head growth decomposes: part codebook underfit, part width, part ceiling
+
+The 1600-step codebook sweep (`results/replication_20260810/long1600_*.jsonl`):
+against phase16/multiplier-1.0 at 2.9586 (gap +0.356 vs vanilla 2.6027),
+slowing the codebook to 0.3x hurts (3.0703), speeding to 3.0x helps modestly
+(2.9289), and widening to 32 angles helps more (2.8744, gap +0.272). Unlike
+the backbone's matched-step story, no single optimizer treatment closes the
+head's long-horizon growth: after both fixes a residual ~0.25 remains and
+still grows with steps — the distance-geometry readout approaching a capacity
+ceiling. This is the measured on-ramp for the campaign notes' bigger levers:
+multi-harmonic scores, projected circular voter banks, or a hybrid
+phase-to-linear decode. A phase32 + 3x-codebook stacking arm is queued.
+
 ## 2026-08-10 — Live step matching closes the compact tax; horizon exposes a head-side optimizer gap
 
 Phase B/C of the probe batch (`results/replication_20260810/probe_*.jsonl`,
