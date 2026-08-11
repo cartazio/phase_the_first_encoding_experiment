@@ -9,6 +9,21 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Calculator round 3: exempting angles from decay restores memorization, not induction
+
+With decay split (1.0 on Euclidean maps, 0.0 on the angle embedding, seed
+20260810, 30k updates), the phase arm memorizes again (train 99.8 percent
+versus 92.6 under uniform decay) and its best harmonic purity drifts from
+0.02 to 0.135 over the run - six times round 2 but far from a crystallized
+circuit - while validation stays at chance. The real arm reproduces its
+grok at step 4,600 exactly. Reading: removing basepoint attraction unblocks
+fitting, but zero decay on angles leaves no pressure toward the harmonic
+circuit at all; the phase arm lacks a phase-native simplicity prior rather
+than merely suffering a Euclidean one. Next candidates: harmonic sparsity on
+the embedding's circular spectrum, concentration rewards, spread
+initialization, and the planted-solution basin ladder from the positive-ideas
+entry. Raw journal under `results/phase_calculator/`.
+
 ## 2026-08-11 — Calculator round 2: the real arm groks, the phase arm is blocked by Euclidean decay
 
 At weight decay 1.0 and 30k updates (seed 20260810), the matched real arm
