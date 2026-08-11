@@ -53,6 +53,8 @@ from .projective_fourier_language_model import (
     ARCHITECTURE_KEY,
     ARCHITECTURE_SCHEMA_VERSION,
     DEFAULT_PROJECTIVE_FOURIER_CONFIG,
+    PROJECTIVE_FOURIER_BINS,
+    PROJECTIVE_FOURIER_REAL_DIMENSIONS,
     ProjectiveFourierConfig,
     ProjectiveFourierLanguageModel,
 )
@@ -102,6 +104,7 @@ class ProjectiveFourierTrainingConfig:
     learning_rate: float = 3.0e-4
     weight_decay: float = 0.1
     radial_l1_coefficient: float = 1.0e-4
+    depth_query_l1_coefficient: float = 1.0e-5
     grad_clip: float = 1.0
     validation_interval: int = 250
     eval_batches: int = 4
@@ -109,6 +112,8 @@ class ProjectiveFourierTrainingConfig:
     dtype: str = "float32"
     two_back_skip: bool = False
     initial_two_back_mass: float = 0.05
+    block_attn_res: bool = False
+    attn_res_block_size: int = 4
 
     @property
     def targets_per_update(self) -> int:
@@ -124,6 +129,8 @@ class ProjectiveFourierTrainingConfig:
             layers=base.layers,
             two_back_skip=self.two_back_skip,
             initial_two_back_mass=self.initial_two_back_mass,
+            block_attn_res=self.block_attn_res,
+            attn_res_block_size=self.attn_res_block_size,
         )
 
 
@@ -131,6 +138,7 @@ class ProjectiveFourierObjectiveMeasurement(NamedTuple):
     loss: Tensor
     cross_entropy: Tensor
     radial_group_l1: Tensor
+    depth_query_l1: Tensor
     resultant_magnitude: Tensor
     normalized_coherence: Tensor
     effective_concentration: Tensor
@@ -146,12 +154,19 @@ class ProjectiveFourierTrainingObjective(nn.Module):
         self,
         model: ProjectiveFourierLanguageModel,
         radial_l1_coefficient: float,
+        depth_query_l1_coefficient: float,
     ) -> None:
         super().__init__()
         if not math.isfinite(radial_l1_coefficient) or radial_l1_coefficient < 0.0:
             raise ValueError("radial L1 coefficient must be finite and nonnegative")
+        if (
+            not math.isfinite(depth_query_l1_coefficient)
+            or depth_query_l1_coefficient < 0.0
+        ):
+            raise ValueError("depth-query L1 coefficient must be finite and nonnegative")
         self.model = model
         self.radial_l1_coefficient = radial_l1_coefficient
+        self.depth_query_l1_coefficient = depth_query_l1_coefficient
 
     def forward(
         self, tokens: Tensor, targets: Tensor
@@ -161,12 +176,18 @@ class ProjectiveFourierTrainingObjective(nn.Module):
             prediction.byte.values.flatten(0, 1), targets.flatten()
         )
         radial = prediction.radial_group_l1
-        loss = cross_entropy + self.radial_l1_coefficient * radial
+        depth_query = prediction.depth_query_l1
+        loss = (
+            cross_entropy
+            + self.radial_l1_coefficient * radial
+            + self.depth_query_l1_coefficient * depth_query
+        )
         telemetry = prediction.readout
         return ProjectiveFourierObjectiveMeasurement(
             loss,
             cross_entropy,
             radial,
+            depth_query,
             telemetry.resultant_magnitude,
             telemetry.normalized_coherence,
             telemetry.effective_concentration,
@@ -223,6 +244,7 @@ def validate_training_config(config: ProjectiveFourierTrainingConfig) -> None:
         (config.learning_rate, "learning rate", False),
         (config.weight_decay, "weight decay", True),
         (config.radial_l1_coefficient, "radial L1 coefficient", True),
+        (config.depth_query_l1_coefficient, "depth-query L1 coefficient", True),
         (config.grad_clip, "gradient clip", False),
     ):
         if not math.isfinite(value) or value < 0.0 or (not allow_zero and value == 0.0):
@@ -312,6 +334,9 @@ def source_hash_manifest(root: Path) -> dict[str, str]:
         "src/phase_the_first/projective_fourier_training.py",
         "src/phase_the_first/semantic_coordinates.py",
         "src/phase_the_first/training_schedule.py",
+        "experiments/language_models/projective_fourier_c257/run.py",
+        "experiments/language_models/projective_fourier_c257/windows/launch_detached.ps1",
+        "experiments/language_models/projective_fourier_c257/windows/run_detached_worker.ps1",
         "scripts/verify_patched_torch.py",
         "toolchains/pytorch/patched_torch.toml",
         "toolchains/pytorch/sync_native_windows.ps1",
@@ -367,6 +392,7 @@ def _publish_build_activity(
 class EvaluationMeasurement(NamedTuple):
     cross_entropy_bpb: float
     radial_group_l1: float
+    depth_query_l1: float
 
 
 @torch.no_grad()
@@ -385,6 +411,7 @@ def _evaluate(
     chunks = chunk_ranges(config.logical_batch_size, config.physical_cap)
     total_cross_entropy = 0.0
     total_radial = 0.0
+    total_depth_query = 0.0
     for _ in range(config.eval_batches):
         tokens, targets, _, _ = sampler.sample_source(config.logical_batch_size)
         slot.fill(tokens, targets)
@@ -393,11 +420,13 @@ def _evaluate(
             measurement = objective(*slot.device_chunk(start, stop, device))
             total_cross_entropy += weight * float(measurement.cross_entropy.detach())
             total_radial += weight * float(measurement.radial_group_l1.detach())
+            total_depth_query += weight * float(measurement.depth_query_l1.detach())
     sampler.load_state_dict(sampler_state)
     model.train(was_training)
     return EvaluationMeasurement(
         total_cross_entropy / config.eval_batches / math.log(2.0),
         total_radial / config.eval_batches,
+        total_depth_query / config.eval_batches,
     )
 
 
@@ -544,7 +573,7 @@ def run(
         device=device, dtype=dtype
     )
     eager_objective = ProjectiveFourierTrainingObjective(
-        model, config.radial_l1_coefficient
+        model, config.radial_l1_coefficient, config.depth_query_l1_coefficient
     )
     training_objective: nn.Module = eager_objective
     if config.compile_model:
@@ -597,7 +626,15 @@ def run(
     model_source = root / "src" / "phase_the_first" / "projective_fourier_language_model.py"
     provenance = checkpoint_provenance(root, model_source)
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
-    expected_parameters = 20_026_903 + (2 if config.two_back_skip else 0)
+    attn_res_parameters = (
+        (2 * config.model_config().layers + 1)
+        * (PROJECTIVE_FOURIER_REAL_DIMENSIONS + PROJECTIVE_FOURIER_BINS)
+        if config.block_attn_res
+        else 0
+    )
+    expected_parameters = (
+        20_026_903 + (2 if config.two_back_skip else 0) + attn_res_parameters
+    )
     if parameter_count != expected_parameters:
         raise AssertionError(
             f"exact candidate parameter count changed: {parameter_count} != {expected_parameters}"
@@ -621,6 +658,11 @@ def run(
             "coefficient": config.radial_l1_coefficient,
             "included_bins": list(range(1, 129)),
             "excluded_coordinates": ["dc_k0"],
+        },
+        "depth_query_regularizer": {
+            "name": "mean_absolute_real_depth_covector",
+            "coefficient": config.depth_query_l1_coefficient,
+            "applies_to": "block_attn_res_pseudo_queries",
         },
         "optimizer": {"name": "AdamW", "betas": [0.9, 0.95], "fused": True},
         "schedule": "fixed",
@@ -718,6 +760,7 @@ def run(
             logical_loss = torch.zeros((), device=device, dtype=dtype)
             logical_cross_entropy = torch.zeros((), device=device, dtype=dtype)
             logical_radial = torch.zeros((), device=device, dtype=dtype)
+            logical_depth_query = torch.zeros((), device=device, dtype=dtype)
             readout_metrics = torch.zeros(6, device=device, dtype=torch.float32)
             for start, stop in chunks:
                 measurement = cast(
@@ -729,7 +772,8 @@ def run(
                 logical_loss += weight * measurement.loss.detach()
                 logical_cross_entropy += weight * measurement.cross_entropy.detach()
                 logical_radial += weight * measurement.radial_group_l1.detach()
-                chunk_metrics = torch.stack(measurement[3:]).float()
+                logical_depth_query += weight * measurement.depth_query_l1.detach()
+                chunk_metrics = torch.stack(measurement[4:]).float()
                 readout_metrics += weight * chunk_metrics.detach()
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 model.parameters(), config.grad_clip, error_if_nonfinite=True
@@ -754,6 +798,10 @@ def run(
                 "regularization/radial_group_l1": float(logical_radial),
                 "regularization/weighted_radial_group_l1": (
                     config.radial_l1_coefficient * float(logical_radial)
+                ),
+                "regularization/depth_query_l1": float(logical_depth_query),
+                "regularization/weighted_depth_query_l1": (
+                    config.depth_query_l1_coefficient * float(logical_depth_query)
                 ),
                 "optimization/gradient_norm": float(gradient_norm),
                 "optimization/learning_rate": config.learning_rate,
@@ -802,6 +850,12 @@ def run(
                 )
                 record["regularization/validation_ood_radial_group_l1"] = (
                     ood.radial_group_l1
+                )
+                record["regularization/validation_iid_depth_query_l1"] = (
+                    iid.depth_query_l1
+                )
+                record["regularization/validation_ood_depth_query_l1"] = (
+                    ood.depth_query_l1
                 )
             if build_activity_thread is not None:
                 build_activity_stop.set()
@@ -876,6 +930,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=3.0e-4)
     parser.add_argument("--weight-decay", type=float, default=0.1)
     parser.add_argument("--radial-l1", type=float, default=1.0e-4)
+    parser.add_argument("--depth-query-l1", type=float, default=1.0e-5)
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--eval-batches", type=int, default=4)
     parser.add_argument("--validation-interval", type=int, default=250)
@@ -885,6 +940,8 @@ def arguments() -> argparse.Namespace:
     )
     parser.add_argument("--two-back-skip", action="store_true")
     parser.add_argument("--initial-two-back-mass", type=float, default=0.05)
+    parser.add_argument("--block-attn-res", action="store_true")
+    parser.add_argument("--attn-res-block-size", type=int, default=4)
     return parser.parse_args()
 
 
@@ -900,6 +957,7 @@ def main() -> None:
         learning_rate=cast(float, args.learning_rate),
         weight_decay=cast(float, args.weight_decay),
         radial_l1_coefficient=cast(float, args.radial_l1),
+        depth_query_l1_coefficient=cast(float, args.depth_query_l1),
         grad_clip=cast(float, args.grad_clip),
         validation_interval=cast(int, args.validation_interval),
         eval_batches=cast(int, args.eval_batches),
@@ -907,6 +965,8 @@ def main() -> None:
         dtype=cast(str, args.dtype),
         two_back_skip=cast(bool, args.two_back_skip),
         initial_two_back_mass=cast(float, args.initial_two_back_mass),
+        block_attn_res=cast(bool, args.block_attn_res),
+        attn_res_block_size=cast(int, args.attn_res_block_size),
     )
     run(
         config,

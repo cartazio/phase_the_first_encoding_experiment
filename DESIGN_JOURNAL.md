@@ -7,6 +7,25 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Block AttnRes attends over accumulated layer outputs
+
+The Block AttnRes arm follows the paper's layer-output recurrence rather than
+mixing old residual states: attention and feed-forward are the 34 individual
+layers, four outputs form each completed block, and the final short block gives
+nine block summaries.  Every layer softmax-attends over the token embedding,
+completed block sums, and—except at a block start—the evolving current partial
+sum; a final learned mixer aggregates the embedding and all nine completed
+blocks.  Pseudo-queries initialize exactly at zero, so source weights begin
+uniform.  Phase coupling belongs to the attention-layer output, not a hidden
+extra residual edge.  This is distinct from the static two-back simplex.
+
+Each mixer adds one real C257-basis covector and one phase-pair-shared RMS gain,
+for 13,510 parameters and 20,040,413 total.  The covectors receive an explicit
+`1e-5 * mean(abs(query))` L1 term; all regularizer components and configuration
+are checkpointed separately.  The paired RMS gain adapts the paper's RMSNorm
+without giving real and imaginary coordinates arbitrary independent scales.
+Reference: <https://arxiv.org/pdf/2603.15031>.
+
 ## 2026-08-11 — Train the half-prime candidate without side embeddings
 
 The exact 20,026,903-parameter candidate trains in FP32 by default on the same

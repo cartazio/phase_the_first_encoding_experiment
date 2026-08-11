@@ -37,7 +37,7 @@ from .semantic_coordinates import (
 )
 
 ARCHITECTURE_KEY = "projective_fourier_c257_lm.v0"
-ARCHITECTURE_SCHEMA_VERSION = 1
+ARCHITECTURE_SCHEMA_VERSION = 2
 PROJECTIVE_FOURIER_BINS = 1 + ROOT257_POSITIVE_FREQUENCIES
 PROJECTIVE_FOURIER_REAL_DIMENSIONS = ROOT257_MODULUS
 
@@ -53,6 +53,8 @@ class ProjectiveFourierConfig:
     layers: int = 17
     two_back_skip: bool = False
     initial_two_back_mass: float = 0.05
+    block_attn_res: bool = False
+    attn_res_block_size: int = 4
 
     def __post_init__(self) -> None:
         if self.real_dimensions != PROJECTIVE_FOURIER_REAL_DIMENSIONS:
@@ -63,6 +65,10 @@ class ProjectiveFourierConfig:
             raise ValueError("attention bins must divide evenly across heads")
         if self.hidden_bins <= 0 or self.layers <= 0:
             raise ValueError("hidden width and layer count must be positive")
+        if self.two_back_skip and self.block_attn_res:
+            raise ValueError("two-back skip and Block AttnRes are distinct experimental arms")
+        if self.attn_res_block_size < 2 or self.attn_res_block_size % 2:
+            raise ValueError("AttnRes block size must be a positive even sublayer count")
         if (
             not math.isfinite(self.initial_two_back_mass)
             or self.initial_two_back_mass <= 0.0
@@ -79,6 +85,7 @@ class ProjectiveFourierPrediction:
     byte: ByteCategoricalLogits
     readout: PrimePhaseReadoutTelemetry
     radial_group_l1: Tensor
+    depth_query_l1: Tensor
 
 
 class ProjectiveFourierAttentionTelemetry(NamedTuple):
@@ -424,6 +431,18 @@ class ProjectiveFourierBlock(nn.Module):
         value = value + attended
         return value + self.feed_forward(self.norm2(value))
 
+    def attention_residual_output(self, value: Tensor) -> Tensor:
+        """Return this block's attention-layer output f_l(h_l) for AttnRes."""
+
+        transformed = self.phase_coupling(value)
+        attended, _ = self.attention(self.norm1(transformed))
+        return transformed - value + attended
+
+    def feed_forward_output(self, value: Tensor) -> Tensor:
+        """Return this block's feed-forward-layer output f_l(h_l)."""
+
+        return self.feed_forward(self.norm2(value))
+
 
 class TwoBackConvexSkip(nn.Module):
     """Two free logits define current, one-back, and two-back convex weights."""
@@ -450,6 +469,61 @@ class TwoBackConvexSkip(nn.Module):
             raise ValueError("two-back residual states must have identical shapes")
         weights = self.weights()
         return weights[0] * current + weights[1] * one_back + weights[2] * two_back
+
+
+class ProjectiveBlockAttnRes(nn.Module):
+    """One content-dependent softmax mixer over the residual depth axis."""
+
+    query: nn.Parameter
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.norm = ProjectiveHybridRMSNorm()
+        self.query = nn.Parameter(torch.zeros(PROJECTIVE_FOURIER_REAL_DIMENSIONS))
+
+    def forward(
+        self, completed: tuple[Tensor, ...], partial: Tensor | None
+    ) -> tuple[Tensor, Tensor]:
+        if not completed:
+            raise ValueError("Block AttnRes requires the token embedding source")
+        sources = (*completed, partial) if partial is not None else completed
+        reference_shape = sources[0].shape
+        if any(source.shape != reference_shape for source in sources):
+            raise ValueError("Block AttnRes sources must have identical shapes")
+        if len(reference_shape) != 3:
+            raise ValueError("Block AttnRes sources must have shape [batch, token, 257]")
+        values = torch.stack(sources, dim=0)
+        keys = self.norm(values)
+        logits = torch.einsum("d,nbtd->nbt", self.query, keys)
+        weights = torch.softmax(logits.float(), dim=0).to(dtype=values.dtype)
+        mixed = torch.einsum("nbt,nbtd->btd", weights, values)
+        return mixed, weights
+
+    def query_l1(self) -> Tensor:
+        """Mean absolute pressure on the learned real depth covector."""
+
+        return self.query.abs().mean()
+
+
+class ProjectiveBlockAttnResStack(nn.Module):
+    """Paper-style Block AttnRes mixers for every sublayer and final output."""
+
+    def __init__(self, layers: int, block_size: int) -> None:
+        super().__init__()
+        sublayers = 2 * layers
+        self.block_size = block_size
+        self.completed_block_count = math.ceil(sublayers / block_size)
+        self.sublayer_mixers = nn.ModuleList(
+            ProjectiveBlockAttnRes() for _ in range(sublayers)
+        )
+        self.final_mixer = ProjectiveBlockAttnRes()
+
+    def query_l1(self) -> Tensor:
+        mixers = tuple(
+            cast(ProjectiveBlockAttnRes, mixer) for mixer in self.sublayer_mixers
+        )
+        queries = tuple(mixer.query for mixer in (*mixers, self.final_mixer))
+        return torch.cat(cast(tuple[Tensor, ...], queries)).abs().mean()
 
 
 class ProjectiveFourierReadout(nn.Module):
@@ -523,6 +597,11 @@ class ProjectiveFourierLanguageModel(nn.Module):
             if config.two_back_skip
             else None
         )
+        self.block_attn_res: ProjectiveBlockAttnResStack | None = (
+            ProjectiveBlockAttnResStack(config.layers, config.attn_res_block_size)
+            if config.block_attn_res
+            else None
+        )
         self.final_norm = ProjectiveFourierFinalNorm()
         self.output = ProjectiveFourierReadout()
 
@@ -551,6 +630,8 @@ class ProjectiveFourierLanguageModel(nn.Module):
         """Evaluate the strict candidate without constructing ignored side facts."""
 
         state = self.embed(tokens)
+        if self.block_attn_res is not None:
+            return self._forward_bytes_block_attn_res(state)
         radial_penalty = state.new_zeros(())
         one_back: Tensor | None = None
         two_back: Tensor | None = None
@@ -570,4 +651,62 @@ class ProjectiveFourierLanguageModel(nn.Module):
             one_back = current
         radial_penalty = radial_penalty / len(self.blocks)
         byte, telemetry = self.output(self.final_norm(state))
-        return ProjectiveFourierPrediction(byte, telemetry, radial_penalty)
+        return ProjectiveFourierPrediction(
+            byte, telemetry, radial_penalty, state.new_zeros(())
+        )
+
+    def _forward_bytes_block_attn_res(
+        self, embedding: Tensor
+    ) -> ProjectiveFourierPrediction:
+        controller = self.block_attn_res
+        if controller is None:
+            raise RuntimeError("Block AttnRes controller is absent")
+        completed: tuple[Tensor, ...] = (embedding,)
+        partial: Tensor | None = None
+        sublayers_in_block = 0
+        radial_penalty = embedding.new_zeros(())
+        mixer_index = 0
+
+        for module in self.blocks:
+            if not isinstance(module, ProjectiveFourierBlock):
+                raise TypeError("projective model contains a non-projective block")
+
+            attention_mixer = cast(
+                ProjectiveBlockAttnRes, controller.sublayer_mixers[mixer_index]
+            )
+            attention_input, _ = attention_mixer(completed, partial)
+            mixer_index += 1
+            attention_output = module.attention_residual_output(attention_input)
+            partial = (
+                attention_output if partial is None else partial + attention_output
+            )
+            sublayers_in_block += 1
+
+            feed_forward_mixer = cast(
+                ProjectiveBlockAttnRes, controller.sublayer_mixers[mixer_index]
+            )
+            feed_forward_input, _ = feed_forward_mixer(completed, partial)
+            mixer_index += 1
+            feed_forward_output = module.feed_forward_output(feed_forward_input)
+            partial = partial + feed_forward_output
+            sublayers_in_block += 1
+
+            if sublayers_in_block == controller.block_size:
+                completed = (*completed, cast(Tensor, partial))
+                partial = None
+                sublayers_in_block = 0
+                radial_source = completed[-1]
+            else:
+                radial_source = partial
+            radial_penalty = radial_penalty + informative_radial_group_l1(
+                radial_source
+            )
+
+        if partial is not None:
+            completed = (*completed, partial)
+        state, _ = controller.final_mixer(completed, None)
+        radial_penalty = radial_penalty / len(self.blocks)
+        byte, telemetry = self.output(self.final_norm(state))
+        return ProjectiveFourierPrediction(
+            byte, telemetry, radial_penalty, controller.query_l1()
+        )

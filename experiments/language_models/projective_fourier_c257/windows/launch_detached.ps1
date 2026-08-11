@@ -9,12 +9,17 @@ param(
     [ValidateRange(1, 1024)]
     [int]$EvalBatches = 1,
 
-    [switch]$TwoBackSkip
+    [switch]$TwoBackSkip,
+
+    [switch]$BlockAttnRes
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TwoBackSkip -and $BlockAttnRes) {
+    throw 'Two-back skip and Block AttnRes are distinct experimental arms'
+}
 $repositoryRoot = [IO.Path]::GetFullPath(
-    (Join-Path $PSScriptRoot '..\..\..')
+    (Join-Path $PSScriptRoot '..\..\..\..')
 )
 $logRoot = Join-Path $repositoryRoot 'logs'
 $workerPath = Join-Path $PSScriptRoot 'run_detached_worker.ps1'
@@ -50,6 +55,9 @@ $workerArguments = @(
 if ($TwoBackSkip) {
     $workerArguments += '-TwoBackSkip'
 }
+if ($BlockAttnRes) {
+    $workerArguments += '-BlockAttnRes'
+}
 $process = Start-Process `
     -FilePath $powershellPath `
     -ArgumentList $workerArguments `
@@ -66,6 +74,7 @@ $status = @{
     steps = $Steps
     eval_batches = $EvalBatches
     two_back_skip = [bool]$TwoBackSkip
+    block_attn_res = [bool]$BlockAttnRes
     launched_at = (Get-Date).ToString('o')
     output_path = $outputPath
     checkpoint_path = $checkpointPath

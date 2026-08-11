@@ -31,7 +31,9 @@ from phase_the_first.projective_fourier_training import (
 )
 
 
-def _small_model(*, two_back_skip: bool = False) -> ProjectiveFourierLanguageModel:
+def _small_model(
+    *, two_back_skip: bool = False, block_attn_res: bool = False
+) -> ProjectiveFourierLanguageModel:
     return ProjectiveFourierLanguageModel(
         ProjectiveFourierConfig(
             attention_bins=4,
@@ -39,6 +41,7 @@ def _small_model(*, two_back_skip: bool = False) -> ProjectiveFourierLanguageMod
             hidden_bins=3,
             layers=2,
             two_back_skip=two_back_skip,
+            block_attn_res=block_attn_res,
         )
     )
 
@@ -49,6 +52,7 @@ def test_default_screen_is_fp32_and_exact_twenty_million_tier() -> None:
 
     assert config.dtype == "float32"
     assert config.radial_l1_coefficient > 0.0
+    assert config.depth_query_l1_coefficient > 0.0
     assert sum(parameter.numel() for parameter in model.parameters()) == 20_026_903
 
 
@@ -67,11 +71,26 @@ def test_two_back_arm_changes_only_two_trainable_parameters() -> None:
     assert arm_parameters - base_parameters == 2
 
 
+def test_block_attn_res_arm_adds_only_declared_depth_mixers() -> None:
+    base = ProjectiveFourierTrainingConfig().model_config()
+    arm = ProjectiveFourierTrainingConfig(block_attn_res=True).model_config()
+
+    base_parameters = sum(
+        parameter.numel()
+        for parameter in ProjectiveFourierLanguageModel(base).parameters()
+    )
+    arm_parameters = sum(
+        parameter.numel()
+        for parameter in ProjectiveFourierLanguageModel(arm).parameters()
+    )
+    assert arm_parameters - base_parameters == 13_510
+
+
 def test_objective_is_cross_entropy_plus_explicit_radial_pressure() -> None:
     torch.manual_seed(19)
     coefficient = 7.5e-4
     model = _small_model()
-    objective = ProjectiveFourierTrainingObjective(model, coefficient)
+    objective = ProjectiveFourierTrainingObjective(model, coefficient, 1.0e-5)
     tokens = torch.tensor([[0, 1, 2], [253, 254, 255]], dtype=torch.int64)
     targets = torch.tensor([[1, 2, 3], [254, 255, 0]], dtype=torch.int64)
 
@@ -90,6 +109,31 @@ def test_objective_is_cross_entropy_plus_explicit_radial_pressure() -> None:
         rtol=0.0,
         atol=0.0,
     )
+
+
+def test_block_attn_res_objective_includes_real_query_l1_pressure() -> None:
+    torch.manual_seed(31)
+    radial_coefficient = 7.5e-4
+    query_coefficient = 2.5e-3
+    model = _small_model(block_attn_res=True)
+    assert model.block_attn_res is not None
+    with torch.no_grad():
+        model.block_attn_res.final_mixer.query.fill_(0.25)
+    objective = ProjectiveFourierTrainingObjective(
+        model, radial_coefficient, query_coefficient
+    )
+    tokens = torch.tensor([[0, 1, 2]], dtype=torch.int64)
+    targets = torch.tensor([[1, 2, 3]], dtype=torch.int64)
+
+    measured = objective(tokens, targets)
+    expected = (
+        measured.cross_entropy
+        + radial_coefficient * measured.radial_group_l1
+        + query_coefficient * measured.depth_query_l1
+    )
+
+    assert float(measured.depth_query_l1.detach()) > 0.0
+    torch.testing.assert_close(measured.loss, expected, rtol=0.0, atol=0.0)
 
 
 def test_optimizer_groups_cover_every_parameter_once() -> None:
@@ -138,6 +182,7 @@ def test_checkpoint_configuration_uses_only_safe_primitive_globals() -> None:
 
     assert payload["config"]["dtype"] == "float32"
     assert payload["config"]["two_back_skip"] is True
+    assert payload["config"]["block_attn_res"] is False
     assert payload["model_config"]["real_dimensions"] == 257
 
 
@@ -172,6 +217,38 @@ def test_checkpoint_reconstitutes_bit_identical_model_output() -> None:
     )
     torch.testing.assert_close(
         actual.radial_group_l1, expected.radial_group_l1, rtol=0.0, atol=0.0
+    )
+
+
+def test_block_attn_res_checkpoint_reconstitutes_bit_identical_output() -> None:
+    torch.manual_seed(37)
+    model = _small_model(block_attn_res=True).eval()
+    optimizer = torch.optim.AdamW(projective_optimizer_parameter_groups(model, 0.1))
+    tokens = torch.tensor([[0, 17, 255]], dtype=torch.int64)
+    expected = model.forward_bytes(tokens)
+    config = ProjectiveFourierTrainingConfig(steps=1, block_attn_res=True)
+
+    with tempfile.TemporaryDirectory() as temporary:
+        checkpoint = Path(temporary) / "checkpoint.pt"
+        save_checkpoint(
+            checkpoint,
+            model,
+            optimizer,
+            {"generator": torch.Generator().get_state()},
+            1,
+            config,
+            {"test": "block-attn-res-reconstitution"},
+        )
+        payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+
+    restored = ProjectiveFourierLanguageModel(
+        ProjectiveFourierConfig(**payload["model_config"])
+    ).eval()
+    restored.load_state_dict(payload["model"], strict=True)
+    actual = restored.forward_bytes(tokens)
+    torch.testing.assert_close(actual.byte.values, expected.byte.values, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        actual.depth_query_l1, expected.depth_query_l1, rtol=0.0, atol=0.0
     )
 
 

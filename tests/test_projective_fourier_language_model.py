@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from typing import cast
 
+import pytest
 import torch
 from torch.nn import functional as F
 
@@ -15,6 +16,7 @@ from phase_the_first.geometry import Phase
 from phase_the_first.projective_fourier_language_model import (
     DEFAULT_PROJECTIVE_FOURIER_CONFIG,
     PROJECTIVE_FOURIER_REAL_DIMENSIONS,
+    ProjectiveBlockAttnRes,
     ProjectiveFourierConfig,
     ProjectiveFourierLanguageModel,
     TwoBackConvexSkip,
@@ -133,6 +135,68 @@ def test_two_back_arm_costs_exactly_two_independent_parameters() -> None:
     base_count = sum(parameter.numel() for parameter in base.parameters())
     skipped_count = sum(parameter.numel() for parameter in skipped.parameters())
     assert skipped_count == base_count + 2
+
+
+def test_block_attn_res_zero_query_uniformly_mixes_available_sources() -> None:
+    torch.manual_seed(13)
+    mixer = ProjectiveBlockAttnRes()
+    embedding = torch.randn(2, 3, 257)
+    completed = torch.randn(2, 3, 257)
+    partial = torch.randn(2, 3, 257)
+
+    at_block_start, start_weights = mixer((embedding, completed), None)
+    within_block, partial_weights = mixer((embedding, completed), partial)
+
+    torch.testing.assert_close(
+        start_weights,
+        torch.full_like(start_weights, 0.5),
+        rtol=0.0,
+        atol=0.0,
+    )
+    torch.testing.assert_close(
+        at_block_start,
+        torch.stack((embedding, completed)).mean(dim=0),
+        rtol=0.0,
+        atol=1.0e-7,
+    )
+    torch.testing.assert_close(
+        partial_weights,
+        torch.full_like(partial_weights, 1.0 / 3.0),
+        rtol=0.0,
+        atol=0.0,
+    )
+    torch.testing.assert_close(
+        within_block,
+        torch.stack((embedding, completed, partial)).mean(dim=0),
+        rtol=0.0,
+        atol=2.0e-7,
+    )
+    assert float(mixer.query_l1().detach()) == 0.0
+
+
+def test_block_attn_res_has_one_mixer_per_sublayer_plus_final_output() -> None:
+    config = ProjectiveFourierConfig(block_attn_res=True, attn_res_block_size=4)
+    model = ProjectiveFourierLanguageModel(config)
+
+    assert model.block_attn_res is not None
+    assert len(model.block_attn_res.sublayer_mixers) == 34
+    assert model.block_attn_res.completed_block_count == 9
+    assert sum(parameter.numel() for parameter in model.parameters()) == 20_040_413
+    assert all(
+        bool((mixer.query == 0.0).all())
+        for mixer in (
+            *(
+                cast(ProjectiveBlockAttnRes, module)
+                for module in model.block_attn_res.sublayer_mixers
+            ),
+            model.block_attn_res.final_mixer,
+        )
+    )
+
+
+def test_static_two_back_and_block_attn_res_are_distinct_arms() -> None:
+    with pytest.raises(ValueError, match="distinct experimental arms"):
+        ProjectiveFourierConfig(two_back_skip=True, block_attn_res=True)
 
 
 def test_position_rotors_are_exact_c257_characters() -> None:

@@ -11,14 +11,19 @@ param(
     [ValidateRange(1, 1024)]
     [int]$EvalBatches,
 
-    [switch]$TwoBackSkip
+    [switch]$TwoBackSkip,
+
+    [switch]$BlockAttnRes
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TwoBackSkip -and $BlockAttnRes) {
+    throw 'Two-back skip and Block AttnRes are distinct experimental arms'
+}
 $env:OMP_NUM_THREADS = '1'
 $env:MKL_NUM_THREADS = '1'
 $repositoryRoot = [IO.Path]::GetFullPath(
-    (Join-Path $PSScriptRoot '..\..\..')
+    (Join-Path $PSScriptRoot '..\..\..\..')
 )
 $logRoot = Join-Path $repositoryRoot 'logs'
 $outputPath = Join-Path $logRoot ($RunName + '.jsonl')
@@ -65,6 +70,7 @@ try {
         '--learning-rate', '0.0003',
         '--weight-decay', '0.1',
         '--radial-l1', '0.0001',
+        '--depth-query-l1', '0.00001',
         '--grad-clip', '1.0',
         '--eval-batches', [string]$EvalBatches,
         '--validation-interval', [string]$Steps,
@@ -72,6 +78,9 @@ try {
     )
     if ($TwoBackSkip) {
         $arguments += '--two-back-skip'
+    }
+    if ($BlockAttnRes) {
+        $arguments += @('--block-attn-res', '--attn-res-block-size', '4')
     }
     & $pythonPath @arguments
     $exitCode = $LASTEXITCODE
@@ -87,6 +96,7 @@ finally {
         process_id = $PID
         run_name = $RunName
         two_back_skip = [bool]$TwoBackSkip
+        block_attn_res = [bool]$BlockAttnRes
         started_at = $started.ToString('o')
         finished_at = (Get-Date).ToString('o')
         output_path = $outputPath
