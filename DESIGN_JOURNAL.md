@@ -7,6 +7,27 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Restrict the prime representation to two exact halves
+
+The language candidate remains `C257`; neither 129 nor 514 becomes its semantic
+modulus.  Its spectral restriction keeps `k=0..128`, DC plus one representative
+of every conjugate pair `k <-> 257-k`.  Its projective restriction represents
+each retained character by
+`theta[r,k] = pi*(r*k mod 257)/257` in the half-circle fundamental domain
+`[0,pi)`.  Operators observe only the doubled invariant
+`a[k]*exp(2*i*theta[r,k])`, never naked first-harmonic sine or cosine.  These
+observations are exactly the 257-dimensional real `C257` Fourier frame: one DC
+coordinate plus 128 real pairs.
+
+Learned bin radii receive radial group L1.  The `C514` oriented lift explains
+chart carries and the old full-circle perfect shuffle, but it is not an input
+embedding or model domain.  The rejected dense controls remain ordinary-`S1`
+evidence; the candidate must keep the half-prime interpretation and doubled
+observation law through attention, feed-forward transport, and readout.  A
+literal two-root guard band around a chosen chart seam is a separate noise arm:
+it sacrifices exact `C257` completeness and must rotate the seam across repeats
+to distinguish guard-band robustness from an arbitrary coordinate advantage.
+
 ## 2026-08-11 — Sample complex update cones around Adam
 
 One homogeneous Fourier bin denotes the complex value

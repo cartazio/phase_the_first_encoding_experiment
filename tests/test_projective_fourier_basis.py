@@ -13,15 +13,18 @@ from phase_the_first.projective_fourier_basis import (
     ROOT257_INVERSE_OF_TWO,
     ROOT257_ORIENTED_DOUBLE_COVER_ORDER,
     homogeneous_observations,
+    projective_doubled_observations,
     projective_homogeneous_cone_proposal,
     radial_group_l1,
     radial_group_soft_threshold,
     retract_homogeneous_projective,
+    retract_projective_phase,
     root257_full_circle_labels_in_projective_order,
     root257_positive_character_phases,
     root257_projective_addition_lift,
     root257_projective_ray_phases,
     root257_real_fourier_frame,
+    root257_restricted_projective_character_phases,
 )
 
 
@@ -37,6 +40,60 @@ def test_129_bins_form_the_complete_real_c257_fourier_frame() -> None:
         257.0 * torch.eye(257, dtype=frame.dtype),
         rtol=0.0,
         atol=2.0e-10,
+    )
+
+
+def test_half_restricted_projective_characters_are_the_real_fourier_frame() -> None:
+    phases = root257_restricted_projective_character_phases(include_null=True)
+    amplitudes = torch.full_like(phases, math.sqrt(2.0))
+    observed = projective_doubled_observations(amplitudes, phases)
+    frame = root257_real_fourier_frame(include_null=True)
+
+    assert phases.shape == (257, 128)
+    assert bool((phases >= 0.0).all())
+    assert bool((phases < math.pi).all())
+    torch.testing.assert_close(
+        observed[..., 0], frame[:, 1:129], rtol=0.0, atol=2.0e-14
+    )
+    torch.testing.assert_close(
+        observed[..., 1], frame[:, 129:], rtol=0.0, atol=2.0e-14
+    )
+
+
+def test_doubled_observation_is_projective_without_an_oriented_lift() -> None:
+    amplitude = torch.tensor([0.0, 0.25, -2.0, 3.5], dtype=torch.float64)
+    phase = torch.tensor([-7.0, -0.2, 1.1, 19.0], dtype=torch.float64)
+    retracted = retract_projective_phase(phase)
+
+    assert bool((retracted >= 0.0).all())
+    assert bool((retracted < math.pi).all())
+    torch.testing.assert_close(
+        projective_doubled_observations(amplitude, phase + math.pi),
+        projective_doubled_observations(amplitude, phase),
+        rtol=0.0,
+        atol=7.0e-15,
+    )
+    torch.testing.assert_close(
+        projective_doubled_observations(amplitude, retracted),
+        projective_doubled_observations(amplitude, phase),
+        rtol=0.0,
+        atol=7.0e-15,
+    )
+
+
+def test_projective_half_prime_preserves_c257_addition_after_doubling() -> None:
+    phases = root257_projective_ray_phases(include_null=True)
+    left = torch.arange(257, dtype=torch.int64)[:, None]
+    right = torch.arange(257, dtype=torch.int64)[None, :]
+    residue, _ = root257_projective_addition_lift(left, right)
+
+    summed_phase = retract_projective_phase(phases[:, None] + phases[None, :])
+    torch.testing.assert_close(summed_phase, phases[residue], rtol=0.0, atol=2.0e-15)
+    torch.testing.assert_close(
+        torch.exp(2j * phases[:, None]) * torch.exp(2j * phases[None, :]),
+        torch.exp(2j * phases[residue]),
+        rtol=0.0,
+        atol=7.0e-15,
     )
 
 

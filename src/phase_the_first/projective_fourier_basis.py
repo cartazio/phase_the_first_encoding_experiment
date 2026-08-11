@@ -1,10 +1,12 @@
-"""Real C257 Fourier bins and sparse homogeneous projective update laws.
+"""Half-restricted C257 Fourier bins and projective update laws.
 
-One real Fourier basis consists of the trivial character and 128 complex
-positive-frequency bins.  A nontrivial bin may be represented as a real
-amplitude over a projective phase chart with gauge law
-``(a, theta) ~ (-a, theta + pi)``.  Radial L1 is consequently invariant to phase
-and removes whole Fourier bins instead of privileging Cartesian axes.
+The language candidate restricts the prime representation twice without
+changing its modulus: frequencies retain DC plus one of each of 128 conjugate
+pairs, and every retained character is represented by a half-circle phase
+``theta in [0, pi)`` observed only through ``exp(2 i theta)``.  A learned radial
+coefficient receives group L1, removing whole Fourier bins rather than
+privileging Cartesian axes.  Oriented C514 lifts remain coordinate proofs and
+are not the semantic embedding.
 
 Author: Carter Schonwald
 """
@@ -46,15 +48,16 @@ def root257_positive_character_phases(
         raise TypeError("character phases require a floating dtype")
     first_element = 0 if include_null else 1
     elements = torch.arange(
-        first_element, ROOT257_MODULUS, dtype=dtype, device=device
+        first_element, ROOT257_MODULUS, dtype=torch.int64, device=device
     )[:, None]
     frequencies = torch.arange(
         1,
         ROOT257_POSITIVE_FREQUENCIES + 1,
-        dtype=dtype,
+        dtype=torch.int64,
         device=device,
     )[None, :]
-    return math.tau * elements * frequencies / ROOT257_MODULUS
+    residues = torch.remainder(elements * frequencies, ROOT257_MODULUS)
+    return math.tau * residues.to(dtype=dtype) / ROOT257_MODULUS
 
 
 def root257_projective_ray_phases(
@@ -77,6 +80,34 @@ def root257_projective_ray_phases(
         first_element, ROOT257_MODULUS, dtype=dtype, device=device
     )
     return math.pi * elements / ROOT257_MODULUS
+
+
+def root257_restricted_projective_character_phases(
+    *,
+    include_null: bool,
+    dtype: torch.dtype = torch.float64,
+    device: torch.device | str | None = None,
+) -> Tensor:
+    """Return the 128 nontrivial half-spectrum C257 characters in [0, pi).
+
+    Rows are C257 elements and columns are frequencies 1..128.  Doubling these
+    projective phases recovers the corresponding ordinary complex characters.
+    """
+
+    if not dtype.is_floating_point:
+        raise TypeError("projective character phases require a floating dtype")
+    first_element = 0 if include_null else 1
+    elements = torch.arange(
+        first_element, ROOT257_MODULUS, dtype=torch.int64, device=device
+    )[:, None]
+    frequencies = torch.arange(
+        1,
+        ROOT257_POSITIVE_FREQUENCIES + 1,
+        dtype=torch.int64,
+        device=device,
+    )[None, :]
+    residues = torch.remainder(elements * frequencies, ROOT257_MODULUS)
+    return math.pi * residues.to(dtype=dtype) / ROOT257_MODULUS
 
 
 def root257_full_circle_labels_in_projective_order(
@@ -141,11 +172,41 @@ def root257_real_fourier_frame(
 
 
 def homogeneous_observations(amplitude: Tensor, phase: Tensor) -> Tensor:
-    """Map a signed-amplitude projective chart to gauge-invariant R2 values."""
+    """Map an oriented-line chart to its gauge-invariant R2 lift value."""
 
     _real_same_shape("homogeneous observations", (amplitude, phase))
     return torch.stack(
         (amplitude * torch.cos(phase), amplitude * torch.sin(phase)), dim=-1
+    )
+
+
+def projective_doubled_observations(amplitude: Tensor, phase: Tensor) -> Tensor:
+    """Observe a half-circle phase without choosing an oriented lift.
+
+    This is invariant under ``phase -> phase + pi`` with amplitude unchanged and
+    is the observation law for the half-restricted C257 language candidate.
+    """
+
+    _real_same_shape("projective doubled observations", (amplitude, phase))
+    doubled = 2.0 * phase
+    return torch.stack(
+        (amplitude * torch.cos(doubled), amplitude * torch.sin(doubled)), dim=-1
+    )
+
+
+def retract_projective_phase(phase: Tensor) -> Tensor:
+    """Retract a real projective phase to its [0, pi) fundamental domain."""
+
+    if torch.is_complex(phase):
+        raise TypeError("projective phase retraction requires a real tensor")
+    if not phase.is_floating_point():
+        raise TypeError("projective phase retraction requires a floating tensor")
+    retracted = torch.remainder(phase, math.pi)
+    seam_tolerance = 8.0 * torch.finfo(phase.dtype).eps * math.pi
+    return torch.where(
+        math.pi - retracted <= seam_tolerance,
+        torch.zeros_like(retracted),
+        retracted,
     )
 
 
