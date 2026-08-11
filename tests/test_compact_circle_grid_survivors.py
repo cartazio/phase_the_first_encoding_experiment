@@ -83,3 +83,25 @@ def test_grid_plan_is_total_and_later_path_rule_wins() -> None:
     assert [assignment.bits for assignment in plan.assignments] == [7, 10]
     assert plan.average_bits_per_scalar > 7
     assert plan.summary()["equivalent_float32_compression"] > 3
+
+
+def test_bound_policy_overrides_named_families() -> None:
+    import torch
+    from torch import nn
+
+    from phase_the_first.compact_circle_linear import (
+        compact_sine_modules,
+        replace_linear_maps_with_compact_sine_,
+    )
+
+    torch.manual_seed(20260811)
+    model = nn.Sequential(nn.Linear(6, 8), nn.Tanh(), nn.Linear(8, 4))
+
+    def policy(path: str, role: str) -> float | None:
+        if path == "0" and role == "linear_weight":
+            return 2.5
+        return None
+
+    replace_linear_maps_with_compact_sine_(model, bound_policy=policy)
+    bounds = [module.weight_bound for module in compact_sine_modules(model)]
+    assert bounds == [2.5, 1.0]

@@ -21,7 +21,7 @@ Author: Carter Schonwald + OpenAI GPT-5.6 Pro research helper
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 import torch
@@ -422,11 +422,22 @@ def _maximum_difference(left: Tensor, right: Tensor) -> float:
     return float((left.detach() - right.detach()).abs().max())
 
 
+SupportBoundPolicy = Callable[[str, str], float | None]
+"""Optional per-family support override for the compact lift.
+
+Called with the qualified module path and the family role, one of
+``linear_weight``, ``linear_bias``, ``embedding_weight``, or
+``rms_norm_weight``. Returning ``None`` keeps the caller's default bound.
+Support amplitudes are an allocation surface, not a constant of nature.
+"""
+
+
 def replace_linear_maps_with_compact_sine_(
     module: nn.Module,
     *,
     weight_bound: float = 1.0,
     bias_bound: float = 1.0,
+    bound_policy: SupportBoundPolicy | None = None,
 ) -> CompactificationReport:
     """Recursively replace ordinary linear maps while preserving their operators."""
     before = sum(
@@ -435,14 +446,21 @@ def replace_linear_maps_with_compact_sine_(
     discrepancies: list[float] = []
     replaced = 0
 
-    def visit(parent: nn.Module) -> None:
+    def resolve(path: str, role: str, default: float) -> float:
+        if bound_policy is None:
+            return default
+        override = bound_policy(path, role)
+        return default if override is None else override
+
+    def visit(parent: nn.Module, parent_path: str) -> None:
         nonlocal replaced
         for name, child in tuple(parent.named_children()):
+            path = f"{parent_path}.{name}" if parent_path else name
             if isinstance(child, nn.Linear):
                 compact = CompactSineLinear.from_linear(
                     child,
-                    weight_bound=weight_bound,
-                    bias_bound=bias_bound,
+                    weight_bound=resolve(path, "linear_weight", weight_bound),
+                    bias_bound=resolve(path, "linear_bias", bias_bound),
                 )
                 discrepancies.append(
                     _maximum_difference(compact.effective_weight, child.weight)
@@ -454,9 +472,9 @@ def replace_linear_maps_with_compact_sine_(
                 setattr(parent, name, compact)
                 replaced += 1
             else:
-                visit(child)
+                visit(child, path)
 
-    visit(module)
+    visit(module, "")
     after = sum(
         parameter.numel() for parameter in module.parameters() if parameter.requires_grad
     )
@@ -475,6 +493,7 @@ def replace_supported_parameter_modules_with_compact_sine_(
     linear_bias_bound: float = 1.0,
     embedding_weight_bound: float = 1.0,
     rms_norm_weight_bound: float = 2.0,
+    bound_policy: SupportBoundPolicy | None = None,
 ) -> CompactificationReport:
     """Compactify Linear, Embedding, and affine RMSNorm modules exactly.
 
@@ -490,15 +509,22 @@ def replace_supported_parameter_modules_with_compact_sine_(
     replaced_embedding = 0
     replaced_norm = 0
 
-    def visit(parent: nn.Module) -> None:
+    def resolve(path: str, role: str, default: float) -> float:
+        if bound_policy is None:
+            return default
+        override = bound_policy(path, role)
+        return default if override is None else override
+
+    def visit(parent: nn.Module, parent_path: str) -> None:
         nonlocal replaced_linear, replaced_embedding, replaced_norm
         for name, child in tuple(parent.named_children()):
+            path = f"{parent_path}.{name}" if parent_path else name
             compact: CompactSineModule | None = None
             if isinstance(child, nn.Linear):
                 compact = CompactSineLinear.from_linear(
                     child,
-                    weight_bound=linear_weight_bound,
-                    bias_bound=linear_bias_bound,
+                    weight_bound=resolve(path, "linear_weight", linear_weight_bound),
+                    bias_bound=resolve(path, "linear_bias", linear_bias_bound),
                 )
                 discrepancies.append(
                     _maximum_difference(compact.effective_weight, child.weight)
@@ -511,7 +537,9 @@ def replace_supported_parameter_modules_with_compact_sine_(
             elif isinstance(child, nn.Embedding):
                 compact = CompactSineEmbedding.from_embedding(
                     child,
-                    weight_bound=embedding_weight_bound,
+                    weight_bound=resolve(
+                        path, "embedding_weight", embedding_weight_bound
+                    ),
                 )
                 discrepancies.append(
                     _maximum_difference(compact.effective_weight, child.weight)
@@ -520,7 +548,9 @@ def replace_supported_parameter_modules_with_compact_sine_(
             elif isinstance(child, nn.RMSNorm) and child.weight is not None:
                 compact = CompactSineRMSNorm.from_rms_norm(
                     child,
-                    weight_bound=rms_norm_weight_bound,
+                    weight_bound=resolve(
+                        path, "rms_norm_weight", rms_norm_weight_bound
+                    ),
                 )
                 discrepancies.append(
                     _maximum_difference(compact.effective_weight, child.weight)
@@ -528,11 +558,11 @@ def replace_supported_parameter_modules_with_compact_sine_(
                 replaced_norm += 1
 
             if compact is None:
-                visit(child)
+                visit(child, path)
             else:
                 setattr(parent, name, compact)
 
-    visit(module)
+    visit(module, "")
     after = sum(
         parameter.numel() for parameter in module.parameters() if parameter.requires_grad
     )
