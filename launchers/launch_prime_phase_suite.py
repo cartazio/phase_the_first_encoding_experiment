@@ -56,6 +56,7 @@ BYTE_INPUTS = (
     "centered_orthogonal_bits",
     "repeated_root257",
     "complete_root257_character_bank",
+    "shuffled_root257_marginals",
 )
 
 

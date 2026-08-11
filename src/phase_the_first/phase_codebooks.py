@@ -15,6 +15,7 @@ from .geometry import Phase, retract_phase
 
 PRIME_BINARY_BIT_ORDERS = (5, 7, 11, 13, 17, 19, 23, 29)
 ROOT257_ORDER = 257
+ROOT257_SHUFFLED_MARGINAL_SEED = 0xC257
 
 
 def quarter_turn_set_bit_phases() -> Tensor:
@@ -68,6 +69,21 @@ def root257_complete_character_byte_codebook() -> Tensor:
     harmonics = torch.arange(1, ROOT257_ORDER, dtype=torch.int64)[None, :]
     residues = torch.remainder(roots * harmonics, ROOT257_ORDER)
     return math.tau * residues.to(dtype=torch.float32) / ROOT257_ORDER
+
+
+def root257_shuffled_marginal_byte_codebook(
+    *, seed: int = ROOT257_SHUFFLED_MARGINAL_SEED
+) -> Tensor:
+    """Match each character lane's root marginal but destroy its group law."""
+    generator = torch.Generator(device="cpu").manual_seed(seed)
+    root_indices = torch.stack(
+        tuple(
+            torch.randperm(ROOT257_ORDER - 1, generator=generator) + 1
+            for _ in range(ROOT257_ORDER - 1)
+        ),
+        dim=1,
+    )
+    return math.tau * root_indices.to(dtype=torch.float32) / ROOT257_ORDER
 
 
 def coprime_residue_byte_codebook() -> Tensor:

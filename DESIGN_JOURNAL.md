@@ -25,6 +25,12 @@ it to the 10,000-update training tier.  No spectral-entropy penalty is applied:
 the fixed complete bank has neither a regularizer coefficient nor the constant-
 embedding degeneracy of the mod-97 learned-codebook prior.
 
+The support-matched control independently permutes roots 1 through 256 within
+each of the 256 lanes using a fixed recorded seed.  It exactly preserves every
+lane's root marginal, input support, parameter count, and decoder while breaking
+the character homomorphisms and regular-simplex Gram law.  Comparing these two
+dense arms distinguishes algebraic structure from merely filling the residual.
+
 ## 2026-08-11 — Certify the learned adder by exact half-grid recovery
 
 The trained Fourier full-adder becomes a reusable exact circuit only when every

@@ -13,7 +13,11 @@ import torch
 
 from phase_the_first.compact_matrix import MatrixParameterization
 from phase_the_first.geometry import Phase
-from phase_the_first.phase_codebooks import root257_complete_character_byte_codebook
+from phase_the_first.phase_codebooks import (
+    root257_complete_character_byte_codebook,
+    root257_ordered_byte_codebook,
+    root257_shuffled_marginal_byte_codebook,
+)
 from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
@@ -39,6 +43,35 @@ from phase_the_first.semantic_coordinates import (
 
 
 class PrimePhaseCheckpointTests(unittest.TestCase):
+    def test_shuffled_root257_control_matches_marginals_not_characters(self) -> None:
+        shuffled = root257_shuffled_marginal_byte_codebook()
+        character_bank = root257_complete_character_byte_codebook()
+        expected_marginal = root257_ordered_byte_codebook().expand(256, 256)
+
+        self.assertEqual(tuple(shuffled.shape), (256, 256))
+        torch.testing.assert_close(
+            torch.sort(shuffled, dim=0).values,
+            expected_marginal,
+            rtol=0.0,
+            atol=0.0,
+        )
+        self.assertFalse(torch.equal(shuffled, character_bank))
+
+        rotors = torch.polar(torch.ones_like(shuffled), shuffled)
+        gram = rotors @ rotors.conj().T
+        character_gram = 257.0 * torch.eye(256, dtype=gram.dtype) - torch.ones(
+            (256, 256), dtype=gram.dtype
+        )
+        self.assertGreater(float((gram - character_gram).abs().max()), 1.0)
+
+        model = PrimePhaseLanguageModel(
+            byte_input=PrimePhaseByteInput.SHUFFLED_ROOT257_MARGINALS
+        )
+        self.assertEqual(
+            sum(parameter.numel() for parameter in model.parameters()),
+            23_284_836,
+        )
+
     def test_complete_root257_character_bank_is_a_regular_simplex(self) -> None:
         angles = root257_complete_character_byte_codebook()
         self.assertEqual(tuple(angles.shape), (256, 256))

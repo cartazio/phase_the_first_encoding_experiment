@@ -41,6 +41,7 @@ from .phase_codebooks import (
     centered_orthogonal_bit_byte_codebook,
     root257_complete_character_byte_codebook,
     root257_ordered_byte_codebook,
+    root257_shuffled_marginal_byte_codebook,
 )
 from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
 from .semantic_coordinates import (
@@ -65,6 +66,7 @@ class PrimePhaseByteInput(str, Enum):
     CENTERED_ORTHOGONAL_BITS = "centered_orthogonal_bits"
     REPEATED_ROOT257 = "repeated_root257"
     COMPLETE_ROOT257_CHARACTER_BANK = "complete_root257_character_bank"
+    SHUFFLED_ROOT257_MARGINALS = "shuffled_root257_marginals"
 
 
 class PrimePhaseByteOutput(str, Enum):
@@ -528,8 +530,10 @@ class PrimePhaseLanguageModel(nn.Module):
             token_codebook = centered_orthogonal_bit_byte_codebook()
         elif byte_input is PrimePhaseByteInput.REPEATED_ROOT257:
             token_codebook = root257_ordered_byte_codebook()
-        else:
+        elif byte_input is PrimePhaseByteInput.COMPLETE_ROOT257_CHARACTER_BANK:
             token_codebook = root257_complete_character_byte_codebook()
+        else:
+            token_codebook = root257_shuffled_marginal_byte_codebook()
         self.register_buffer(
             "token_codebook",
             token_codebook,
