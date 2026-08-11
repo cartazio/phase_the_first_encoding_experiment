@@ -9,6 +9,28 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Calculator round 4 complete: the character prior induces iff it wins the race against memorization
+
+The 2x2 factorial (character-concentration prior 0.1 x init spread) closes:
+small init + prior solves mod-97 at steps 3,000/3,200/3,600 over three seeds
+with validation rising alongside train from step 600 - no grokking delay,
+earlier than the real arm's 4,600 grok; the other three cells (no prior,
+spread-only, prior + spread) all memorize and never generalize in 30k steps.
+The interaction is negative and mechanistically legible as a race: from
+small init the network fits slowly (train 53 percent at step 600) and the
+spectral-entropy gradient has time to organize lanes before the lookup
+table entrenches; from spread init fitting completes by step 600 (train 97
+percent) and the prior can only creep purity from 0.27 to 0.33 on a frozen
+function. Dose matters sharply too: lambda 0.03 fails outright at p=97
+while 0.1 solves, and at fixed lambda 0.1 solve time grows with modulus
+(3,000 at 97; 8,200 at 139; 13,800 at 143 - composite about 1.7x slower
+than the magnitude-matched prime), while the real arm's grok delay
+collapses at the larger tables (1,600 and 1,200) from data abundance
+alone. The winning phase solution remains a distributed character mixture
+(best per-lane purity about 0.20), not one irrep per lane. A lambda-vs-p
+grid is running to fit the threshold scaling law. Raw journals under
+`results/phase_calculator/`.
+
 ## 2026-08-11 — Calculator round 3: exempting angles from decay restores memorization, not induction
 
 With decay split (1.0 on Euclidean maps, 0.0 on the angle embedding, seed
