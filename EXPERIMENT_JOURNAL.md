@@ -9,6 +9,22 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Sensitivity probe: resolution damage is concentrated and anti-correlated with utilization
+
+`support_sensitivity_probe.py` perturbed each trained sine family post-training
+(scale probe `(1 +/- 0.05) w`, antithetic resolution probe
+`w + 0.05 std(w) noise`, angles restored after each evaluation; three seeds,
+both compact arms, observed treatment). Resolution sensitivity spans three
+orders of magnitude across operators and is anti-correlated with support
+utilization in the Qwen arm: RMSNorm gains have the highest utilization from
+the census but near-zero resolution sensitivity (0.0001 to 0.0003 BPB per
+unit relative error), while the readout dominates at 0.058. The phase arm's
+choke point is the layer-0 attention payload map at 0.116, with turn and
+gate maps next and all bias families negligible. Combined with the census,
+neither uniform bounds nor utilization-driven bounds allocate support where
+damage actually lives; demand times sensitivity is the correct input. Raw
+journal and cross-seed rollup live under `results/support_sensitivity/`.
+
 ## 2026-08-11 — Geometry census: the circle is dormant and support is over-provisioned
 
 `compact_geometry_census.py` trained both compact screen arms under the

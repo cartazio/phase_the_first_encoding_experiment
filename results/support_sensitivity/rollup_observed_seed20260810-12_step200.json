@@ -1,0 +1,487 @@
+{
+ "families": [
+  {
+   "emitted_std_mean": 0.06997174024581909,
+   "family": "blocks.0.attn.output.weight_angles",
+   "resolution_sensitivity_mean": 0.017756587653129745,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.043949640925447696,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.1819973587989807,
+   "family": "blocks.0.attn.payload.weight_angles",
+   "resolution_sensitivity_mean": 0.11552982344667691,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.0439493065147382,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.02406992514928182,
+   "family": "blocks.0.attn.turns.bias_angles",
+   "resolution_sensitivity_mean": 0.001235838665324766,
+   "scalars": 165,
+   "scale_sensitivity_mean": 0.0005056289935353083,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.13426082829634348,
+   "family": "blocks.0.attn.turns.weight_angles",
+   "resolution_sensitivity_mean": 0.061486090785468996,
+   "scalars": 10230,
+   "scale_sensitivity_mean": 0.02871130923758347,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.01828896254301071,
+   "family": "blocks.0.mlp.gate_value.bias_angles",
+   "resolution_sensitivity_mean": 0.00021813132884555367,
+   "scalars": 122,
+   "scale_sensitivity_mean": 0.0008316794357939491,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.15091435611248016,
+   "family": "blocks.0.mlp.gate_value.weight_angles",
+   "resolution_sensitivity_mean": 0.07650538345827702,
+   "scalars": 7564,
+   "scale_sensitivity_mean": 0.07270709884100945,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.09048689156770706,
+   "family": "blocks.0.mlp.output.weight_angles",
+   "resolution_sensitivity_mean": 0.012886707802108136,
+   "scalars": 1891,
+   "scale_sensitivity_mean": 0.018325372497892307,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.0721795732776324,
+   "family": "blocks.1.attn.output.weight_angles",
+   "resolution_sensitivity_mean": 0.02691724355132911,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.033897732712103355,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.18551104267438254,
+   "family": "blocks.1.attn.payload.weight_angles",
+   "resolution_sensitivity_mean": 0.05664893541107811,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.033898210441688136,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.024590324610471725,
+   "family": "blocks.1.attn.turns.bias_angles",
+   "resolution_sensitivity_mean": 0.0007658482988848192,
+   "scalars": 165,
+   "scale_sensitivity_mean": 0.0016855732973327282,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.13667472700277963,
+   "family": "blocks.1.attn.turns.weight_angles",
+   "resolution_sensitivity_mean": 0.04058685459853587,
+   "scalars": 10230,
+   "scale_sensitivity_mean": 0.061687453805849835,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.019874144966403644,
+   "family": "blocks.1.mlp.gate_value.bias_angles",
+   "resolution_sensitivity_mean": 0.0013786798114567844,
+   "scalars": 122,
+   "scale_sensitivity_mean": 0.0009228302407556418,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.15162266790866852,
+   "family": "blocks.1.mlp.gate_value.weight_angles",
+   "resolution_sensitivity_mean": 0.029197399091061744,
+   "scalars": 7564,
+   "scale_sensitivity_mean": 0.08349791140460194,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.09263650327920914,
+   "family": "blocks.1.mlp.output.weight_angles",
+   "resolution_sensitivity_mean": 0.016260911866120924,
+   "scalars": 1891,
+   "scale_sensitivity_mean": 0.04301176220274261,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.07470367352167766,
+   "family": "blocks.2.attn.output.weight_angles",
+   "resolution_sensitivity_mean": 0.011805510203686254,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.049015533225486387,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.1865264226992925,
+   "family": "blocks.2.attn.payload.weight_angles",
+   "resolution_sensitivity_mean": 0.02668860217160063,
+   "scalars": 3410,
+   "scale_sensitivity_mean": 0.049015676544361675,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.029882986719409626,
+   "family": "blocks.2.attn.turns.bias_angles",
+   "resolution_sensitivity_mean": 0.000759685587228276,
+   "scalars": 165,
+   "scale_sensitivity_mean": 0.00099377308423243,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.13705418010552725,
+   "family": "blocks.2.attn.turns.weight_angles",
+   "resolution_sensitivity_mean": 0.025281592995705832,
+   "scalars": 10230,
+   "scale_sensitivity_mean": 0.024966864744628836,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.026558725784222286,
+   "family": "blocks.2.mlp.gate_value.bias_angles",
+   "resolution_sensitivity_mean": 0.0017584270591560387,
+   "scalars": 122,
+   "scale_sensitivity_mean": 0.00191163493729866,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.15519135693709055,
+   "family": "blocks.2.mlp.gate_value.weight_angles",
+   "resolution_sensitivity_mean": 0.04806800436515157,
+   "scalars": 7564,
+   "scale_sensitivity_mean": 0.08275217552127974,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.09791723638772964,
+   "family": "blocks.2.mlp.output.weight_angles",
+   "resolution_sensitivity_mean": 0.018467401503731534,
+   "scalars": 1891,
+   "scale_sensitivity_mean": 0.03402972939663851,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.1296007384856542,
+   "family": "readout.bias_angles",
+   "resolution_sensitivity_mean": 0.009327574615463815,
+   "scalars": 256,
+   "scale_sensitivity_mean": 0.003815769520098359,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.16783166925112405,
+   "family": "readout.weight_angles",
+   "resolution_sensitivity_mean": 0.02590612888313378,
+   "scalars": 15872,
+   "scale_sensitivity_mean": 0.19491672844719718,
+   "variant": "phase_realqk_compact"
+  },
+  {
+   "emitted_std_mean": 0.035319930563370384,
+   "family": "blocks.0.attention.key.weight_angles",
+   "resolution_sensitivity_mean": 0.006235947601410293,
+   "scalars": 576,
+   "scale_sensitivity_mean": 4.777295877408013e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.0754164457321167,
+   "family": "blocks.0.attention.key_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0007475990287068394,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.03719277698375804,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.029238536953926086,
+   "family": "blocks.0.attention.output.weight_angles",
+   "resolution_sensitivity_mean": 0.003306748646509187,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 0.011932490727574555,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03589970121781031,
+   "family": "blocks.0.attention.query.weight_angles",
+   "resolution_sensitivity_mean": 0.0061769957705311756,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 6.210484600662388e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.0844917744398117,
+   "family": "blocks.0.attention.query_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0014662476445244839,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.03719263366488127,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.025792502487699192,
+   "family": "blocks.0.attention.value.weight_angles",
+   "resolution_sensitivity_mean": 0.007005331099230183,
+   "scalars": 576,
+   "scale_sensitivity_mean": 0.011931965225027893,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.02610629051923752,
+   "family": "blocks.0.attention_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0002574007007893897,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.011932586273492399,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.035661899795134865,
+   "family": "blocks.0.mlp.down.weight_angles",
+   "resolution_sensitivity_mean": 0.025001930096223052,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.016945116178799974,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.036170257876316704,
+   "family": "blocks.0.mlp.gate.weight_angles",
+   "resolution_sensitivity_mean": 0.0021024401338391265,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.018133229658513866,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03583045800526937,
+   "family": "blocks.0.mlp.up.weight_angles",
+   "resolution_sensitivity_mean": 0.002459972955799472,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.01694521172471634,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.020427202184995014,
+   "family": "blocks.0.mlp_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.00014771398791246781,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.03856658395343734,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.034225846330324806,
+   "family": "blocks.1.attention.key.weight_angles",
+   "resolution_sensitivity_mean": 0.005022705545486931,
+   "scalars": 576,
+   "scale_sensitivity_mean": 5.255025437023164e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.09428473313649495,
+   "family": "blocks.1.attention.key_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0006382467265349708,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.017080265878600304,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.029063681761423748,
+   "family": "blocks.1.attention.output.weight_angles",
+   "resolution_sensitivity_mean": 0.003789876576553534,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 0.01820780324684505,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03560102358460426,
+   "family": "blocks.1.attention.query.weight_angles",
+   "resolution_sensitivity_mean": 0.003569356599782599,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 6.210484556253467e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.09547094504038493,
+   "family": "blocks.1.attention.query_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0011813297195913581,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.017079740376058083,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.026896730065345764,
+   "family": "blocks.1.attention.value.weight_angles",
+   "resolution_sensitivity_mean": 0.00907662326407562,
+   "scalars": 576,
+   "scale_sensitivity_mean": 0.018207803246843568,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.02299939716855685,
+   "family": "blocks.1.attention_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.00040028961988181067,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.0182076599279668,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03271957176427046,
+   "family": "blocks.1.mlp.down.weight_angles",
+   "resolution_sensitivity_mean": 0.0063010621439474335,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.014510845074717041,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.033109125991662346,
+   "family": "blocks.1.mlp.gate.weight_angles",
+   "resolution_sensitivity_mean": 0.005841104098810075,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.013409343968898332,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03237573181589445,
+   "family": "blocks.1.mlp.up.weight_angles",
+   "resolution_sensitivity_mean": 0.002335285533926109,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.014511083939505731,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.02598239543537299,
+   "family": "blocks.1.mlp_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.00037277239574251553,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.02812155206399769,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03493612011273702,
+   "family": "blocks.2.attention.key.weight_angles",
+   "resolution_sensitivity_mean": 0.006368565334408475,
+   "scalars": 576,
+   "scale_sensitivity_mean": 4.777295877408013e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.08539039889971416,
+   "family": "blocks.2.attention.key_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0006808124326237083,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.04069166846964271,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.031836814557512604,
+   "family": "blocks.2.attention.output.weight_angles",
+   "resolution_sensitivity_mean": 0.0038281904893292897,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 0.02691189297996832,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03590984642505646,
+   "family": "blocks.2.attention.query.weight_angles",
+   "resolution_sensitivity_mean": 0.0008960773839516989,
+   "scalars": 2304,
+   "scale_sensitivity_mean": 5.732754967032369e-07,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.07737168669700623,
+   "family": "blocks.2.attention.query_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0013683130794491423,
+   "scalars": 12,
+   "scale_sensitivity_mean": 0.040691525150768904,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.028475080927213032,
+   "family": "blocks.2.attention.value.weight_angles",
+   "resolution_sensitivity_mean": 0.020677760750988188,
+   "scalars": 576,
+   "scale_sensitivity_mean": 0.026911749661095996,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.020944902673363686,
+   "family": "blocks.2.attention_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.00025520314469377564,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.026912131844764414,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.03226547439893087,
+   "family": "blocks.2.mlp.down.weight_angles",
+   "resolution_sensitivity_mean": 0.0030528353716915055,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.004877953481017272,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.032630392660697304,
+   "family": "blocks.2.mlp.gate.weight_angles",
+   "resolution_sensitivity_mean": 0.002181552153238305,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.004134415153784765,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.031973835080862045,
+   "family": "blocks.2.mlp.up.weight_angles",
+   "resolution_sensitivity_mean": 0.003595058451493216,
+   "scalars": 6144,
+   "scale_sensitivity_mean": 0.004877666843262259,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.02879309778412183,
+   "family": "blocks.2.mlp_norm.weight_angles",
+   "resolution_sensitivity_mean": 0.00015970500051013894,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.010060650664763434,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.0293078509469827,
+   "family": "embedding.weight_angles",
+   "resolution_sensitivity_mean": 0.017256309230949302,
+   "scalars": 12288,
+   "scale_sensitivity_mean": 0.019866432595536665,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.01848330907523632,
+   "family": "norm.weight_angles",
+   "resolution_sensitivity_mean": 0.0006649995833374334,
+   "scalars": 48,
+   "scale_sensitivity_mean": 0.18980191663757898,
+   "variant": "qwen_micro_compact"
+  },
+  {
+   "emitted_std_mean": 0.14868274331092834,
+   "family": "readout.weight_angles",
+   "resolution_sensitivity_mean": 0.057681070181043737,
+   "scalars": 12288,
+   "scale_sensitivity_mean": 0.18980201218349682,
+   "variant": "qwen_micro_compact"
+  }
+ ],
+ "kind": "sensitivity_probe_cross_seed_rollup",
+ "probe": {
+  "resolution_epsilon": 0.05,
+  "scale_delta": 0.05
+ },
+ "seeds": [
+  20260810,
+  20260811,
+  20260812
+ ],
+ "source_file": "probe_observed_seed20260810-12_step200.jsonl"
+}
