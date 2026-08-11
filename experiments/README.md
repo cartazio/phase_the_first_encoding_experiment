@@ -45,6 +45,7 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | `language_models/complex_polar_transport/` | Do native complex-polar blocks survive tensor and parameter-budget controls? |
 | `packing/polar_surface_byte_codebook/` | How far apart can 256 byte codes be packed when surface and phase-equivalence metric are independent choices? |
 | `packing/search_additive_mode_bases.py` | Which pairwise-coprime primitive modes maximize finite signed-sum coverage at a fixed circuit depth? |
+| `phase_circuits/gradient_calculator/` | Can gradient descent recover an inspectable phase-character full adder that composes beyond its training width? |
 | `provenance/hierarchical_residual_forecaster/` | Can an explicit bounded path mixture predict multi-step nested provenance transitions coherently? |
 | `provenance/transition_oracle/` | Does an independent byte parser agree with the model's hierarchical provenance transition support? |
 | `corpora/phase_prose/` | How is the 27-writing provenance-bound corpus built and content-verified? |

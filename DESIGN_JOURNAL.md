@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Phase calculator starts with a learned Fourier full adder
+
+The first calculator cell gradient-trains two outputs over all eight Fourier
+characters of the three input bits `(left, right, carry)`, then reuses that one
+cell as a ripple-carry circuit.  Exhaustive local and eight-bit evaluations plus
+sampled unseen widths separate successful cell composition from training loss.
+This is an inspectable constructive baseline, not yet evidence that end-to-end
+training induces topology: the next arm removes local carry labels and trains a
+shared cell only from whole-addition answers, against an unshared control.
+
+The runner snapshots its sources and records their hashes, Git commit and dirty
+fingerprint, seed/config, FP32 precision, learned coefficients, checkpoint hash,
+and evaluation results.  It emits individual content-addressed artifacts plus a
+ZIP containing sources, checkpoint, and result, so later evaluation does not
+depend on the live worktree.
+
 ## 2026-08-11 — FP32 is the default epistemic baseline
 
 PrimePhase training and its suite launcher now default to FP32.  Reduced
