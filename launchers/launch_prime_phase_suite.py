@@ -198,7 +198,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--phase-dtype",
         choices=("float16", "bfloat16", "float32"),
-        default="bfloat16",
+        default="float32",
     )
     parser.add_argument("--wait-for-journal", type=Path)
     parser.add_argument("--precompile-first", action="store_true")

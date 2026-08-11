@@ -93,7 +93,7 @@ class PrimePhaseTrainingConfig:
     matrix_optimizer_treatment: PrimePhaseMatrixOptimizerTreatment = (
         PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
     )
-    phase_dtype: str = "float16"
+    phase_dtype: str = "float32"
     byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
     byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
     root257_scale_law: PrimePhaseRoot257ScaleLaw = (
@@ -879,7 +879,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument(
         "--phase-dtype",
         choices=("float16", "bfloat16", "float32"),
-        default="float16",
+        default="float32",
     )
     parser.add_argument(
         "--matrix-parameterization",

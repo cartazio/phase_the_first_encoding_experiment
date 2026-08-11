@@ -7,6 +7,14 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — FP32 is the default epistemic baseline
+
+PrimePhase training and its suite launcher now default to FP32.  Reduced
+precision remains an explicit throughput treatment: BF16 was faster on the RTX
+3060, but it is not silently mixed into geometry experiments while numerical
+faithfulness is itself under study.  Every run continues to record its actual
+parameter/compute/loss dtype, so an explicit BF16 arm remains reconstitutable.
+
 ## 2026-08-11 — Dancing versus shuffling isolates wrapped optimizer coordinates
 
 The next matrix cell is FP32 `wrapped_linear_matched_effective_step`.  It keeps

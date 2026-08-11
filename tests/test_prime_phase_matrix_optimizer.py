@@ -27,6 +27,10 @@ class OptimizerGeometryProbe(nn.Module):
         self.offset = CircularPhaseOffsets((5,))
 
 
+def test_prime_phase_science_defaults_to_float32() -> None:
+    assert PrimePhaseTrainingConfig().phase_dtype == "float32"
+
+
 def test_matched_wrapped_optimizer_scales_only_matrix_coordinates() -> None:
     model = OptimizerGeometryProbe()
     config = PrimePhaseTrainingConfig(
