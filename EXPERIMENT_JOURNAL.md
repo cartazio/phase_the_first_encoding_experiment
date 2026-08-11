@@ -9,6 +9,22 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Calculator round 2: the real arm groks, the phase arm is blocked by Euclidean decay
+
+At weight decay 1.0 and 30k updates (seed 20260810), the matched real arm
+grokked mod-97 addition at step 4,600 (validation 99.94 percent) and its
+Fourier census confirms the classic circuit: half the embedding power
+concentrates in four frequencies - the real network invented phases. The
+phase-native arm never generalized and at this decay could not even fully
+memorize (train 92.6 percent, validation at chance, harmonic purity flat at
+about 0.02 for the whole run). Diagnosis: weight decay on angle coordinates
+pulls toward the basepoint, which is not a simplicity prior on a compact
+manifold - the canonical grokking recipe is Euclidean-specific, and
+transplanting it punishes the phase arm instead of selecting the harmonic
+circuit. Round 3 splits the decay: 1.0 on the Euclidean maps, 0.0 on the
+angle embedding. Raw journal with in-training harmonic trajectory under
+`results/phase_calculator/`.
+
 ## 2026-08-11 — Phase rule ablation: five untested rules all help; the combination closes 27 percent of the gap
 
 With the optimizer treatment settled, the screen gained `--phase-rule` (one

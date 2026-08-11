@@ -242,13 +242,35 @@ def train_arm(
     seed: int,
     stop_at_validation_accuracy: float,
     modulus: int | None = None,
+    angle_weight_decay: float | None = None,
 ) -> dict[str, object]:
     train_inputs, train_targets, validation_inputs, validation_targets = data
+    # Weight decay on angle coordinates pulls toward the basepoint, which is
+    # not a simplicity prior on a compact manifold; the angle embedding gets
+    # its own decay knob so the Euclidean grokking pressure can be applied to
+    # the Euclidean maps only.
+    angle_parameters = []
+    if angle_weight_decay is not None and hasattr(model, "codebook"):
+        codebook = model.codebook
+        if isinstance(codebook, nn.Parameter):
+            angle_parameters = [codebook]
+    euclidean_parameters = [
+        parameter
+        for parameter in model.parameters()
+        if parameter.requires_grad
+        and all(parameter is not angle for angle in angle_parameters)
+    ]
+    groups: list[dict[str, object]] = [
+        {"params": euclidean_parameters, "weight_decay": weight_decay}
+    ]
+    if angle_parameters:
+        groups.append(
+            {"params": angle_parameters, "weight_decay": angle_weight_decay}
+        )
     optimizer = torch.optim.AdamW(
-        [parameter for parameter in model.parameters() if parameter.requires_grad],
+        groups,
         lr=learning_rate,
         betas=(0.9, 0.98),
-        weight_decay=weight_decay,
     )
     generator = torch.Generator().manual_seed(seed + 7)
     curve: list[dict[str, float | int]] = []
@@ -315,6 +337,15 @@ def main() -> None:
     parser.add_argument("--batch", type=int, default=512)
     parser.add_argument("--learning-rate", type=float, default=1.0e-3)
     parser.add_argument("--weight-decay", type=float, default=0.1)
+    parser.add_argument(
+        "--angle-weight-decay",
+        type=float,
+        default=None,
+        help=(
+            "separate weight decay for the phase arm's angle embedding; "
+            "unset keeps the global decay on every parameter"
+        ),
+    )
     parser.add_argument("--evaluate-every", type=int, default=25)
     parser.add_argument("--seed", type=int, action="append", required=True)
     parser.add_argument("--solve-threshold", type=float, default=0.999)
@@ -365,6 +396,9 @@ def main() -> None:
                     seed=seed,
                     stop_at_validation_accuracy=arguments.solve_threshold,
                     modulus=arguments.modulus,
+                    angle_weight_decay=(
+                        arguments.angle_weight_decay if arm == "phase" else None
+                    ),
                 )
                 record["seed"] = seed
                 if arm == "phase":
