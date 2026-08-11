@@ -1,0 +1,405 @@
+{
+  "interpretation_scope": "Tiny matched byte-LM screen; same protocol as the earlier three-seed aggregate. New axis: compact-arm optimizer treatment (emitted-coefficient observed AdamW versus live mean-cosine angle AdamW). Short horizon; rejects catastrophes, does not rank asymptotically.",
+  "kind": "observed_treatment_panel_summary",
+  "metrics": {
+    "observed_minus_live_cosine_phase_compact": {
+      "maximum": -0.0006372243852221793,
+      "mean": -0.0010814603496963986,
+      "minimum": -0.0014076923291996835,
+      "sample_stddev": 0.00039855855093824796,
+      "values": [
+        -0.0006372243852221793,
+        -0.0014076923291996835,
+        -0.0011994643346673328
+      ]
+    },
+    "observed_minus_live_cosine_qwen_compact": {
+      "maximum": 0.003450401932934888,
+      "mean": -0.0006528127016041848,
+      "minimum": -0.005241171285043755,
+      "sample_stddev": 0.004366049099499109,
+      "values": [
+        -0.005241171285043755,
+        -0.00016766875270368686,
+        0.003450401932934888
+      ]
+    },
+    "phase_compact_live_cosine": {
+      "maximum": 3.3906558909516247,
+      "mean": 3.368039857061639,
+      "minimum": 3.3551462030713535,
+      "sample_stddev": 0.0196501396057164,
+      "values": [
+        3.3906558909516247,
+        3.3583174771619384,
+        3.3551462030713535
+      ]
+    },
+    "phase_compact_live_cosine_grid_10_delta": {
+      "maximum": 0.0034985427432894234,
+      "mean": 0.00083224793400453,
+      "minimum": -0.002418520359645626,
+      "sample_stddev": 0.0030015189290546534,
+      "values": [
+        0.0034985427432894234,
+        0.001416721418369793,
+        -0.002418520359645626
+      ]
+    },
+    "phase_compact_live_cosine_grid_12_delta": {
+      "maximum": 0.00025687042095112744,
+      "mean": -0.00014936693227429743,
+      "minimum": -0.0006759921411036984,
+      "sample_stddev": 0.00047794148883892296,
+      "values": [
+        0.00025687042095112744,
+        -0.0006759921411036984,
+        -2.897907667032129e-05
+      ]
+    },
+    "phase_compact_live_cosine_grid_4_delta": {
+      "maximum": 1.8328229798545963,
+      "mean": 1.6230170922737426,
+      "minimum": 1.4093555877480424,
+      "sample_stddev": 0.21176002309430483,
+      "values": [
+        1.4093555877480424,
+        1.6268727092185897,
+        1.8328229798545963
+      ]
+    },
+    "phase_compact_live_cosine_grid_6_delta": {
+      "maximum": 0.3357870967204635,
+      "mean": 0.29630710335369886,
+      "minimum": 0.23237511830332558,
+      "sample_stddev": 0.05587427174476729,
+      "values": [
+        0.23237511830332558,
+        0.3207590950373076,
+        0.3357870967204635
+      ]
+    },
+    "phase_compact_live_cosine_grid_8_delta": {
+      "maximum": 0.026512587483034533,
+      "mean": 0.01657084371215826,
+      "minimum": 0.003969932857416314,
+      "sample_stddev": 0.011504181699600047,
+      "values": [
+        0.026512587483034533,
+        0.003969932857416314,
+        0.019230010796023933
+      ]
+    },
+    "phase_compact_observed": {
+      "maximum": 3.3900186665664025,
+      "mean": 3.3669583967119423,
+      "minimum": 3.353946738736686,
+      "sample_stddev": 0.02002565716430355,
+      "values": [
+        3.3900186665664025,
+        3.3569097848327387,
+        3.353946738736686
+      ]
+    },
+    "phase_compact_observed_grid_10_delta": {
+      "maximum": 0.0037080892714786984,
+      "mean": 0.0009183061415778404,
+      "minimum": -0.0029750992135011423,
+      "sample_stddev": 0.0034755918335403137,
+      "values": [
+        0.0037080892714786984,
+        0.002021928366755965,
+        -0.0029750992135011423
+      ]
+    },
+    "phase_compact_observed_grid_12_delta": {
+      "maximum": -1.7513566612503695e-05,
+      "mean": -0.00025291959727713476,
+      "minimum": -0.0006208430377272478,
+      "sample_stddev": 0.00032275727815355185,
+      "values": [
+        -1.7513566612503695e-05,
+        -0.00012040218749165277,
+        -0.0006208430377272478
+      ]
+    },
+    "phase_compact_observed_grid_4_delta": {
+      "maximum": 1.8281827589473294,
+      "mean": 1.6282669200188804,
+      "minimum": 1.4400433550504106,
+      "sample_stddev": 0.19433368510664917,
+      "values": [
+        1.4400433550504106,
+        1.616574646058901,
+        1.8281827589473294
+      ]
+    },
+    "phase_compact_observed_grid_6_delta": {
+      "maximum": 0.31551465608189755,
+      "mean": 0.283537716383254,
+      "minimum": 0.2302908462256319,
+      "sample_stddev": 0.046422859648039425,
+      "values": [
+        0.2302908462256319,
+        0.31551465608189755,
+        0.3048076468422325
+      ]
+    },
+    "phase_compact_observed_grid_8_delta": {
+      "maximum": 0.0261154508784176,
+      "mean": 0.01533684908303412,
+      "minimum": 0.004872684123682802,
+      "sample_stddev": 0.01062487354004305,
+      "values": [
+        0.0261154508784176,
+        0.004872684123682802,
+        0.01502241224700196
+      ]
+    },
+    "phase_compact_observed_hard_stop_fraction": {
+      "maximum": 0.0,
+      "mean": 0.0,
+      "minimum": 0.0,
+      "sample_stddev": 0.0,
+      "values": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "phase_compact_tax_live_cosine": {
+      "maximum": 0.0014133390929034206,
+      "mean": 0.001082549573151977,
+      "minimum": 0.0006349026194354401,
+      "sample_stddev": 0.00040215989445865447,
+      "values": [
+        0.0006349026194354401,
+        0.0014133390929034206,
+        0.0011994070071170704
+      ]
+    },
+    "phase_compact_tax_observed": {
+      "maximum": 5.646763703737179e-06,
+      "mean": 1.089223455578529e-06,
+      "minimum": -2.3217657867391495e-06,
+      "sample_stddev": 4.106129560412572e-06,
+      "values": [
+        -2.3217657867391495e-06,
+        5.646763703737179e-06,
+        -5.732755026244263e-08
+      ]
+    },
+    "phase_real": {
+      "maximum": 3.3900209883321892,
+      "mean": 3.366957307488487,
+      "minimum": 3.3539467960642364,
+      "sample_stddev": 0.020028392308881385,
+      "values": [
+        3.3900209883321892,
+        3.356904138069035,
+        3.3539467960642364
+      ]
+    },
+    "qwen_compact_live_cosine": {
+      "maximum": 3.223155179629739,
+      "mean": 3.206857816996228,
+      "minimum": 3.190410084198312,
+      "sample_stddev": 0.01637306559850881,
+      "values": [
+        3.223155179629739,
+        3.190410084198312,
+        3.207008187160632
+      ]
+    },
+    "qwen_compact_live_cosine_grid_10_delta": {
+      "maximum": 0.0039610900827851125,
+      "mean": 0.0019898727115538564,
+      "minimum": -0.0011044152562904586,
+      "sample_stddev": 0.0027130797553303492,
+      "values": [
+        0.0031129433081669156,
+        0.0039610900827851125,
+        -0.0011044152562904586
+      ]
+    },
+    "qwen_compact_live_cosine_grid_12_delta": {
+      "maximum": 0.000903095231568507,
+      "mean": 0.0003083457838138533,
+      "minimum": -0.0003127647824809898,
+      "sample_stddev": 0.0006083585085039315,
+      "values": [
+        0.00033470690235404277,
+        -0.0003127647824809898,
+        0.000903095231568507
+      ]
+    },
+    "qwen_compact_live_cosine_grid_4_delta": {
+      "maximum": 4.809592001576181,
+      "mean": 4.792159419682691,
+      "minimum": 4.776846906144755,
+      "sample_stddev": 0.016475173324656457,
+      "values": [
+        4.776846906144755,
+        4.809592001576181,
+        4.790039351327138
+      ]
+    },
+    "qwen_compact_live_cosine_grid_6_delta": {
+      "maximum": 0.83032680658025,
+      "mean": 0.7143005169934905,
+      "minimum": 0.6116354305652743,
+      "sample_stddev": 0.10995622218962318,
+      "values": [
+        0.83032680658025,
+        0.7009393138349473,
+        0.6116354305652743
+      ]
+    },
+    "qwen_compact_live_cosine_grid_8_delta": {
+      "maximum": 0.03672233755150511,
+      "mean": 0.03195183023161811,
+      "minimum": 0.028773858372241445,
+      "sample_stddev": 0.004206745441613286,
+      "values": [
+        0.03672233755150511,
+        0.028773858372241445,
+        0.03035929477110777
+      ]
+    },
+    "qwen_compact_observed": {
+      "maximum": 3.217914008344695,
+      "mean": 3.2062050042946235,
+      "minimum": 3.190242415445608,
+      "sample_stddev": 0.014317786180990132,
+      "values": [
+        3.217914008344695,
+        3.190242415445608,
+        3.210458589093567
+      ]
+    },
+    "qwen_compact_observed_grid_10_delta": {
+      "maximum": 0.004784901312305134,
+      "mean": 0.0030121041472111663,
+      "minimum": 0.0006496214679714285,
+      "sample_stddev": 0.00212977266437833,
+      "values": [
+        0.0036017896613569356,
+        0.0006496214679714285,
+        0.004784901312305134
+      ]
+    },
+    "qwen_compact_observed_grid_12_delta": {
+      "maximum": -6.639963512133917e-05,
+      "mean": -0.000612697748290388,
+      "minimum": -0.0011868379417161457,
+      "sample_stddev": 0.0005607378048571588,
+      "values": [
+        -6.639963512133917e-05,
+        -0.0011868379417161457,
+        -0.0005848556680336792
+      ]
+    },
+    "qwen_compact_observed_grid_4_delta": {
+      "maximum": 4.810300355119423,
+      "mean": 4.792992460647809,
+      "minimum": 4.7820880774297985,
+      "sample_stddev": 0.015157073279179364,
+      "values": [
+        4.7820880774297985,
+        4.810300355119423,
+        4.786588949394203
+      ]
+    },
+    "qwen_compact_observed_grid_6_delta": {
+      "maximum": 0.7581590310004591,
+      "mean": 0.6964630831625738,
+      "minimum": 0.6333595624278856,
+      "sample_stddev": 0.062411639820581954,
+      "values": [
+        0.6978706560593766,
+        0.7581590310004591,
+        0.6333595624278856
+      ]
+    },
+    "qwen_compact_observed_grid_8_delta": {
+      "maximum": 0.05180273661562351,
+      "mean": 0.03808884959041473,
+      "minimum": 0.024613096431805204,
+      "sample_stddev": 0.013596384230198592,
+      "values": [
+        0.03785071572381549,
+        0.05180273661562351,
+        0.024613096431805204
+      ]
+    },
+    "qwen_compact_observed_hard_stop_fraction": {
+      "maximum": 0.0,
+      "mean": 0.0,
+      "minimum": 0.0,
+      "sample_stddev": 0.0,
+      "values": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "qwen_compact_tax_live_cosine": {
+      "maximum": 0.005133524477491935,
+      "mean": 0.0006060573070490646,
+      "minimum": -0.0034570949244310256,
+      "sample_stddev": 0.004314090483413835,
+      "values": [
+        0.005133524477491935,
+        0.00014174236808628393,
+        -0.0034570949244310256
+      ]
+    },
+    "qwen_compact_tax_observed": {
+      "maximum": -6.692991496137779e-06,
+      "mean": -4.675539455512023e-05,
+      "minimum": -0.00010764680755181999,
+      "sample_stddev": 5.360320872196248e-05,
+      "values": [
+        -0.00010764680755181999,
+        -2.592638461740293e-05,
+        -6.692991496137779e-06
+      ]
+    },
+    "qwen_real": {
+      "maximum": 3.218021655152247,
+      "mean": 3.2062517596891786,
+      "minimum": 3.1902683418302256,
+      "sample_stddev": 0.014348412048830951,
+      "values": [
+        3.218021655152247,
+        3.1902683418302256,
+        3.210465282085063
+      ]
+    },
+    "state_tax_observed": {
+      "maximum": 0.1721046582217074,
+      "mean": 0.1607533924173191,
+      "minimum": 0.1434881496431193,
+      "sample_stddev": 0.015197285399264472,
+      "values": [
+        0.1721046582217074,
+        0.16666736938713056,
+        0.1434881496431193
+      ]
+    }
+  },
+  "seeds": [
+    20260810,
+    20260811,
+    20260812
+  ],
+  "source_files": [
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_observed_seed20260810_step200.jsonl",
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_livecosine_compactonly_seed20260810_step200.jsonl",
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_observed_seed20260811_step200.jsonl",
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_livecosine_compactonly_seed20260811_step200.jsonl",
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_observed_seed20260812_step200.jsonl",
+    "/home/user/phase_the_first_encoding_experiment/results/compact_phase_qwen/panel_livecosine_compactonly_seed20260812_step200.jsonl"
+  ],
+  "steps": 200
+}
