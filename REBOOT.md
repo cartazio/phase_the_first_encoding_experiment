@@ -2,7 +2,7 @@
 
 Author: Carter Schonwald
 
-## 2026-08-11 09:54 NYC — Matrix LR explains wrapped recovery; full character bank admitted
+## 2026-08-11 10:29 NYC — Matrix LR explains recovery; full character bank loses
 
 The FP32 `wrapped_linear_matrix_learning_rate_pi` causal control completed all
 1,000 updates from source commit `3a6b7b126dbbaa512311d35155e2bed482712bbd`.
@@ -18,20 +18,41 @@ train/IID/OOD improvement.  Its residual gap to the combined arm was only
 therefore the dominant recovered mechanism; the gradient-only arm remains the
 final clipping/epsilon control rather than a coequal explanation.
 
-The 23,284,836-parameter complete `C257` character-bank language arm passed its
-compiled FP32 one-step preflight.  Preflight checkpoint SHA3-256 is
-`8404a6ee121b762f950e9b2062e55242aff0d86228dbd755435ee107b347d1e1` and
-preflight-journal SHA3-256 is
-`cf510999ec8e36df0b0dd7fdf19cfe5a481d9aa553e9bf07bec247eeac36ddee`.
-The full 1,000-update stage is active from commit
-`d8697c8f4f8bb55806bb82259cd5bbd7300373e2`, model-source SHA3-256
-`5e02e771c7cf849e7a37f15b5762bfff51d4548a385678d33ea14d3d02e24a15`,
-and input-codebook SHA3-256
-`187831e358162dbf0dac4c59fca2fbdb40d842c99b6995a40319fa531409daee`.
-Its exact full journal is
-`logs/phase_prime_fp16/primephase_complete_root257_character_bank_euclidean_float32_compiled_every_step_logs_val25_1k_seed1847293651__2026-08-11_09-53-37_NYC.ndjson`.
-The support-matched shuffled-root arm must wait for that journal's completion;
-do not overlap GPU workloads.
+The 23,284,836-parameter full 256-character `C257` arm and an exact current-
+source fixed, projective-friendly `C2^8` byte-factorization control both
+completed 1,000 FP32
+updates.  The control's serialized name is `centered_orthogonal_bits` because
+its two projective chart representatives are symmetric `-pi/4,+pi/4`; this is
+not a claim that the `C257` arm is uncentered.  `C2^8` is admitted only as an
+exact, parameter-free, information-complete byte control, not as candidate
+geometry.  This statement applies to its codebook and projective-distance
+decoder, not to the entire current model: the intervening residual and
+attention paths include naked first-harmonic sine/cosine observations.  The
+dense `C257` arm is likewise an ordinary `S1` character representation, not the
+homogeneous projective `C257` candidate.  Their serialized
+model/runner source hashes, optimizer, decoder initialization, seed, data,
+schedule, exposure at every step, and terminal checkpoint bytes passed the
+fail-closed comparison gate.  The `C2^8` control's terminal train/IID/OOD BPB is
+`3.5682334384 / 3.6558575420 / 3.5469617412`; full-character is
+`3.9792399852 / 4.0558031567 / 3.9700853340`, worse by `0.4110065468 /
+0.3999456147 / 0.4231235928`.  Its validation-trajectory trapezoidal mean is
+also worse by `0.3050349876` IID and `0.3351768703` OOD.  The overcomplete
+full spectrum is not promoted.
+
+Centered journal/checkpoint SHA3-256 is
+`18198275cd56fd6c14de2e057a76f15572c3eb6fada19196b020a6fb821f94d8` /
+`df646acf9a6858141dfffb993aa97dc7803922e88499aa8fe8d8ae8d9ab379ac`;
+full-character is
+`d224c2ca004a6e91505462d7c202b2f93dd8aa305e5edd4dc357804410656d38` /
+`7b7858437b3b7784d8be46c756bf9cfb741e4efae88dd3d012b1d351304b2b02`.
+The content-addressed result and sources-union-output bundle are under
+`results/phase_prime_byte_input_comparison/` with hashes `fc390ce6aba0` and
+`0fe6f63002ea`.  The support-matched shuffled-root full stage is active from
+`logs/phase_prime_fp16/primephase_shuffled_root257_marginals_euclidean_float32_compiled_every_step_logs_val25_1k_seed1847293651__2026-08-11_10-29-10_NYC.ndjson`;
+do not overlap its GPU workload.  Separately, the mathematically complete real
+`C257` basis is 129 bins (DC plus 128 conjugate pairs), not 129 attention lanes;
+its projective complex-cone update laws have CPU proofs but are not yet a
+language-training result.
 
 ## 2026-08-11 08:00 NYC — Wrapped coordinate match is terminal; phase calculator induced
 

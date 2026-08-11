@@ -7,23 +7,50 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-11 — Full C257 bank controls the 129-lane real-spectrum candidate
+## 2026-08-11 — Sample complex update cones around Adam
+
+One homogeneous Fourier bin denotes the complex value
+`z = a exp(i theta)`, with gauge `(-a, theta+pi) ~ (a, theta)`.  Adam supplies
+the ordinary complex displacement `Delta z`, which is both the axis and natural
+scale of an update cone.  Candidate zero is the exact Adam displacement; other
+candidates sample a nonnegative radius and a wrapped angular offset around
+`Delta z / |Delta z|`, then retract to the compact projective chart.  At a zero
+displacement the axis must come from recorded optimizer momentum or an explicit
+isotropic proposal—never an invented fixed direction.
+
+Radial L1 is the phase-symmetric complex group penalty and uses the proximal
+map `z <- max(1 - tau/|z|, 0) z` after a proposed step.  Continuous Gaussian,
+clipped/truncated Gaussian, and lattice/discrete-Gaussian cone laws are distinct
+experiment arms.  The existing greedy best-of-k rollback is a capability-search
+heuristic; a small full-table calculator may separately use a
+Metropolis-Hastings forward/reverse proposal correction.  Clipping,
+state-dependent Adam scaling, and changing optimizer moments all enter that
+proposal density and may not be silently treated as symmetric.
+
+## 2026-08-11 — Full C257 bank controls the 129-bin real-spectrum basis
 
 The full-spectrum control assigns the 256 nontrivial complex characters of
 `C257` to 256 byte-input phase lanes, followed by the existing three semantic
 fact lanes and four zero-initialized lanes.  Its complex Gram matrix is
 `257 I - 1`: every byte has equal norm and every distinct pair has the same
-inner product.  Because each phase is exposed to attention through both sine
-and cosine, characters `k` and `257-k` are a real-conjugate pair.  The natural
+inner product.  This dense control is an ordinary `S1` representation, not a
+projective one: it fixes unit amplitude while the residual and attention expose
+naked first-harmonic sine/cosine observations, which change sign under
+`theta -> theta+pi`.  The attention score also has a doubled harmonic, but that
+does not make its first-harmonic content, value, and residual paths gauge
+invariant.  Because each phase is exposed through both sine and cosine,
+characters `k` and `257-k` are a real-conjugate pair.  The natural
 real Fourier candidate therefore uses the 129 bins `k=0..128`: the trivial/DC
 character plus one representative of each of the 128 nontrivial conjugate
 pairs.  The 256-character arm is an overcomplete full-spectrum control, not the
 minimal attention-facing basis.  This is a basis count, not an attention-tensor
-width or a commitment to 129 ordinary real scalars.  If a bin is upgraded to a
-homogeneous projective unit `(a, theta) ~ (-a, theta+pi)`, its gauge-invariant
-real observations are `(a cos(theta), a sin(theta))`; any learned real amplitude
-`a` receives explicit named L1 pressure, while a fixed phase-only basis adds no
-learned real magnitude.  Compact phase noise is modeled as wrapped group
+width or a commitment to 129 ordinary real scalars.  The projective candidate
+must instead store a homogeneous unit `(a, theta) ~ (-a, theta+pi)` and expose
+only its gauge-invariant real observations `(a cos(theta), a sin(theta))`
+throughout its operators; changing only the embedding table would not suffice.
+Any learned real amplitude `a` receives explicit named L1 pressure, while a
+fixed phase-only basis adds no learned real magnitude.  Compact phase noise is
+modeled as wrapped group
 diffusion and measured by circular/projective geodesic error: compactness bounds
 state drift and the quotient absorbs gauge flips, while the sparse amplitude can
 collapse an unreliable direction toward zero.  It does not prevent large-noise
@@ -39,11 +66,21 @@ attention implementation expands the residual to 481 direct-plus-character
 carrier slots; neither 263 nor 481 is the count of independent real `C257`
 Fourier bins.
 
-The first causal screen changes only byte input.  It retains the learned 526-to-8
+The first causal screen changes only byte input.  Its serialized
+`centered_orthogonal_bits` arm is the fixed, projective-friendly `C2^8`
+byte-factorization control:
+eight independently recoverable prime-order binary coordinates exactly encode
+the 256 byte values without learned embedding parameters.  `centered` names
+only its symmetric projective chart representatives `-pi/4,+pi/4`; it does not
+assert that the `C257` arm is uncentered.  This non-`C257` construction is a
+minimal information-complete control, not a candidate geometry.  Its codebook
+and projective-distance decoder are projective-friendly; the intervening
+first-harmonic residual model is not globally gauge-invariant.  The screen
+retains the learned 526-to-8
 phase readout and projective phase-distance decoder, FP32, seed/data/schedule,
 and a named matrix treatment at the existing 23,284,836-parameter tier.  A
 one-step compiled preflight precedes the 1,000-update screen; only evidence
-against the centered-bit control can promote it to the 10,000-update training
+against the `C2^8` control can promote it to the 10,000-update training
 tier.  No spectral-entropy penalty is applied: the fixed complete bank has
 neither a regularizer coefficient nor the constant-embedding degeneracy of the
 mod-97 learned-codebook prior.
