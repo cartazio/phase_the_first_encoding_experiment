@@ -9,6 +9,24 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Phase rule ablation: five untested rules all help; the combination closes 27 percent of the gap
+
+With the optimizer treatment settled, the screen gained `--phase-rule` (one
+MicroConfig rule overridden at a time) and ran the five rules prior audits
+never covered, on the euclidean phase arm, three seeds, 200 steps. Every one
+improves the arm: carrier_round_robin -0.036, observation=chord_rms -0.033,
+observation=chord -0.030, receiver_position=false -0.020,
+first_carrier_fanout -0.014 BPB against the recorded 3.3822 baseline and its
+0.176 gap to the matched Qwen arm. Single-rule paired deltas are seed-noisy
+(one seed near flat), but the combination carrier_round_robin +
+observation=chord_rms + receiver_position=false improves all three seeds
+(-0.072, -0.019, -0.052; mean -0.048), shrinking the architecture gap from
+0.176 to 0.128 - about 27 percent from rule choices alone, sub-additive
+against the -0.089 single-rule sum. One structural finding: adding
+first_carrier_fanout to that combination is bitwise inert because
+carrier_round_robin recomputes the carrier buckets afterwards and masks it.
+Summary and raw journals live under `results/phase_rule_ablation/`.
+
 ## 2026-08-11 — Calculator induction round 1: memorization, no group structure at wd 0.1, 4k steps
 
 `phase_calculator_lab.py` ran mod-97 addition (full table, 50 percent split)
