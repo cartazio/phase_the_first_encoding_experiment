@@ -11,7 +11,9 @@ param(
 
     [switch]$TwoBackSkip,
 
-    [switch]$BlockAttnRes
+    [switch]$BlockAttnRes,
+
+    [switch]$Eager
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,6 +60,9 @@ if ($TwoBackSkip) {
 if ($BlockAttnRes) {
     $workerArguments += '-BlockAttnRes'
 }
+if ($Eager) {
+    $workerArguments += '-Eager'
+}
 $process = Start-Process `
     -FilePath $powershellPath `
     -ArgumentList $workerArguments `
@@ -75,6 +80,7 @@ $status = @{
     eval_batches = $EvalBatches
     two_back_skip = [bool]$TwoBackSkip
     block_attn_res = [bool]$BlockAttnRes
+    compile_model = -not [bool]$Eager
     launched_at = (Get-Date).ToString('o')
     output_path = $outputPath
     checkpoint_path = $checkpointPath

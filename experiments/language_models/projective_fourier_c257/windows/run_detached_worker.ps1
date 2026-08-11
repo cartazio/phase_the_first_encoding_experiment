@@ -13,7 +13,9 @@ param(
 
     [switch]$TwoBackSkip,
 
-    [switch]$BlockAttnRes
+    [switch]$BlockAttnRes,
+
+    [switch]$Eager
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,6 +84,9 @@ try {
     if ($BlockAttnRes) {
         $arguments += @('--block-attn-res', '--attn-res-block-size', '4')
     }
+    if ($Eager) {
+        $arguments += '--eager'
+    }
     & $pythonPath @arguments
     $exitCode = $LASTEXITCODE
 }
@@ -97,6 +102,7 @@ finally {
         run_name = $RunName
         two_back_skip = [bool]$TwoBackSkip
         block_attn_res = [bool]$BlockAttnRes
+        compile_model = -not [bool]$Eager
         started_at = $started.ToString('o')
         finished_at = (Get-Date).ToString('o')
         output_path = $outputPath
