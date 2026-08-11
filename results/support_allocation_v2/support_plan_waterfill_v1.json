@@ -1,0 +1,623 @@
+{
+ "census": "/home/user/phase_the_first_encoding_experiment/results/compact_geometry_census/census_observed_seed20260810-12_step200.jsonl",
+ "kind": "support_plan_set",
+ "plans": {
+  "phase_realqk_compact": {
+   "cap_multiplier": 4.0,
+   "families": {
+    "blocks.0.attn.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.3786019294903326,
+     "cap": 4.0,
+     "damage_weight": 0.253767986772213,
+     "floor": 0.35765957087278366,
+     "scalars": 3410
+    },
+    "blocks.0.attn.payload.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.8406791836023331,
+     "cap": 4.0,
+     "damage_weight": 0.6347884618165346,
+     "floor": 0.8406791836023331,
+     "scalars": 3410
+    },
+    "blocks.0.attn.turns.bias_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.12931534089148045,
+     "cap": 4.0,
+     "damage_weight": 0.05134368543566659,
+     "floor": 0.12931534089148045,
+     "scalars": 165
+    },
+    "blocks.0.attn.turns.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.7954051345586777,
+     "cap": 4.0,
+     "damage_weight": 0.457960013845256,
+     "floor": 0.7954051345586777,
+     "scalars": 10230
+    },
+    "blocks.0.mlp.gate_value.bias_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.28820143194508363,
+     "cap": 4.0,
+     "damage_weight": 0.011926938355992997,
+     "floor": 0.10733186267316341,
+     "scalars": 122
+    },
+    "blocks.0.mlp.gate_value.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.8363980799913406,
+     "cap": 4.0,
+     "damage_weight": 0.506945697076398,
+     "floor": 0.8363980799913406,
+     "scalars": 7564
+    },
+    "blocks.0.mlp.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.39656590670347214,
+     "cap": 4.0,
+     "damage_weight": 0.14241518941410009,
+     "floor": 0.39656590670347214,
+     "scalars": 1891
+    },
+    "blocks.1.attn.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.33445362001657486,
+     "cap": 4.0,
+     "damage_weight": 0.3729205137829548,
+     "floor": 0.33445362001657486,
+     "scalars": 3410
+    },
+    "blocks.1.attn.payload.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.8670531213283539,
+     "cap": 4.0,
+     "damage_weight": 0.3053669182945131,
+     "floor": 0.8670531213283539,
+     "scalars": 3410
+    },
+    "blocks.1.attn.turns.bias_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.14926938112134278,
+     "cap": 4.0,
+     "damage_weight": 0.031144293986208084,
+     "floor": 0.1367712952196598,
+     "scalars": 165
+    },
+    "blocks.1.attn.turns.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.9706076979327648,
+     "cap": 4.0,
+     "damage_weight": 0.2969594707711429,
+     "floor": 0.7289524376392365,
+     "scalars": 10230
+    },
+    "blocks.1.mlp.gate_value.bias_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.09747819975018501,
+     "cap": 4.0,
+     "damage_weight": 0.06937052204194853,
+     "floor": 0.09747819975018501,
+     "scalars": 122
+    },
+    "blocks.1.mlp.gate_value.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 1.1067174721405149,
+     "cap": 4.0,
+     "damage_weight": 0.19256618745588291,
+     "floor": 0.7980868220329285,
+     "scalars": 7564
+    },
+    "blocks.1.mlp.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.45651867985725403,
+     "cap": 4.0,
+     "damage_weight": 0.17553460342852167,
+     "floor": 0.45651867985725403,
+     "scalars": 1891
+    },
+    "blocks.2.attn.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.6079625878147179,
+     "cap": 4.0,
+     "damage_weight": 0.15803118705080155,
+     "floor": 0.388539619743824,
+     "scalars": 3410
+    },
+    "blocks.2.attn.payload.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.847252756357193,
+     "cap": 4.0,
+     "damage_weight": 0.14308215310935601,
+     "floor": 0.847252756357193,
+     "scalars": 3410
+    },
+    "blocks.2.attn.turns.bias_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.18286868302997578,
+     "cap": 4.0,
+     "damage_weight": 0.0254220100005882,
+     "floor": 0.15633780509233475,
+     "scalars": 165
+    },
+    "blocks.2.attn.turns.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 1.5625314321949244,
+     "cap": 4.0,
+     "damage_weight": 0.18446422412099966,
+     "floor": 0.7821398228406906,
+     "scalars": 10230
+    },
+    "blocks.2.mlp.gate_value.bias_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.10255686938762665,
+     "cap": 4.0,
+     "damage_weight": 0.066209014447548,
+     "floor": 0.10255686938762665,
+     "scalars": 122
+    },
+    "blocks.2.mlp.gate_value.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.8475226908922195,
+     "cap": 4.0,
+     "damage_weight": 0.3097337719950265,
+     "floor": 0.8475226908922195,
+     "scalars": 7564
+    },
+    "blocks.2.mlp.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.45153841376304626,
+     "cap": 4.0,
+     "damage_weight": 0.18860215203179231,
+     "floor": 0.45153841376304626,
+     "scalars": 1891
+    },
+    "readout.bias_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.4603337496519089,
+     "cap": 4.0,
+     "damage_weight": 0.07197161624581565,
+     "floor": 0.4603337496519089,
+     "scalars": 256
+    },
+    "readout.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.8971322816134464,
+     "cap": 4.0,
+     "damage_weight": 0.15435780981461145,
+     "floor": 0.5359109491109848,
+     "scalars": 15872
+    }
+   },
+   "floor_margin": 1.25,
+   "kind": "support_plan",
+   "lambda": 2.8175087810802653e-05,
+   "law": "water_filled_resolution_damage_under_fixed_log_volume",
+   "log_volume_achieved": -2.7569058147491887e-12,
+   "log_volume_budget": 0.0,
+   "log_volume_error": -2.7569058147491887e-12,
+   "variant": "phase_realqk_compact"
+  },
+  "qwen_micro_compact": {
+   "cap_multiplier": 4.0,
+   "families": {
+    "blocks.0.attention.key.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.2490791492164135,
+     "cap": 4.0,
+     "damage_weight": 0.17655605495095375,
+     "floor": 0.2490791492164135,
+     "scalars": 576
+    },
+    "blocks.0.attention.key_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.5668530762195587,
+     "cap": 8.0,
+     "damage_weight": 0.009912944337927984,
+     "floor": 1.5668530762195587,
+     "scalars": 12
+    },
+    "blocks.0.attention.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.5680128747063523,
+     "cap": 4.0,
+     "damage_weight": 0.11309555781535656,
+     "floor": 0.14281400479376316,
+     "scalars": 2304
+    },
+    "blocks.0.attention.query.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.37335094655996315,
+     "cap": 4.0,
+     "damage_weight": 0.1720625955367753,
+     "floor": 0.22637000307440758,
+     "scalars": 2304
+    },
+    "blocks.0.attention.query_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.5953657031059265,
+     "cap": 8.0,
+     "damage_weight": 0.017353732410590753,
+     "floor": 1.5953657031059265,
+     "scalars": 12
+    },
+    "blocks.0.attention.value.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.12427981942892075,
+     "cap": 4.0,
+     "damage_weight": 0.2716033894954987,
+     "floor": 0.12427981942892075,
+     "scalars": 576
+    },
+    "blocks.0.attention_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.3444209098815918,
+     "cap": 8.0,
+     "damage_weight": 0.009859719464920272,
+     "floor": 1.3444209098815918,
+     "scalars": 48
+    },
+    "blocks.0.mlp.down.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.24434496687567905,
+     "cap": 4.0,
+     "damage_weight": 0.7010823943718757,
+     "floor": 0.19363787025213242,
+     "scalars": 6144
+    },
+    "blocks.0.mlp.gate.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.9471376843269477,
+     "cap": 4.0,
+     "damage_weight": 0.05812621356000193,
+     "floor": 0.17451755702495575,
+     "scalars": 6144
+    },
+    "blocks.0.mlp.up.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.4951375143305032,
+     "cap": 4.0,
+     "damage_weight": 0.0686559171372495,
+     "floor": 0.16652431339025497,
+     "scalars": 6144
+    },
+    "blocks.0.mlp_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.333165466785431,
+     "cap": 8.0,
+     "damage_weight": 0.007231239333449808,
+     "floor": 1.333165466785431,
+     "scalars": 48
+    },
+    "blocks.1.attention.key.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.1876472868025303,
+     "cap": 4.0,
+     "damage_weight": 0.14675182892516847,
+     "floor": 0.1876472868025303,
+     "scalars": 576
+    },
+    "blocks.1.attention.key_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.5935586392879486,
+     "cap": 8.0,
+     "damage_weight": 0.006769353906013482,
+     "floor": 1.5935586392879486,
+     "scalars": 12
+    },
+    "blocks.1.attention.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.4926395665022945,
+     "cap": 4.0,
+     "damage_weight": 0.1303990529370522,
+     "floor": 0.13613348826766014,
+     "scalars": 2304
+    },
+    "blocks.1.attention.query.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.6407317908724187,
+     "cap": 4.0,
+     "damage_weight": 0.10025994312495483,
+     "floor": 0.1846599206328392,
+     "scalars": 2304
+    },
+    "blocks.1.attention.query_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.613294780254364,
+     "cap": 8.0,
+     "damage_weight": 0.012373709290210196,
+     "floor": 1.613294780254364,
+     "scalars": 12
+    },
+    "blocks.1.attention.value.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.11085886508226395,
+     "cap": 4.0,
+     "damage_weight": 0.3374619606927649,
+     "floor": 0.11085886508226395,
+     "scalars": 576
+    },
+    "blocks.1.attention_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.308630108833313,
+     "cap": 8.0,
+     "damage_weight": 0.017404352685776406,
+     "floor": 1.308630108833313,
+     "scalars": 48
+    },
+    "blocks.1.mlp.down.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.8895416902054439,
+     "cap": 4.0,
+     "damage_weight": 0.19257776933462645,
+     "floor": 0.1750693842768669,
+     "scalars": 6144
+    },
+    "blocks.1.mlp.gate.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.971013413285606,
+     "cap": 4.0,
+     "damage_weight": 0.1764197611341659,
+     "floor": 0.18931157886981964,
+     "scalars": 6144
+    },
+    "blocks.1.mlp.up.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.374936836852062,
+     "cap": 4.0,
+     "damage_weight": 0.07213074123561991,
+     "floor": 0.17082443460822105,
+     "scalars": 6144
+    },
+    "blocks.1.mlp_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.3201475143432617,
+     "cap": 8.0,
+     "damage_weight": 0.014347114247788532,
+     "floor": 1.3201475143432617,
+     "scalars": 48
+    },
+    "blocks.2.attention.key.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.1761983148753643,
+     "cap": 4.0,
+     "damage_weight": 0.18229171739327235,
+     "floor": 0.1761983148753643,
+     "scalars": 576
+    },
+    "blocks.2.attention.key_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.6269014775753021,
+     "cap": 8.0,
+     "damage_weight": 0.007972938894726106,
+     "floor": 1.6269014775753021,
+     "scalars": 12
+    },
+    "blocks.2.attention.output.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.534244173485982,
+     "cap": 4.0,
+     "damage_weight": 0.120244143220225,
+     "floor": 0.17844155430793762,
+     "scalars": 2304
+    },
+    "blocks.2.attention.query.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.574374696363132,
+     "cap": 4.0,
+     "damage_weight": 0.024953528715913748,
+     "floor": 0.20187711343169212,
+     "scalars": 2304
+    },
+    "blocks.2.attention.query_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.6409166157245636,
+     "cap": 8.0,
+     "damage_weight": 0.017684932794700042,
+     "floor": 1.6409166157245636,
+     "scalars": 12
+    },
+    "blocks.2.attention.value.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 1.0,
+     "bound": 0.18359137699007988,
+     "cap": 4.0,
+     "damage_weight": 0.7261703945229842,
+     "floor": 0.18359137699007988,
+     "scalars": 576
+    },
+    "blocks.2.attention_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.31815567612648,
+     "cap": 8.0,
+     "damage_weight": 0.012184498952975598,
+     "floor": 1.31815567612648,
+     "scalars": 48
+    },
+    "blocks.2.mlp.down.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 1.8105358508016753,
+     "cap": 4.0,
+     "damage_weight": 0.09461616258748275,
+     "floor": 0.15365471132099628,
+     "scalars": 6144
+    },
+    "blocks.2.mlp.gate.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 2.5622951758756902,
+     "cap": 4.0,
+     "damage_weight": 0.06685644809496712,
+     "floor": 0.19145086407661438,
+     "scalars": 6144
+    },
+    "blocks.2.mlp.up.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 1.5235658638698477,
+     "cap": 4.0,
+     "damage_weight": 0.11243751155910102,
+     "floor": 0.17025580629706383,
+     "scalars": 6144
+    },
+    "blocks.2.mlp_norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.2982338666915894,
+     "cap": 8.0,
+     "damage_weight": 0.0055466418274107854,
+     "floor": 1.2982338666915894,
+     "scalars": 48
+    },
+    "embedding.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.5818868115504263,
+     "cap": 4.0,
+     "damage_weight": 0.5887947656812371,
+     "floor": 0.2598106302320957,
+     "scalars": 12288
+    },
+    "norm.weight_angles": {
+     "at_cap": false,
+     "at_floor": true,
+     "base_bound": 2.0,
+     "bound": 1.6419512033462524,
+     "cap": 8.0,
+     "damage_weight": 0.03597838355840679,
+     "floor": 1.6419512033462524,
+     "scalars": 48
+    },
+    "readout.weight_angles": {
+     "at_cap": false,
+     "at_floor": false,
+     "base_bound": 1.0,
+     "bound": 0.883140315191571,
+     "cap": 4.0,
+     "damage_weight": 0.3879473091266545,
+     "floor": 0.3870561346411705,
+     "scalars": 12288
+    }
+   },
+   "floor_margin": 1.25,
+   "kind": "support_plan",
+   "lambda": 2.7881828520494422e-05,
+   "law": "water_filled_resolution_damage_under_fixed_log_volume",
+   "log_volume_achieved": 282.80404966845225,
+   "log_volume_budget": 282.80404966845765,
+   "log_volume_error": -5.4001247917767614e-12,
+   "variant": "qwen_micro_compact"
+  }
+ },
+ "sensitivity_rollup": "/home/user/phase_the_first_encoding_experiment/results/support_sensitivity/rollup_observed_seed20260810-12_step200.json"
+}
