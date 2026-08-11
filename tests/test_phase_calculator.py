@@ -4,9 +4,12 @@ import torch
 
 from phase_the_first.phase_calculator import (
     PhaseAdderTrainingConfig,
+    PhaseFullAdderCircuit,
     add_unsigned,
     boolean_phase_characters,
+    differentiable_add_unsigned,
     full_adder_truth_table,
+    signed_sum_bits,
     train_phase_full_adder,
 )
 
@@ -38,4 +41,23 @@ def test_gradient_trained_phase_cell_composes_into_an_exact_four_bit_adder() -> 
         left.flatten() + right.flatten(),
         rtol=0.0,
         atol=0.0,
+    )
+
+
+def test_exact_phase_cell_has_an_exact_differentiable_ripple_rollout() -> None:
+    inputs, targets = full_adder_truth_table()
+    characters = boolean_phase_characters(inputs)
+    circuit = PhaseFullAdderCircuit()
+    with torch.no_grad():
+        circuit.coefficients.copy_(targets.T @ characters / 8.0)
+    values = torch.arange(16, dtype=torch.int64)
+    left, right = torch.meshgrid(values, values, indexing="ij")
+    flat_left = left.flatten()
+    flat_right = right.flatten()
+
+    torch.testing.assert_close(
+        differentiable_add_unsigned(circuit, flat_left, flat_right, width=4),
+        signed_sum_bits(flat_left, flat_right, width=4),
+        rtol=0.0,
+        atol=1.0e-5,
     )

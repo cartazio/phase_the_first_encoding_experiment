@@ -9,14 +9,22 @@ complete three-input full-adder map over the eight Fourier characters of
 
 The constructive claim is deliberately narrow.  Exact local truth-table
 recovery plus unseen-width composition demonstrates a learned reusable cell,
-not yet end-to-end induction of circuit topology.  The stronger follow-up will
-train from whole-addition answers without local carry labels and compare a
-shared recurrent cell against an unshared memorization control.
+not yet end-to-end induction of circuit topology.  The stronger
+`end_to_end_addition` arm trains from whole-addition answers with every
+intermediate carry latent; its shared recurrent cell should later be compared
+against an unshared memorization control.
 
 Run the FP32 training and archive all sources and outputs:
 
 ```powershell
 uv run --active --no-sync python experiments\phase_circuits\gradient_calculator\run.py
+```
+
+Run the latent-carry end-to-end arm:
+
+```powershell
+uv run --active --no-sync python experiments\phase_circuits\gradient_calculator\run.py `
+  --objective end_to_end_addition --steps 5000 --learning-rate 0.01
 ```
 
 Re-evaluate a checkpoint under the current source while recording fresh result

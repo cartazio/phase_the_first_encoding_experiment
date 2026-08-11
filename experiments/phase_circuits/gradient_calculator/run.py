@@ -22,11 +22,13 @@ import torch
 from torch import Tensor
 
 from phase_the_first.phase_calculator import (
+    EndToEndPhaseAdderTrainingConfig,
     PhaseAdderTrainingConfig,
     PhaseFullAdderCircuit,
     add_unsigned,
     boolean_phase_characters,
     full_adder_truth_table,
+    train_phase_adder_end_to_end,
     train_phase_full_adder,
 )
 
@@ -39,12 +41,14 @@ DEFAULT_OUTPUT_ROOT = ROOT / "runs/phase_circuit_calculator"
 
 @dataclass(frozen=True)
 class ExperimentConfig:
+    objective: str = "local_truth_table"
     steps: int = 1_000
     learning_rate: float = 0.05
     seed: int = 1847293651
     exhaustive_width: int = 8
     sampled_widths: tuple[int, ...] = (9, 16, 30)
     sampled_pairs: int = 4_096
+    training_widths: tuple[int, ...] = (2, 3, 4)
 
 
 class CheckpointRecord(TypedDict):
@@ -219,7 +223,7 @@ def write_checkpoint(
     content_hash = sha3_file(temporary)
     target = artifact_path(
         output_root,
-        "phase_fourier_full_adder_checkpoint",
+        f"phase_fourier_{config.objective}_adder_checkpoint",
         timestamp,
         content_hash,
         ".pt",
@@ -232,6 +236,7 @@ def write_bundle(
     output_root: Path,
     timestamp: str,
     members: list[Path],
+    objective: str,
 ) -> Path:
     temporary = output_root / ".phase_calculator_bundle.partial"
     with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -240,7 +245,7 @@ def write_bundle(
     content_hash = sha3_file(temporary)
     target = artifact_path(
         output_root,
-        "phase_fourier_full_adder_bundle",
+        f"phase_fourier_{objective}_adder_bundle",
         timestamp,
         content_hash,
         ".zip",
@@ -251,12 +256,18 @@ def write_bundle(
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--objective",
+        choices=("local_truth_table", "end_to_end_addition"),
+        default="local_truth_table",
+    )
     parser.add_argument("--steps", type=int, default=1_000)
     parser.add_argument("--learning-rate", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=1847293651)
     parser.add_argument("--exhaustive-width", type=int, default=8)
     parser.add_argument("--sampled-widths", type=int, nargs="+", default=[9, 16, 30])
     parser.add_argument("--sampled-pairs", type=int, default=4_096)
+    parser.add_argument("--training-widths", type=int, nargs="+", default=[2, 3, 4])
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
     return parser.parse_args()
@@ -265,12 +276,14 @@ def parse_arguments() -> argparse.Namespace:
 def main() -> None:
     arguments = parse_arguments()
     config = ExperimentConfig(
+        objective=cast(str, arguments.objective),
         steps=cast(int, arguments.steps),
         learning_rate=cast(float, arguments.learning_rate),
         seed=cast(int, arguments.seed),
         exhaustive_width=cast(int, arguments.exhaustive_width),
         sampled_widths=tuple(cast(list[int], arguments.sampled_widths)),
         sampled_pairs=cast(int, arguments.sampled_pairs),
+        training_widths=tuple(cast(list[int], arguments.training_widths)),
     )
     output_root = cast(Path, arguments.output_root).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
@@ -282,13 +295,23 @@ def main() -> None:
     checkpoint_argument = cast(Path | None, arguments.checkpoint)
     losses: tuple[float, ...] | None = None
     if checkpoint_argument is None:
-        circuit, losses = train_phase_full_adder(
-            PhaseAdderTrainingConfig(
-                steps=config.steps,
-                learning_rate=config.learning_rate,
-                seed=config.seed,
+        if config.objective == "local_truth_table":
+            circuit, losses = train_phase_full_adder(
+                PhaseAdderTrainingConfig(
+                    steps=config.steps,
+                    learning_rate=config.learning_rate,
+                    seed=config.seed,
+                )
             )
-        )
+        else:
+            circuit, losses = train_phase_adder_end_to_end(
+                EndToEndPhaseAdderTrainingConfig(
+                    steps=config.steps,
+                    learning_rate=config.learning_rate,
+                    seed=config.seed,
+                    training_widths=config.training_widths,
+                )
+            )
         checkpoint = write_checkpoint(
             circuit,
             config,
@@ -326,7 +349,7 @@ def main() -> None:
     payload = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
     result_path = artifact_path(
         output_root,
-        "phase_fourier_full_adder_result",
+        f"phase_fourier_{config.objective}_adder_result",
         timestamp,
         sha3_bytes(payload),
         ".json",
@@ -337,6 +360,7 @@ def main() -> None:
         output_root,
         timestamp,
         [*source_snapshots, checkpoint, result_path],
+        config.objective,
     )
     print(
         json.dumps(

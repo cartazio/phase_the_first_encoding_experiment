@@ -20,6 +20,14 @@ class PhaseAdderTrainingConfig:
     seed: int = 1847293651
 
 
+@dataclass(frozen=True)
+class EndToEndPhaseAdderTrainingConfig:
+    steps: int = 5_000
+    learning_rate: float = 0.01
+    seed: int = 1847293651
+    training_widths: tuple[int, ...] = (2, 3, 4)
+
+
 def boolean_phase_characters(bits: Tensor) -> Tensor:
     """Evaluate all eight Fourier characters of three phase-encoded bits."""
     if bits.ndim < 1 or bits.shape[-1] != 3:
@@ -79,6 +87,96 @@ def train_phase_full_adder(
     for _ in range(config.steps):
         optimizer.zero_grad(set_to_none=True)
         loss = F.mse_loss(circuit(inputs), targets)
+        loss.backward()
+        optimizer.step()
+        losses.append(float(loss.detach()))
+    return circuit, tuple(losses)
+
+
+def signed_sum_bits(left: Tensor, right: Tensor, *, width: int) -> Tensor:
+    """Encode the exact unsigned sum as signed output bits, least-significant first."""
+    if width < 1:
+        raise ValueError("calculator width must be positive")
+    total = left.to(dtype=torch.int64) + right.to(dtype=torch.int64)
+    lanes = tuple(
+        total.bitwise_right_shift(index).bitwise_and(1) for index in range(width + 1)
+    )
+    return torch.stack(lanes, dim=-1).to(dtype=torch.float32) * 2.0 - 1.0
+
+
+def differentiable_add_unsigned(
+    circuit: PhaseFullAdderCircuit,
+    left: Tensor,
+    right: Tensor,
+    *,
+    width: int,
+) -> Tensor:
+    """Roll out signed sum bits while keeping intermediate carry phases differentiable."""
+    if width < 1:
+        raise ValueError("calculator width must be positive")
+    if left.shape != right.shape:
+        raise ValueError("calculator operands must have matching shapes")
+    left_work = left.to(device=circuit.coefficients.device, dtype=torch.int64)
+    right_work = right.to(device=circuit.coefficients.device, dtype=torch.int64)
+    carry_bit = torch.zeros_like(left_work, dtype=torch.float32)
+    sum_outputs: list[Tensor] = []
+    carry_signed = torch.full_like(carry_bit, -1.0)
+    for bit_index in range(width):
+        inputs = torch.stack(
+            (
+                left_work.bitwise_right_shift(bit_index)
+                .bitwise_and(1)
+                .to(dtype=torch.float32),
+                right_work.bitwise_right_shift(bit_index)
+                .bitwise_and(1)
+                .to(dtype=torch.float32),
+                carry_bit,
+            ),
+            dim=-1,
+        )
+        signed_outputs = circuit(inputs)
+        sum_outputs.append(signed_outputs[..., 0])
+        carry_signed = signed_outputs[..., 1]
+        carry_bit = 0.5 * (carry_signed + 1.0)
+    return torch.stack((*sum_outputs, carry_signed), dim=-1)
+
+
+def train_phase_adder_end_to_end(
+    config: EndToEndPhaseAdderTrainingConfig,
+    *,
+    device: torch.device | None = None,
+) -> tuple[PhaseFullAdderCircuit, tuple[float, ...]]:
+    """Train from complete addition answers with every intermediate carry latent."""
+    if config.steps < 1:
+        raise ValueError("training steps must be positive")
+    if config.learning_rate <= 0.0:
+        raise ValueError("learning rate must be positive")
+    if not config.training_widths or min(config.training_widths) < 2:
+        raise ValueError("end-to-end training widths must all be at least two")
+    execution_device = torch.device("cpu") if device is None else device
+    circuit = PhaseFullAdderCircuit(seed=config.seed).to(device=execution_device)
+    panels: list[tuple[Tensor, Tensor, Tensor, int]] = []
+    for width in config.training_widths:
+        values = torch.arange(1 << width, device=execution_device, dtype=torch.int64)
+        left, right = torch.meshgrid(values, values, indexing="ij")
+        flat_left = left.flatten()
+        flat_right = right.flatten()
+        panels.append(
+            (
+                flat_left,
+                flat_right,
+                signed_sum_bits(flat_left, flat_right, width=width),
+                width,
+            )
+        )
+    optimizer = torch.optim.Adam(circuit.parameters(), lr=config.learning_rate)
+    losses: list[float] = []
+    for _ in range(config.steps):
+        optimizer.zero_grad(set_to_none=True)
+        loss = torch.zeros((), device=execution_device)
+        for left, right, targets, width in panels:
+            prediction = differentiable_add_unsigned(circuit, left, right, width=width)
+            loss = loss + F.mse_loss(prediction, targets) / len(panels)
         loss.backward()
         optimizer.step()
         losses.append(float(loss.detach()))
