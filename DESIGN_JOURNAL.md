@@ -11,19 +11,23 @@ by a stable descriptive link.
 
 The language-scale character-basis arm assigns the 256 nontrivial characters
 of `C257` to 256 byte-input phase lanes, followed by the existing three semantic
-fact lanes and four neutral workspace lanes.  Unlike repeating one first
-harmonic across 260 lanes, the complete character bank has complex Gram matrix
+fact lanes and four zero-initialized lanes.  This is only the embedding's initial
+condition: every one of the 263 residual lanes is mutable from the first block,
+so no lane remains reserved and no persistent workspace-capacity claim follows
+from sparse versus dense initialization.  Unlike repeating one first harmonic
+across 260 lanes, the complete character bank has complex Gram matrix
 `257 I - 1`: every byte has equal norm and every distinct pair has the same
 inner product.  It therefore supplies a full-rank regular-simplex token frame
 without inventing a privileged numeric byte neighborhood.
 
-The first causal screen changes only byte input.  It retains the learned
-projective decoder, FP32, seed/data/schedule, and a named matrix treatment at the
-existing 23,284,836-parameter tier.  A one-step compiled preflight precedes the
-1,000-update screen; only evidence against the centered-bit control can promote
-it to the 10,000-update training tier.  No spectral-entropy penalty is applied:
-the fixed complete bank has neither a regularizer coefficient nor the constant-
-embedding degeneracy of the mod-97 learned-codebook prior.
+The first causal screen changes only byte input.  It retains the learned 526-to-8
+phase readout and projective phase-distance decoder, FP32, seed/data/schedule,
+and a named matrix treatment at the existing 23,284,836-parameter tier.  A
+one-step compiled preflight precedes the 1,000-update screen; only evidence
+against the centered-bit control can promote it to the 10,000-update training
+tier.  No spectral-entropy penalty is applied: the fixed complete bank has
+neither a regularizer coefficient nor the constant-embedding degeneracy of the
+mod-97 learned-codebook prior.
 
 The support-matched control independently permutes roots 1 through 256 within
 each of the 256 lanes using a fixed recorded seed.  It exactly preserves every
