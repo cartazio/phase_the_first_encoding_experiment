@@ -7,6 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Complete C257 character bank is the 23M language candidate
+
+The language-scale character-basis arm assigns the 256 nontrivial characters
+of `C257` to 256 byte-input phase lanes, followed by the existing three semantic
+fact lanes and four neutral workspace lanes.  Unlike repeating one first
+harmonic across 260 lanes, the complete character bank has complex Gram matrix
+`257 I - 1`: every byte has equal norm and every distinct pair has the same
+inner product.  It therefore supplies a full-rank regular-simplex token frame
+without inventing a privileged numeric byte neighborhood.
+
+The first causal screen changes only byte input.  It retains the learned
+projective decoder, FP32, seed/data/schedule, and a named matrix treatment at the
+existing 23,284,836-parameter tier.  A one-step compiled preflight precedes the
+1,000-update screen; only evidence against the centered-bit control can promote
+it to the 10,000-update training tier.  No spectral-entropy penalty is applied:
+the fixed complete bank has neither a regularizer coefficient nor the constant-
+embedding degeneracy of the mod-97 learned-codebook prior.
+
 ## 2026-08-11 — Certify the learned adder by exact half-grid recovery
 
 The trained Fourier full-adder becomes a reusable exact circuit only when every

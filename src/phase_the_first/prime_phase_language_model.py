@@ -39,6 +39,7 @@ from .parameter_geometry import (
 )
 from .phase_codebooks import (
     centered_orthogonal_bit_byte_codebook,
+    root257_complete_character_byte_codebook,
     root257_ordered_byte_codebook,
 )
 from .phase_layers import LEDGER_VALUES_PER_HEAD, TypedSwiGLU
@@ -63,6 +64,7 @@ class PrimePhaseByteInput(str, Enum):
 
     CENTERED_ORTHOGONAL_BITS = "centered_orthogonal_bits"
     REPEATED_ROOT257 = "repeated_root257"
+    COMPLETE_ROOT257_CHARACTER_BANK = "complete_root257_character_bank"
 
 
 class PrimePhaseByteOutput(str, Enum):
@@ -522,11 +524,12 @@ class PrimePhaseLanguageModel(nn.Module):
         self.byte_output = byte_output
         self.root257_scale_law = root257_scale_law
         self.projective_readout_initialization = projective_readout_initialization
-        token_codebook = (
-            centered_orthogonal_bit_byte_codebook()
-            if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
-            else root257_ordered_byte_codebook()
-        )
+        if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS:
+            token_codebook = centered_orthogonal_bit_byte_codebook()
+        elif byte_input is PrimePhaseByteInput.REPEATED_ROOT257:
+            token_codebook = root257_ordered_byte_codebook()
+        else:
+            token_codebook = root257_complete_character_byte_codebook()
         self.register_buffer(
             "token_codebook",
             token_codebook,
@@ -582,10 +585,15 @@ class PrimePhaseLanguageModel(nn.Module):
         if self.byte_input is PrimePhaseByteInput.REPEATED_ROOT257:
             repeated = byte_code.expand(*tokens.shape, ROOT257_REPEATED_BYTE_PHASES)
             return Phase(torch.cat((repeated, facts), dim=-1))
+        workspace_width = (
+            RESIDUAL_PHASES - byte_code.shape[-1] - TOKEN_INPUT_FACT_PHASES
+        )
+        if workspace_width < 0:
+            raise ValueError("byte codebook and input facts exceed the residual width")
         workspace = torch.zeros(
             (
                 *tokens.shape,
-                RESIDUAL_PHASES - BYTE_INPUT_PHASES - TOKEN_INPUT_FACT_PHASES,
+                workspace_width,
             ),
             device=tokens.device,
             dtype=byte_code.dtype,

@@ -52,6 +52,11 @@ TREATMENT_COORDINATES = {
     ),
 }
 TREATMENTS = tuple(TREATMENT_COORDINATES)
+BYTE_INPUTS = (
+    "centered_orthogonal_bits",
+    "repeated_root257",
+    "complete_root257_character_bank",
+)
 
 
 def journal_complete(path: Path) -> bool:
@@ -66,6 +71,7 @@ def journal_complete(path: Path) -> bool:
 def worker(
     state_directory: Path,
     phase_dtype: str,
+    byte_input: str,
     wait_for_journal: Path | None,
     precompile_first: bool,
     euclidean_first: bool,
@@ -115,12 +121,14 @@ def worker(
         stamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_NYC")
         if stage == "precompile":
             name = (
-                f"primephase_{treatment}_{phase_dtype}_compiled_prewarm_step1_"
+                f"primephase_{byte_input}_{treatment}_{phase_dtype}_"
+                "compiled_prewarm_step1_"
                 f"seed1847293651__{stamp}"
             )
         else:
             name = (
-                f"primephase_{treatment}_{phase_dtype}_compiled_every_step_logs_"
+                f"primephase_{byte_input}_{treatment}_{phase_dtype}_"
+                "compiled_every_step_logs_"
                 f"val25_1k_seed1847293651__{stamp}"
             )
         run_directory = run_root / name
@@ -166,6 +174,8 @@ def worker(
             matrix_optimizer_treatment,
             "--phase-dtype",
             phase_dtype,
+            "--byte-input",
+            byte_input,
         ]
         started = datetime.now(UTC).isoformat()
         with (
@@ -185,6 +195,7 @@ def worker(
                 "treatment": treatment,
                 "matrix_parameterization": matrix_parameterization,
                 "matrix_optimizer_treatment": matrix_optimizer_treatment,
+                "byte_input": byte_input,
                 "stage": stage,
                 "steps": steps,
                 "returncode": completed.returncode,
@@ -207,6 +218,11 @@ def parse_arguments() -> argparse.Namespace:
         "--phase-dtype",
         choices=("float16", "bfloat16", "float32"),
         default="float32",
+    )
+    parser.add_argument(
+        "--byte-input",
+        choices=BYTE_INPUTS,
+        default="centered_orthogonal_bits",
     )
     parser.add_argument("--wait-for-journal", type=Path)
     parser.add_argument("--precompile-first", action="store_true")
@@ -233,6 +249,7 @@ def main() -> None:
         worker(
             arguments.state_directory,
             arguments.phase_dtype,
+            arguments.byte_input,
             arguments.wait_for_journal,
             arguments.precompile_first,
             arguments.euclidean_first,
@@ -250,6 +267,8 @@ def main() -> None:
         str(state_directory),
         "--phase-dtype",
         arguments.phase_dtype,
+        "--byte-input",
+        arguments.byte_input,
     ]
     if arguments.wait_for_journal is not None:
         child_arguments.extend(
@@ -279,6 +298,7 @@ def main() -> None:
             {
                 "pid": process.pid,
                 "phase_dtype": arguments.phase_dtype,
+                "byte_input": arguments.byte_input,
                 "state_directory": str(state_directory),
                 "treatments": arguments.treatments,
                 "precompile_first": arguments.precompile_first,

@@ -12,6 +12,8 @@ from pathlib import Path
 import torch
 
 from phase_the_first.compact_matrix import MatrixParameterization
+from phase_the_first.geometry import Phase
+from phase_the_first.phase_codebooks import root257_complete_character_byte_codebook
 from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
@@ -28,9 +30,57 @@ from phase_the_first.prime_phase_training import (
     checkpoint_config_record,
     output_byte_codebook,
 )
+from phase_the_first.semantic_coordinates import (
+    ByteClassPhase,
+    SentenceInParagraphPhase,
+    TokenInputFacts,
+    WordInSentencePhase,
+)
 
 
 class PrimePhaseCheckpointTests(unittest.TestCase):
+    def test_complete_root257_character_bank_is_a_regular_simplex(self) -> None:
+        angles = root257_complete_character_byte_codebook()
+        self.assertEqual(tuple(angles.shape), (256, 256))
+
+        rotors = torch.polar(torch.ones_like(angles), angles)
+        gram = rotors @ rotors.conj().T
+        expected = 257.0 * torch.eye(256, dtype=gram.dtype) - torch.ones(
+            (256, 256), dtype=gram.dtype
+        )
+        torch.testing.assert_close(gram, expected, rtol=2.0e-5, atol=2.0e-4)
+
+    def test_complete_character_bank_fills_256_byte_lanes(self) -> None:
+        model = PrimePhaseLanguageModel(
+            byte_input=PrimePhaseByteInput.COMPLETE_ROOT257_CHARACTER_BANK
+        )
+        self.assertEqual(
+            sum(parameter.numel() for parameter in model.parameters()),
+            23_284_836,
+        )
+        tokens = torch.tensor([[0, 127, 255]], dtype=torch.int64)
+        shape = (*tokens.shape, 1)
+        facts = TokenInputFacts(
+            WordInSentencePhase(Phase(torch.full(shape, 0.1))),
+            SentenceInParagraphPhase(Phase(torch.full(shape, 0.2))),
+            ByteClassPhase(Phase(torch.full(shape, 0.3))),
+        )
+        embedded = model.embed(tokens, facts).radians
+
+        torch.testing.assert_close(
+            embedded[..., :256],
+            root257_complete_character_byte_codebook()[tokens],
+            rtol=0.0,
+            atol=0.0,
+        )
+        torch.testing.assert_close(
+            embedded[..., 256:259],
+            torch.tensor((0.1, 0.2, 0.3)).expand(*tokens.shape, -1),
+            rtol=0.0,
+            atol=0.0,
+        )
+        self.assertEqual(int(torch.count_nonzero(embedded[..., 259:])), 0)
+
     def test_projective_readout_initialization_laws_are_distinct(self) -> None:
         zero = PrimePhaseOutputHead()
         initialize_projective_readout_(

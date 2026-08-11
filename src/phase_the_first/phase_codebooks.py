@@ -62,6 +62,14 @@ def root257_ordered_byte_codebook() -> Tensor:
     return math.tau * byte_roots[:, None] / ROOT257_ORDER
 
 
+def root257_complete_character_byte_codebook() -> Tensor:
+    """Represent every nonzero root by all nontrivial C257 characters."""
+    roots = torch.arange(1, ROOT257_ORDER, dtype=torch.int64)[:, None]
+    harmonics = torch.arange(1, ROOT257_ORDER, dtype=torch.int64)[None, :]
+    residues = torch.remainder(roots * harmonics, ROOT257_ORDER)
+    return math.tau * residues.to(dtype=torch.float32) / ROOT257_ORDER
+
+
 def coprime_residue_byte_codebook() -> Tensor:
     """Inject bytes into eight phase circles using pairwise-coprime orders."""
     moduli = torch.tensor(PRIME_BINARY_BIT_ORDERS, dtype=torch.float32)
