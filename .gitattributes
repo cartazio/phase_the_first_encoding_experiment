@@ -1,2 +1,4 @@
+* text=auto eol=lf
+*.zip -text
 data/phase_prose_corpus_v*.txt -diff
 *.fish text eol=lf diff
