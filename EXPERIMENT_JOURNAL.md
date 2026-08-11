@@ -9,6 +9,38 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Geometry census: the circle is dormant and support is over-provisioned
+
+`compact_geometry_census.py` trained both compact screen arms under the
+emitted-coefficient observed treatment (three seeds, 200 updates) and censused
+every sine observation family. Three observations. First, sheet migration is
+exactly zero in all 59 families across all seeds: no scalar ever crosses from
+the principal branch to the alternate sine sheet, and first circular resultant
+lengths sit at 0.98 to 1.00, so training occupies a small arc and the circle
+topology is currently unused capacity. Second, support is grossly
+over-provisioned and unevenly used: 99th-percentile utilization of the
+declared amplitude ranges from 0.05 (attention value and output maps) to 0.65
+(RMSNorm and query/key norm gains), with emitted standard deviation as low as
+one percent of the amplitude. Third, trained angle entropy on a 10-bit
+wrapped grid spans 2.8 to 7.0 bits by operator, which is direct per-operator
+evidence for heterogeneous precision plans. Highest coefficient demand was
+the phase arm readout bias, whose mean emitted movement was 18 percent of its
+amplitude. Raw journal and cross-seed rollup live under
+`results/compact_geometry_census/`.
+
+## 2026-08-11 — Observed-treatment panel: circle weights reach exact parity in both architectures
+
+With AdamW moments, clipping, and decay in the emitted coefficient
+(`--compact-optimizer observed` in the matched screen), the three-seed,
+200-update compact tax is -0.00005 BPB on the Qwen-ish arm and +0.000001 BPB
+on the phase-state arm against bitwise-real controls, versus +0.0006 and
++0.0011 for the live mean-cosine angle treatment rerun in the same
+environment. No support-boundary hard stops occurred anywhere. The
+phase-state architecture gap persists at 0.1608 BPB under the exact
+treatment, replicating the recovered 0.162 aggregate and localizing the
+remaining deficit to state, routing, encoding, and readout. Raw journals and
+the treatment summary live under `results/compact_phase_qwen/`.
+
 ## 2026-08-10 — FP32 retraction rerun rescues sine-centered; wrapped-linear remains slower
 
 At source commit `704d3b5`, containing the FP32 parameter-retraction fix from

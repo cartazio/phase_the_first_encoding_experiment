@@ -444,6 +444,8 @@ def train_variant(
     variant: Variant,
     config: ScreenConfig,
     data: PreparedData,
+    *,
+    trained_model_sink: list[nn.Module] | None = None,
 ) -> dict[str, object]:
     probe_starts = torch.arange(config.batch) % (
         data.training.numel() - config.length - 1
@@ -671,6 +673,8 @@ def train_variant(
             config,
             unquantized_bpb=validation_bpb,
         )
+    if trained_model_sink is not None:
+        trained_model_sink.append(model)
     return result
 
 
