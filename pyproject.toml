@@ -66,3 +66,8 @@ target-version = "py312"
 # Imported immutable oracle/results bundle from the pre-repository handoff. It
 # has its own CMake/Python environment and is evidence, not active package code.
 exclude = ["phase_group_algebra"]
+
+[tool.pytest.ini_options]
+# Archived run snapshots are immutable evidence and can repeat canonical test
+# module names.  Only live tests and the canonical algebra oracle are collected.
+testpaths = ["tests", "phase_group_algebra"]

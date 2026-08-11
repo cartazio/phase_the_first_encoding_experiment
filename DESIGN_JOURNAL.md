@@ -7,6 +7,19 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Train the half-prime candidate without side embeddings
+
+The exact 20,026,903-parameter candidate trains in FP32 by default on the same
+guarded byte-corpus partitions as the dense controls, but its compiled graph
+accepts bytes and targets only: it never constructs the ignored semantic or
+open-arc facts.  Its objective is byte cross-entropy plus an explicit
+`1e-4 * mean_k |z_k|` radial group-L1 term over informative bins `k=1..128`;
+the real DC sink is excluded.  Every checkpoint records consumed sampler and
+RNG state, primitive model/training configuration, critical source and corpus
+hashes, both fixed codebook hashes, Git identity, precision, optimizer groups,
+and the likelihood and regularizer measurements separately.  The independent
+two-back simplex remains a named two-parameter arm rather than entering base.
+
 ## 2026-08-11 — Two back-skips complete one three-path residual simplex
 
 A named projective-model arm mixes the current residual with its two preceding

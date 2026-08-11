@@ -545,6 +545,11 @@ class ProjectiveFourierLanguageModel(nn.Module):
         # semantic/open-arc embeddings.  The common signature permits reuse of
         # source-matched corpus batches without granting those facts a lane.
         del input_facts, sequence_position
+        return self.forward_bytes(tokens)
+
+    def forward_bytes(self, tokens: Tensor) -> ProjectiveFourierPrediction:
+        """Evaluate the strict candidate without constructing ignored side facts."""
+
         state = self.embed(tokens)
         radial_penalty = state.new_zeros(())
         one_back: Tensor | None = None

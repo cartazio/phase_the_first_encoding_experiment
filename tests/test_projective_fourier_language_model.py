@@ -176,6 +176,21 @@ def test_small_model_is_causal_finite_and_exposes_radial_l1() -> None:
     )
 
 
+def test_byte_only_entry_point_is_identical_to_common_signature() -> None:
+    torch.manual_seed(11)
+    model = ProjectiveFourierLanguageModel(_small_config()).eval()
+    tokens = torch.tensor([[3, 17, 255]], dtype=torch.int64)
+    facts, position = _facts(tokens), _position(tokens)
+
+    common = model(tokens, facts, position)
+    strict = model.forward_bytes(tokens)
+
+    torch.testing.assert_close(common.byte.values, strict.byte.values, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        common.radial_group_l1, strict.radial_group_l1, rtol=0.0, atol=0.0
+    )
+
+
 def test_cross_entropy_plus_radial_l1_has_finite_gradients() -> None:
     torch.manual_seed(23)
     model = ProjectiveFourierLanguageModel(_small_config())
