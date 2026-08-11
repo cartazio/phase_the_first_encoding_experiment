@@ -261,6 +261,7 @@ def train_arm(
     modulus: int | None = None,
     angle_weight_decay: float | None = None,
     spectral_prior: float = 0.0,
+    angle_jitter: float = 0.0,
 ) -> dict[str, object]:
     train_inputs, train_targets, validation_inputs, validation_targets = data
     # Weight decay on angle coordinates pulls toward the basepoint, which is
@@ -291,6 +292,7 @@ def train_arm(
         betas=(0.9, 0.98),
     )
     generator = torch.Generator().manual_seed(seed + 7)
+    jitter_generator = torch.Generator().manual_seed(seed + 13)
     curve: list[dict[str, float | int]] = []
     solved_step: int | None = None
     started = time.perf_counter()
@@ -307,6 +309,18 @@ def train_arm(
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
+        if angle_jitter > 0.0 and hasattr(model, "codebook"):
+            # Thermal relaxation on the torus: wrapped Gaussian jitter,
+            # linearly annealed to zero, keeps the memorization attractor
+            # soft while the spectral prior organizes lanes. Compactness
+            # bounds every excursion, so heat cannot diverge.
+            with torch.no_grad():
+                temperature = angle_jitter * max(0.0, 1.0 - step / steps)
+                model.codebook.add_(
+                    temperature * torch.randn(
+                        model.codebook.shape, generator=jitter_generator
+                    )
+                )
         if step % evaluate_every == 0 or step == steps:
             train_accuracy, train_loss = accuracy_and_loss(
                 model, train_inputs, train_targets, 4096
@@ -360,6 +374,7 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=1.0e-3)
     parser.add_argument("--weight-decay", type=float, default=0.1)
     parser.add_argument("--spectral-prior", type=float, default=0.0)
+    parser.add_argument("--angle-jitter", type=float, default=0.0)
     parser.add_argument("--init-spread", type=float, default=0.1)
     parser.add_argument(
         "--arm", choices=("phase", "real", "both"), default="both"
@@ -431,6 +446,9 @@ def main() -> None:
                     ),
                     spectral_prior=(
                         arguments.spectral_prior if arm == "phase" else 0.0
+                    ),
+                    angle_jitter=(
+                        arguments.angle_jitter if arm == "phase" else 0.0
                     ),
                 )
                 record["seed"] = seed
