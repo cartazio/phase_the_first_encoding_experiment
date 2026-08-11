@@ -262,6 +262,7 @@ def train_arm(
     angle_weight_decay: float | None = None,
     spectral_prior: float = 0.0,
     angle_jitter: float = 0.0,
+    angle_grid_bits: int | None = None,
 ) -> dict[str, object]:
     train_inputs, train_targets, validation_inputs, validation_targets = data
     # Weight decay on angle coordinates pulls toward the basepoint, which is
@@ -293,6 +294,11 @@ def train_arm(
     )
     generator = torch.Generator().manual_seed(seed + 7)
     jitter_generator = torch.Generator().manual_seed(seed + 13)
+    grid_residual = (
+        torch.zeros_like(model.codebook)
+        if angle_grid_bits is not None and hasattr(model, "codebook")
+        else None
+    )
     curve: list[dict[str, float | int]] = []
     solved_step: int | None = None
     started = time.perf_counter()
@@ -309,6 +315,18 @@ def train_arm(
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
+        if angle_grid_bits is not None and hasattr(model, "codebook"):
+            # Keep the message on a finite root-of-unity grid with sigma-delta
+            # error feedback: the learned point is always exactly on the grid,
+            # while the unrepresentable remainder is carried forward so slow
+            # drift is not lost. Cell width TAU / 2**b is the error-correction
+            # margin any later noise must stay inside.
+            with torch.no_grad():
+                step_size = TAU / (1 << angle_grid_bits)
+                target = model.codebook + grid_residual
+                snapped = torch.round(target / step_size) * step_size
+                grid_residual = target - snapped
+                model.codebook.copy_(snapped)
         if angle_jitter > 0.0 and hasattr(model, "codebook"):
             # Thermal relaxation on the torus: wrapped Gaussian jitter,
             # linearly annealed to zero, keeps the memorization attractor
@@ -375,6 +393,7 @@ def main() -> None:
     parser.add_argument("--weight-decay", type=float, default=0.1)
     parser.add_argument("--spectral-prior", type=float, default=0.0)
     parser.add_argument("--angle-jitter", type=float, default=0.0)
+    parser.add_argument("--angle-grid-bits", type=int, default=None)
     parser.add_argument("--init-spread", type=float, default=0.1)
     parser.add_argument(
         "--arm", choices=("phase", "real", "both"), default="both"
@@ -449,6 +468,9 @@ def main() -> None:
                     ),
                     angle_jitter=(
                         arguments.angle_jitter if arm == "phase" else 0.0
+                    ),
+                    angle_grid_bits=(
+                        arguments.angle_grid_bits if arm == "phase" else None
                     ),
                 )
                 record["seed"] = seed
