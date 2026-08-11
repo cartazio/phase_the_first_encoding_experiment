@@ -53,6 +53,20 @@ def full_adder_truth_table(
     return bits.to(dtype=torch.float32), targets.to(dtype=torch.float32) * 2.0 - 1.0
 
 
+def exact_full_adder_coefficients(*, device: torch.device | None = None) -> Tensor:
+    """Return the exact Walsh coefficients for signed sum and carry outputs."""
+    inputs, targets = full_adder_truth_table(device=device)
+    input_bits = inputs.to(dtype=torch.int64)
+    masks = torch.tensor(
+        [[(mask >> bit) & 1 for bit in range(3)] for mask in range(8)],
+        dtype=torch.int64,
+        device=inputs.device,
+    )
+    parity = (input_bits @ masks.T).remainder(2)
+    characters = (1 - 2 * parity).to(dtype=torch.float32)
+    return targets.T @ characters / 8
+
+
 class PhaseFullAdderCircuit(nn.Module):
     """A two-output linear circuit over the Fourier characters of C2^3."""
 
@@ -67,6 +81,35 @@ class PhaseFullAdderCircuit(nn.Module):
 
     def forward(self, bits: Tensor) -> Tensor:
         return boolean_phase_characters(bits) @ self.coefficients.T
+
+
+@torch.no_grad()
+def snap_full_adder_to_half_grid_(
+    circuit: PhaseFullAdderCircuit,
+    *,
+    tolerance: float = 1.0e-3,
+) -> float:
+    """Snap learned coefficients to half-integers and return max displacement."""
+    if tolerance < 0:
+        raise ValueError("tolerance must be nonnegative")
+
+    coefficients = circuit.coefficients
+    snapped = torch.round(coefficients * 2) / 2
+    max_displacement = float((snapped - coefficients).abs().max().item())
+    if max_displacement > tolerance:
+        raise ValueError(
+            "coefficients are not within the requested half-grid tolerance: "
+            f"{max_displacement:.9g} > {tolerance:.9g}"
+        )
+
+    expected = exact_full_adder_coefficients(device=coefficients.device).to(
+        dtype=coefficients.dtype
+    )
+    if not torch.equal(snapped, expected):
+        raise ValueError("nearest half-grid point is not the exact full-adder circuit")
+
+    coefficients.copy_(snapped)
+    return max_displacement
 
 
 def train_phase_full_adder(

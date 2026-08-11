@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import torch
 
 from phase_the_first.phase_calculator import (
@@ -8,8 +9,10 @@ from phase_the_first.phase_calculator import (
     add_unsigned,
     boolean_phase_characters,
     differentiable_add_unsigned,
+    exact_full_adder_coefficients,
     full_adder_truth_table,
     signed_sum_bits,
+    snap_full_adder_to_half_grid_,
     train_phase_full_adder,
 )
 
@@ -61,3 +64,33 @@ def test_exact_phase_cell_has_an_exact_differentiable_ripple_rollout() -> None:
         rtol=0.0,
         atol=1.0e-5,
     )
+
+
+def test_learned_full_adder_can_be_certified_on_the_half_integer_grid() -> None:
+    exact = exact_full_adder_coefficients()
+    circuit = PhaseFullAdderCircuit()
+    with torch.no_grad():
+        circuit.coefficients.copy_(exact + 2.0e-4)
+
+    displacement = snap_full_adder_to_half_grid_(circuit, tolerance=3.0e-4)
+
+    assert abs(displacement - 2.0e-4) < 1.0e-7
+    torch.testing.assert_close(circuit.coefficients, exact, rtol=0.0, atol=0.0)
+
+
+def test_half_integer_snap_rejects_a_different_circuit() -> None:
+    circuit = PhaseFullAdderCircuit()
+    with torch.no_grad():
+        circuit.coefficients.zero_()
+
+    with pytest.raises(ValueError, match="not the exact full-adder circuit"):
+        snap_full_adder_to_half_grid_(circuit, tolerance=0.0)
+
+
+def test_half_integer_snap_rejects_large_displacement() -> None:
+    circuit = PhaseFullAdderCircuit()
+    with torch.no_grad():
+        circuit.coefficients.copy_(exact_full_adder_coefficients() + 0.01)
+
+    with pytest.raises(ValueError, match="not within"):
+        snap_full_adder_to_half_grid_(circuit, tolerance=1.0e-3)

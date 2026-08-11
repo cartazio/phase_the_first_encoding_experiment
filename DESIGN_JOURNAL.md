@@ -7,6 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Certify the learned adder by exact half-grid recovery
+
+The trained Fourier full-adder becomes a reusable exact circuit only when every
+learned coefficient lies within a declared tolerance of the unique analytic
+half-integer Walsh coefficient table.  Certification rounds to quantum `1/2`,
+rejects excessive displacement, and rejects any other half-grid circuit rather
+than treating task accuracy as identity.  The certified checkpoint records the
+source checkpoint and hash, maximum displacement, tolerance, exact coefficient
+match, source hashes, Git state, and FP32 evaluation.
+
+Exhaustive agreement on all eight `(left, right, carry_in)` rows is the induction
+step for arbitrary finite-width ripple addition; the zero initial carry is the
+base case.  Exhaustive eight-bit and sampled wider evaluations remain useful
+implementation diagnostics, but they are not substituted for that proof.  The
+archive bundles the original learned checkpoint, certified checkpoint, result,
+and exact source snapshots so both the training result and its reconstitution
+remain independently inspectable.
+
 ## 2026-08-11 — Factor the wrapped pi treatment into two causal axes
 
 The recovered wrapped-linear result is now split into independent FP32 controls:

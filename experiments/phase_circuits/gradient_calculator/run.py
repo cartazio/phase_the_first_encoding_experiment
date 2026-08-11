@@ -15,7 +15,7 @@ import zipfile
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 import torch
@@ -26,8 +26,9 @@ from phase_the_first.phase_calculator import (
     PhaseAdderTrainingConfig,
     PhaseFullAdderCircuit,
     add_unsigned,
-    boolean_phase_characters,
+    exact_full_adder_coefficients,
     full_adder_truth_table,
+    snap_full_adder_to_half_grid_,
     train_phase_adder_end_to_end,
     train_phase_full_adder,
 )
@@ -58,6 +59,7 @@ class CheckpointRecord(TypedDict):
     model_state: dict[str, Tensor]
     git_commit: str
     source_hashes: dict[str, str]
+    certification: NotRequired[dict[str, object]]
 
 
 def sha3_bytes(payload: bytes) -> str:
@@ -135,8 +137,7 @@ def evaluate(
     inputs, targets = full_adder_truth_table()
     signed_outputs = circuit(inputs)
     local_correct = int(((signed_outputs >= 0.0) == (targets >= 0.0)).all(dim=-1).sum())
-    characters = boolean_phase_characters(inputs)
-    exact_coefficients = targets.T @ characters / characters.shape[0]
+    exact_coefficients = exact_full_adder_coefficients()
     coefficient_max_error = float(
         (circuit.coefficients - exact_coefficients).abs().max()
     )
@@ -209,6 +210,8 @@ def write_checkpoint(
     timestamp: str,
     hashes: dict[str, str],
     git_commit: str,
+    *,
+    certification: dict[str, object] | None = None,
 ) -> Path:
     record: CheckpointRecord = {
         "format": "phase_fourier_full_adder.v1",
@@ -218,12 +221,18 @@ def write_checkpoint(
         "git_commit": git_commit,
         "source_hashes": hashes,
     }
+    if certification is not None:
+        record["certification"] = certification
     temporary = output_root / ".phase_calculator_checkpoint.partial"
     torch.save(record, temporary)
     content_hash = sha3_file(temporary)
     target = artifact_path(
         output_root,
-        f"phase_fourier_{config.objective}_adder_checkpoint",
+        (
+            f"phase_fourier_certified_{config.objective}_adder_checkpoint"
+            if certification is not None
+            else f"phase_fourier_{config.objective}_adder_checkpoint"
+        ),
         timestamp,
         content_hash,
         ".pt",
@@ -269,6 +278,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--sampled-pairs", type=int, default=4_096)
     parser.add_argument("--training-widths", type=int, nargs="+", default=[2, 3, 4])
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--snap-half-grid", action="store_true")
+    parser.add_argument("--snap-tolerance", type=float, default=1.0e-3)
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
     return parser.parse_args()
 
@@ -293,8 +304,14 @@ def main() -> None:
     dirty_fingerprint = sha3_bytes(git_text("status", "--porcelain=v1").encode())
 
     checkpoint_argument = cast(Path | None, arguments.checkpoint)
+    snap_half_grid = cast(bool, arguments.snap_half_grid)
+    snap_tolerance = cast(float, arguments.snap_tolerance)
     losses: tuple[float, ...] | None = None
+    certification: dict[str, object] | None = None
+    source_checkpoint: Path | None = None
     if checkpoint_argument is None:
+        if snap_half_grid:
+            raise ValueError("--snap-half-grid requires --checkpoint")
         if config.objective == "local_truth_table":
             circuit, losses = train_phase_full_adder(
                 PhaseAdderTrainingConfig(
@@ -321,8 +338,45 @@ def main() -> None:
             commit,
         )
     else:
-        checkpoint = checkpoint_argument.resolve()
-        circuit, _ = load_circuit(checkpoint)
+        source_checkpoint = checkpoint_argument.resolve()
+        circuit, source_record = load_circuit(source_checkpoint)
+        if snap_half_grid:
+            displacement = snap_full_adder_to_half_grid_(
+                circuit,
+                tolerance=snap_tolerance,
+            )
+            certification = {
+                "format": "phase_fourier_full_adder_half_grid_certificate.v1",
+                "source_checkpoint": str(source_checkpoint),
+                "source_checkpoint_sha3_256": sha3_file(source_checkpoint),
+                "source_checkpoint_git_commit": source_record["git_commit"],
+                "coefficient_quantum": 0.5,
+                "max_abs_snap_displacement": displacement,
+                "snap_tolerance": snap_tolerance,
+                "exact_walsh_coefficients_match": True,
+                "inductive_contract": {
+                    "base": "carry into the least-significant bit is zero",
+                    "step": (
+                        "the shared cell exhaustively agrees with sum and carry "
+                        "for all eight (left_bit, right_bit, carry_in) cases"
+                    ),
+                    "conclusion": (
+                        "ripple reuse of the same cell computes unsigned addition "
+                        "for every finite bit width"
+                    ),
+                },
+            }
+            checkpoint = write_checkpoint(
+                circuit,
+                config,
+                output_root,
+                timestamp,
+                hashes,
+                commit,
+                certification=certification,
+            )
+        else:
+            checkpoint = source_checkpoint
 
     metrics = evaluate(circuit, config)
     result: dict[str, object] = {
@@ -344,6 +398,7 @@ def main() -> None:
                 "steps": len(losses),
             }
         ),
+        "certification": certification,
         "evaluation": metrics,
     }
     payload = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
@@ -356,10 +411,13 @@ def main() -> None:
     )
     atomic_write(result_path, payload)
     source_snapshots = snapshot_sources(output_root, timestamp)
+    bundle_members = [*source_snapshots, checkpoint, result_path]
+    if source_checkpoint is not None and source_checkpoint != checkpoint:
+        bundle_members.append(source_checkpoint)
     bundle = write_bundle(
         output_root,
         timestamp,
-        [*source_snapshots, checkpoint, result_path],
+        bundle_members,
         config.objective,
     )
     print(
