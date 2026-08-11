@@ -94,3 +94,69 @@ Readings and caveats:
   through the CP1252 classifier, so multibyte characters fragment into
   spurious runs (0xE2 is a top-10 "alphanumeric" participant). Fix the
   encoding story before building further on class-run statistics.
+
+# Corrected optimizer and support-allocation control
+
+Recorded 2026-08-10 22:32 America/Chicago on branch
+`carter_intern/agent/compact-geometry-recovered-20260811`.
+
+The archived `box_full` comparison above remains a valid screen of the code that
+ran, but it is not a clean estimate of compact storage cost. Two hidden axes
+were repaired:
+
+1. constructor RNG consumption meant the nominally paired models did not begin
+   at the same effective operator;
+2. ordinary AdamW accumulated moments in angle coordinates even though the
+   layer emits real coefficients.
+
+`observed_compact_harness.py` now initializes every named effective operator
+independently of constructor order, splits training and validation random
+streams, and runs AdamW in emitted coefficient space before lifting each
+bounded proposal to the nearest sine sheet. `run_support_allocation_panel.py`
+adds per-operator collision attribution and names support allocation as its own
+axis.
+
+## Equal standardized-volume panel
+
+Configuration: width 64, 3 layers, 4 heads, context 128, batch 16, 400 updates,
+seed 20260811, 819,200 byte targets. Initial operators are truncated at
+1.5 target standard deviations. Each real/compact pair has 192,512/192,512
+bitwise-equal effective coefficients and bitwise-equal initial logits.
+Training and validation use independent named streams.
+
+The source fan-in law is `bound = 3/sqrt(fan_in)`. Its normalized product-box
+volume is matched exactly by a constant support of
+2.7776217387 target standard deviations per coefficient. The canonical draw is
+identical across laws. Their materialized initial operators differ by only
+1.21e-8 RMS because the two sine lifts round differently; the paired real
+controls have identical displayed trajectories and final BPB.
+
+| support allocation | storage | final val BPB | storage tax | proposal collisions |
+|---|---|---:|---:|---:|
+| fan-in radius 3 | real | 3.3088 | reference | 0 |
+| fan-in radius 3 | circles + observed AdamW | 3.3106 | +0.0018 | 0.16498% |
+| equal-volume 2.7776 sigma | real | 3.3088 | reference | 0 |
+| equal-volume 2.7776 sigma | circles + observed AdamW | 3.3103 | +0.0015 | 0.03761% |
+
+Equal-sigma allocation reduced collision frequency by 4.39x but improved final
+validation by only 0.0003 BPB. Collision count is therefore not a sufficient
+proxy for damage. The location of support pressure matters.
+
+Under the fan-in law, the MLP contraction maps account for 114,879 of 127,041
+collisions and hit on 0.7791% of proposals. Equal-sigma allocation nearly
+eliminates those collisions, but moves pressure into the vocabulary head and
+MLP expansion maps:
+
+| role | fan-in collision fraction | equal-sigma collision fraction |
+|---|---:|---:|
+| MLP contraction | 0.77907% | 0.00385% |
+| vocabulary head | 0.02760% | 0.21327% |
+| MLP expansion | 0.00040% | 0.04612% |
+
+The next support treatment should therefore allocate volume using both observed
+coefficient demand and operator sensitivity, not a global radius and not equal
+sigma alone. Candidate controls are a dense-pilot quantile profile and a
+Lagrange/water-filling allocator with the same total log-volume.
+
+Raw journals and the self-validating summary are in
+`results/compact_support/support_allocation_equal_volume_20260811/`.
