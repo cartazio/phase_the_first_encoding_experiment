@@ -1,0 +1,27 @@
+{"git_commit": "e458ab8", "kind": "header", "modulus": 97, "seed": 20260810, "torch_version": "2.13.0+cpu"}
+{"accuracies": [0.9995748751195663, 0.9995748751195663, 0.9995748751195663], "arm": "phase", "fraction_of_scale": 0.0, "kind": "noise", "mean_accuracy": 0.9995748751195664}
+{"accuracies": [0.4078010415559571, 0.4122648528005102, 0.3760229567435434], "arm": "phase", "fraction_of_scale": 0.01, "kind": "noise", "mean_accuracy": 0.3986962837000036}
+{"accuracies": [0.12137315336380061, 0.10341162716547986, 0.09682219151875864], "arm": "phase", "fraction_of_scale": 0.02, "kind": "noise", "mean_accuracy": 0.10720232401601304}
+{"accuracies": [0.01891805717929642, 0.015410776915718993, 0.01913061961951323], "arm": "phase", "fraction_of_scale": 0.05, "kind": "noise", "mean_accuracy": 0.01781981790484288}
+{"accuracies": [0.011797215432033159, 0.011690934211924752, 0.010734403230949091], "arm": "phase", "fraction_of_scale": 0.1, "kind": "noise", "mean_accuracy": 0.011407517624969}
+{"accuracies": [0.009246466149431396, 0.01009671591029865, 0.009565309809756615], "arm": "phase", "fraction_of_scale": 0.2, "kind": "noise", "mean_accuracy": 0.009636163956495554}
+{"accuracy": 0.012541183972792008, "arm": "phase", "bits": 3, "kind": "quantization"}
+{"accuracy": 0.15602083111914125, "arm": "phase", "bits": 4, "kind": "quantization"}
+{"accuracy": 0.5144011053246891, "arm": "phase", "bits": 5, "kind": "quantization"}
+{"accuracy": 0.8839409076416197, "arm": "phase", "bits": 6, "kind": "quantization"}
+{"accuracy": 0.9992560314592411, "arm": "phase", "bits": 8, "kind": "quantization"}
+{"accuracy": 0.9995748751195663, "arm": "phase", "bits": 10, "kind": "quantization"}
+{"accuracy": 0.9995748751195663, "arm": "phase", "kind": "baseline"}
+{"accuracies": [0.9996811563396748, 0.9996811563396748, 0.9996811563396748], "arm": "real", "fraction_of_scale": 0.0, "kind": "noise", "mean_accuracy": 0.9996811563396748}
+{"accuracies": [0.999468593899458, 0.999468593899458, 0.9995748751195663], "arm": "real", "fraction_of_scale": 0.01, "kind": "noise", "mean_accuracy": 0.9995040209728274}
+{"accuracies": [0.9987246253586991, 0.9992560314592411, 0.9988309065788076], "arm": "real", "fraction_of_scale": 0.02, "kind": "noise", "mean_accuracy": 0.998937187798916}
+{"accuracies": [0.9722606015517058, 0.9681156339674779, 0.9773621001169094], "arm": "real", "fraction_of_scale": 0.05, "kind": "noise", "mean_accuracy": 0.972579445212031}
+{"accuracies": [0.43065150387926454, 0.4271442236156871, 0.43426506536295034], "arm": "real", "fraction_of_scale": 0.1, "kind": "noise", "mean_accuracy": 0.430686930952634}
+{"accuracies": [0.035923052396641515, 0.03464767775534063, 0.03305345945371453], "arm": "real", "fraction_of_scale": 0.2, "kind": "noise", "mean_accuracy": 0.03454139653523223}
+{"accuracy": 0.9897970028695929, "arm": "real", "bits": 3, "kind": "quantization"}
+{"accuracy": 0.9991497502391328, "arm": "real", "bits": 4, "kind": "quantization"}
+{"accuracy": 0.9995748751195663, "arm": "real", "bits": 5, "kind": "quantization"}
+{"accuracy": 0.9997874375597832, "arm": "real", "bits": 6, "kind": "quantization"}
+{"accuracy": 0.9996811563396748, "arm": "real", "bits": 8, "kind": "quantization"}
+{"accuracy": 0.9996811563396748, "arm": "real", "bits": 10, "kind": "quantization"}
+{"accuracy": 0.9996811563396748, "arm": "real", "kind": "baseline"}
