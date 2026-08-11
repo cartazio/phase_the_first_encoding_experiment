@@ -1,0 +1,291 @@
+{
+  "interpretation_scope": {
+    "claim": "three-seed 200-update mechanism screen, not a scaling-law or converged ranking",
+    "known_architecture_difference": "Qwen and phase-state arms preserve their own state/routing laws; the screen isolates compact parameterization within each architecture and estimates the remaining architecture-level gap.",
+    "matched_axes": [
+      "corpus",
+      "byte targets",
+      "batch",
+      "context",
+      "optimizer hyperparameters",
+      "depth=3",
+      "approximately 97k trainable scalars"
+    ]
+  },
+  "kind": "compact_phase_qwen_multiseed_summary",
+  "metrics": {
+    "phase_compact_tax": {
+      "maximum": 0.0011972572239815626,
+      "mean": 0.0008688706840465817,
+      "minimum": 0.0005283307034504858,
+      "sample_stddev": 0.00033462882729582745,
+      "values": [
+        0.0005283307034504858,
+        0.0011972572239815626,
+        0.0008810241247076966
+      ]
+    },
+    "phase_realqk_compact": {
+      "maximum": 3.428989104002436,
+      "mean": 3.3830846270532535,
+      "minimum": 3.348307355955457,
+      "sample_stddev": 0.04147586225171691,
+      "values": [
+        3.428989104002436,
+        3.348307355955457,
+        3.3719574212018677
+      ]
+    },
+    "phase_realqk_compact_grid_10_delta": {
+      "maximum": 0.003968155703357734,
+      "mean": 0.0006246409879335779,
+      "minimum": -0.0027392106759549506,
+      "sample_stddev": 0.0033537294360440244,
+      "values": [
+        0.003968155703357734,
+        0.0006449779363979502,
+        -0.0027392106759549506
+      ]
+    },
+    "phase_realqk_compact_grid_12_delta": {
+      "maximum": -4.299566271903643e-07,
+      "mean": -0.0002480133144318053,
+      "minimum": -0.0006673356810105169,
+      "sample_stddev": 0.00036511851042482675,
+      "values": [
+        -4.299566271903643e-07,
+        -0.0006673356810105169,
+        -7.627430565770865e-05
+      ]
+    },
+    "phase_realqk_compact_grid_4_delta": {
+      "maximum": 1.8097450148962806,
+      "mean": 1.6078868707911287,
+      "minimum": 1.38488591051517,
+      "sample_stddev": 0.21321721002443553,
+      "values": [
+        1.38488591051517,
+        1.6290296869619358,
+        1.8097450148962806
+      ]
+    },
+    "phase_realqk_compact_grid_6_delta": {
+      "maximum": 0.3349491972454599,
+      "mean": 0.2946743717258453,
+      "minimum": 0.22841243738102035,
+      "sample_stddev": 0.05782748195644792,
+      "values": [
+        0.22841243738102035,
+        0.3206614805510557,
+        0.3349491972454599
+      ]
+    },
+    "phase_realqk_compact_grid_8_delta": {
+      "maximum": 0.02701129417487369,
+      "mean": 0.01757441980749282,
+      "minimum": 0.007232257429745204,
+      "sample_stddev": 0.009920546024668755,
+      "values": [
+        0.02701129417487369,
+        0.007232257429745204,
+        0.01847970781785957
+      ]
+    },
+    "phase_realqk_euclidean": {
+      "maximum": 3.4284607732989856,
+      "mean": 3.3822157563692072,
+      "minimum": 3.3471100987314752,
+      "sample_stddev": 0.041803672771961405,
+      "values": [
+        3.4284607732989856,
+        3.3471100987314752,
+        3.37107639707716
+      ]
+    },
+    "qwen_compact_tax": {
+      "maximum": 0.0034695779985063346,
+      "mean": 0.00032117760048633315,
+      "minimum": -0.0034756833826117273,
+      "sample_stddev": 0.003517746403709671,
+      "values": [
+        0.0034695779985063346,
+        0.0009696381855643921,
+        -0.0034756833826117273
+      ]
+    },
+    "qwen_micro_compact": {
+      "maximum": 3.2529974085610274,
+      "mean": 3.2203593723297623,
+      "minimum": 3.1809914113281477,
+      "sample_stddev": 0.03647169895873104,
+      "values": [
+        3.2529974085610274,
+        3.1809914113281477,
+        3.2270892971001133
+      ]
+    },
+    "qwen_micro_compact_grid_10_delta": {
+      "maximum": 0.00445409268337027,
+      "mean": 0.0019655610529358825,
+      "minimum": -0.001682248299414546,
+      "sample_stddev": 0.0032282524361718157,
+      "values": [
+        0.0031248387748519235,
+        0.00445409268337027,
+        -0.001682248299414546
+      ]
+    },
+    "qwen_micro_compact_grid_12_delta": {
+      "maximum": 0.000899770233651509,
+      "mean": 0.0003030047670449972,
+      "minimum": -0.0002899627493548884,
+      "sample_stddev": 0.0005948755844986868,
+      "values": [
+        0.000299206816838371,
+        -0.0002899627493548884,
+        0.000899770233651509
+      ]
+    },
+    "qwen_micro_compact_grid_4_delta": {
+      "maximum": 4.819010674446346,
+      "mean": 4.778460848668002,
+      "minimum": 4.747004677213466,
+      "sample_stddev": 0.036854264625631815,
+      "values": [
+        4.747004677213466,
+        4.819010674446346,
+        4.769367194344191
+      ]
+    },
+    "qwen_micro_compact_grid_6_delta": {
+      "maximum": 0.8229119179071764,
+      "mean": 0.704562873633526,
+      "minimum": 0.5966489196966394,
+      "sample_stddev": 0.11349186941167942,
+      "values": [
+        0.8229119179071764,
+        0.6941277832967621,
+        0.5966489196966394
+      ]
+    },
+    "qwen_micro_compact_grid_8_delta": {
+      "maximum": 0.03648611938054502,
+      "mean": 0.031169562366872555,
+      "minimum": 0.02736192380432012,
+      "sample_stddev": 0.004745562390001673,
+      "values": [
+        0.03648611938054502,
+        0.02736192380432012,
+        0.029660643915752516
+      ]
+    },
+    "qwen_micro_matched": {
+      "maximum": 3.249527830562521,
+      "mean": 3.2200381947292764,
+      "minimum": 3.1800217731425833,
+      "sample_stddev": 0.03592885912800707,
+      "values": [
+        3.249527830562521,
+        3.1800217731425833,
+        3.230564980482725
+      ]
+    },
+    "state_tax_compact": {
+      "maximum": 0.1759916954414087,
+      "mean": 0.16272525472349075,
+      "minimum": 0.14486812410175443,
+      "sample_stddev": 0.01606160012509346,
+      "values": [
+        0.1759916954414087,
+        0.16731594462730914,
+        0.14486812410175443
+      ]
+    },
+    "state_tax_euclidean": {
+      "maximum": 0.17893294273646454,
+      "mean": 0.1621775616399305,
+      "minimum": 0.140511416594435,
+      "sample_stddev": 0.019675876592733538,
+      "values": [
+        0.17893294273646454,
+        0.16708832558889197,
+        0.140511416594435
+      ]
+    }
+  },
+  "rows": [
+    {
+      "phase_compact_tax": 0.0005283307034504858,
+      "phase_realqk_compact": 3.428989104002436,
+      "phase_realqk_compact_grid_10_delta": 0.003968155703357734,
+      "phase_realqk_compact_grid_12_delta": -4.299566271903643e-07,
+      "phase_realqk_compact_grid_4_delta": 1.38488591051517,
+      "phase_realqk_compact_grid_6_delta": 0.22841243738102035,
+      "phase_realqk_compact_grid_8_delta": 0.02701129417487369,
+      "phase_realqk_euclidean": 3.4284607732989856,
+      "qwen_compact_tax": 0.0034695779985063346,
+      "qwen_micro_compact": 3.2529974085610274,
+      "qwen_micro_compact_grid_10_delta": 0.0031248387748519235,
+      "qwen_micro_compact_grid_12_delta": 0.000299206816838371,
+      "qwen_micro_compact_grid_4_delta": 4.747004677213466,
+      "qwen_micro_compact_grid_6_delta": 0.8229119179071764,
+      "qwen_micro_compact_grid_8_delta": 0.03648611938054502,
+      "qwen_micro_matched": 3.249527830562521,
+      "seed": 20260810,
+      "state_tax_compact": 0.1759916954414087,
+      "state_tax_euclidean": 0.17893294273646454
+    },
+    {
+      "phase_compact_tax": 0.0011972572239815626,
+      "phase_realqk_compact": 3.348307355955457,
+      "phase_realqk_compact_grid_10_delta": 0.0006449779363979502,
+      "phase_realqk_compact_grid_12_delta": -0.0006673356810105169,
+      "phase_realqk_compact_grid_4_delta": 1.6290296869619358,
+      "phase_realqk_compact_grid_6_delta": 0.3206614805510557,
+      "phase_realqk_compact_grid_8_delta": 0.007232257429745204,
+      "phase_realqk_euclidean": 3.3471100987314752,
+      "qwen_compact_tax": 0.0009696381855643921,
+      "qwen_micro_compact": 3.1809914113281477,
+      "qwen_micro_compact_grid_10_delta": 0.00445409268337027,
+      "qwen_micro_compact_grid_12_delta": -0.0002899627493548884,
+      "qwen_micro_compact_grid_4_delta": 4.819010674446346,
+      "qwen_micro_compact_grid_6_delta": 0.6941277832967621,
+      "qwen_micro_compact_grid_8_delta": 0.02736192380432012,
+      "qwen_micro_matched": 3.1800217731425833,
+      "seed": 20260811,
+      "state_tax_compact": 0.16731594462730914,
+      "state_tax_euclidean": 0.16708832558889197
+    },
+    {
+      "phase_compact_tax": 0.0008810241247076966,
+      "phase_realqk_compact": 3.3719574212018677,
+      "phase_realqk_compact_grid_10_delta": -0.0027392106759549506,
+      "phase_realqk_compact_grid_12_delta": -7.627430565770865e-05,
+      "phase_realqk_compact_grid_4_delta": 1.8097450148962806,
+      "phase_realqk_compact_grid_6_delta": 0.3349491972454599,
+      "phase_realqk_compact_grid_8_delta": 0.01847970781785957,
+      "phase_realqk_euclidean": 3.37107639707716,
+      "qwen_compact_tax": -0.0034756833826117273,
+      "qwen_micro_compact": 3.2270892971001133,
+      "qwen_micro_compact_grid_10_delta": -0.001682248299414546,
+      "qwen_micro_compact_grid_12_delta": 0.000899770233651509,
+      "qwen_micro_compact_grid_4_delta": 4.769367194344191,
+      "qwen_micro_compact_grid_6_delta": 0.5966489196966394,
+      "qwen_micro_compact_grid_8_delta": 0.029660643915752516,
+      "qwen_micro_matched": 3.230564980482725,
+      "seed": 20260812,
+      "state_tax_compact": 0.14486812410175443,
+      "state_tax_euclidean": 0.140511416594435
+    }
+  ],
+  "seeds": [
+    20260810,
+    20260811,
+    20260812
+  ],
+  "source_files": [
+    "results/compact_phase_qwen/panel_seed20260810_step200.jsonl",
+    "results/compact_phase_qwen/panel_seed20260811_step200.jsonl",
+    "results/compact_phase_qwen/panel_seed20260812_step200.jsonl"
+  ]
+}

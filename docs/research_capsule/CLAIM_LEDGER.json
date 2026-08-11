@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "id": "C01",
+      "claim": "Circle-backed learned coefficients are the dominant performance bottleneck.",
+      "status": "ruled_out_as_dominant_within_tested_scope",
+      "scope": "Width 64, 3 layers, 400 updates, real hidden state, observed-coordinate AdamW.",
+      "evidence_tier": "A",
+      "evidence_paths": [
+        "results/compact_support/support_allocation_equal_volume_20260811/summary.json",
+        "experiments/compact_support/observed_space_adam.py",
+        "experiments/compact_support/observed_compact_harness.py"
+      ],
+      "notes": "Circle tax was +0.0015 to +0.0018 BPB against bitwise-paired real controls. Scale independence is not established."
+    },
+    {
+      "id": "C02",
+      "claim": "Raw angle-space AdamW is a clean storage control for sine-observed coefficients.",
+      "status": "ruled_out_as_clean_control",
+      "scope": "Sine observation w=A sin(theta).",
+      "evidence_tier": "A+C",
+      "evidence_paths": [
+        "experiments/compact_support/observed_space_adam.py",
+        "EXPERIMENT_JOURNAL.md"
+      ],
+      "notes": "The observation Jacobian changes realized coefficient steps. This does not rule out intrinsic manifold optimizers."
+    },
+    {
+      "id": "C03",
+      "claim": "The BF16 compact collapse was caused by compact support capacity.",
+      "status": "ruled_out",
+      "scope": "Inherited 1,000-update PrimePhase BF16 sine-centered and wrapped-linear panel.",
+      "evidence_tier": "C",
+      "evidence_paths": [
+        "EXPERIMENT_JOURNAL.md"
+      ],
+      "notes": "BF16 retraction noise was about 13 times the intended Adam movement. FP32 retraction rescued sine-centered."
+    },
+    {
+      "id": "C04",
+      "claim": "Wrapped-linear and sine-centered observations are equivalent after the BF16 fix.",
+      "status": "ruled_out_for_recorded_treatments",
+      "scope": "One inherited 1,000-update BF16 run after FP32 retraction fix.",
+      "evidence_tier": "C",
+      "evidence_paths": [
+        "EXPERIMENT_JOURNAL.md"
+      ],
+      "notes": "Sine-centered was +0.0056 IID BPB versus Euclidean; wrapped-linear was +1.0424."
+    },
+    {
+      "id": "C05",
+      "claim": "A single global fan-in support radius gives comparable normalized support to every operator shape.",
+      "status": "ruled_out",
+      "scope": "Xavier-like target scales in the corrected support panel.",
+      "evidence_tier": "A",
+      "evidence_paths": [
+        "results/compact_support/support_allocation_equal_volume_20260811/summary.json"
+      ],
+      "notes": "Support ranged from 1.732 to 3.969 target standard deviations."
+    },
+    {
+      "id": "C06",
+      "claim": "Total support-collision count is sufficient to allocate compact support.",
+      "status": "ruled_out_as_sole_objective",
+      "scope": "Equal log-volume comparison at 400 updates.",
+      "evidence_tier": "A",
+      "evidence_paths": [
+        "results/compact_support/support_allocation_equal_volume_20260811/summary.json"
+      ],
+      "notes": "A 4.39x collision reduction changed final BPB by only 0.0003. Collision location and sensitivity matter."
+    },
+    {
+      "id": "C07",
+      "claim": "A fixed centered-orthogonal phase codebook is an adequate readout design.",
+      "status": "ruled_out_as_current_head_design",
+      "scope": "Inherited tiny 400-update head probes.",
+      "evidence_tier": "C",
+      "evidence_paths": [
+        "EXPERIMENT_JOURNAL.md"
+      ],
+      "notes": "Learning the codebook recovered much more than learning only a scalar logit scale."
+    },
+    {
+      "id": "C08",
+      "claim": "Symmetric initialization alone is a sufficient repair.",
+      "status": "reported_ruled_out_as_sufficient",
+      "scope": "User-supplied live result; no newly isolated complete raw panel in this capsule.",
+      "evidence_tier": "D",
+      "evidence_paths": [],
+      "notes": "Do not promote beyond the user's report without locating or rerunning the dedicated journal."
+    },
+    {
+      "id": "C09",
+      "claim": "Circle weights materially worsen the tested phase-state architecture.",
+      "status": "not_supported",
+      "scope": "Three-seed, 200-update, approximately 97k-scalar matched screen.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "results/compact_phase_qwen/summary_seed20260810-12_step200.json"
+      ],
+      "notes": "Mean compact tax within phase-state model was +0.000869 BPB. Raw source JSONL files did not survive."
+    },
+    {
+      "id": "C10",
+      "claim": "The current phase-state architecture has parity with the matched Qwen-ish control.",
+      "status": "not_ruled_in",
+      "scope": "Three-seed, 200-update tiny screen.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "results/compact_phase_qwen/summary_seed20260810-12_step200.json"
+      ],
+      "notes": "Observed architecture gap was approximately +0.162 BPB. This is not a ceiling result."
+    },
+    {
+      "id": "C11",
+      "claim": "Post-training snapping at 10 to 12 phase bits is nearly lossless in the tiny screen.",
+      "status": "supported_within_screen",
+      "scope": "Three-seed, 200-update aggregate summary; post-training snap only.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "results/compact_phase_qwen/summary_seed20260810-12_step200.json"
+      ],
+      "notes": "Does not establish finite-grid training parity or scale independence."
+    },
+    {
+      "id": "C12",
+      "claim": "Finite-root training at roughly 8 bits per learned scalar has parity.",
+      "status": "not_established",
+      "scope": "Earlier trajectory reported promising heterogeneous plans.",
+      "evidence_tier": "D",
+      "evidence_paths": [
+        "src/phase_the_first/circle_grid_optimizer.py",
+        "src/phase_the_first/circle_grid_plan.py",
+        "experiments/language_models/prime_phase_coordinate/finite_torus_plan_search.py"
+      ],
+      "notes": "Code survived, complete raw grid-training journals did not."
+    },
+    {
+      "id": "C13",
+      "claim": "Finite learned points imply a fully finite training state.",
+      "status": "ruled_out_for_current_implementation",
+      "scope": "ErrorFeedbackGridAdamW survivor.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "src/phase_the_first/circle_grid_optimizer.py"
+      ],
+      "notes": "Learned angles remain on roots of unity, but Adam moments and sigma-delta residuals remain real-valued."
+    },
+    {
+      "id": "C14",
+      "claim": "Multi-segment grapheme product packets round-trip arbitrary bytes exactly.",
+      "status": "supported",
+      "scope": "Representation and decoder, including malformed UTF-8 and oversized graphemes.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "src/phase_the_first/grapheme_packets.py",
+        "tests/test_grapheme_packets.py"
+      ],
+      "notes": "Literal bit-level trailer serialization and causal likelihood ownership remain open."
+    },
+    {
+      "id": "C15",
+      "claim": "The multi-segment packet representation already defines a finished causal LM codec.",
+      "status": "ruled_out",
+      "scope": "Current survivor implementation.",
+      "evidence_tier": "B",
+      "evidence_paths": [
+        "src/phase_the_first/grapheme_packets.py"
+      ],
+      "notes": "Boundary ownership, stop probabilities, and trailer or header timing are not selected."
+    },
+    {
+      "id": "C16",
+      "claim": "Increasing same-class packet capacity beyond 16 is the main route to much larger byte fields.",
+      "status": "ruled_out_for_inherited_corpus_and_classifier",
+      "scope": "12.46 MB inherited corpus census.",
+      "evidence_tier": "C",
+      "evidence_paths": [
+        "results/class_run_packets/class_run_economics_corpusv2_v1_20260810T103238NYC_475a441c2bfd.json"
+      ],
+      "notes": "Mean bytes per packet saturated at 2.59 and continuation fraction fell to 0.01 percent by capacity 16."
+    },
+    {
+      "id": "C17",
+      "claim": "The inherited class-run packet result establishes parameter or compute efficiency.",
+      "status": "ruled_out_as_supported_claim",
+      "scope": "Inherited packet versus byte panel.",
+      "evidence_tier": "C",
+      "evidence_paths": [
+        "results/class_run_packets/class_run_packet_summary_v1_20260810T103238NYC_fefc7aeac86b.json",
+        "experiments/compact_support/README.md"
+      ],
+      "notes": "Packet arm had about 4x parameters, 2.15x compute per byte, and larger receptive field. It is an existence proof only."
+    },
+    {
+      "id": "C18",
+      "claim": "Toroidal black-box samplers outperform gradient methods or Euclidean black-box baselines.",
+      "status": "not_tested",
+      "scope": "Current capsule.",
+      "evidence_tier": "H",
+      "evidence_paths": [],
+      "notes": "Compact topology makes wrapped proposals natural, but no matched benchmark exists."
+    },
+    {
+      "id": "C19",
+      "claim": "A sensitivity-weighted support allocator can improve compression or loss at fixed log-volume.",
+      "status": "not_tested_but_motivated",
+      "scope": "Follow-up to equal-volume panel.",
+      "evidence_tier": "H",
+      "evidence_paths": [
+        "results/compact_support/support_allocation_equal_volume_20260811/summary.json"
+      ],
+      "notes": "Global collision count failed, while collisions moved between roles with different apparent damage."
+    },
+    {
+      "id": "C20",
+      "claim": "Actual Qwen3-scale parity has been demonstrated.",
+      "status": "not_tested",
+      "scope": "Current tiny Qwen-ish screens and inherited micro-models.",
+      "evidence_tier": "A+B+C",
+      "evidence_paths": [
+        "results/compact_phase_qwen/summary_seed20260810-12_step200.json"
+      ],
+      "notes": "No full Qwen3 architecture, tokenizer, data scale, depth, or convergence horizon was matched."
+    }
+  ]
+}
