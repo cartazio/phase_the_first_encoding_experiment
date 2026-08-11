@@ -15,12 +15,45 @@ param(
 
     [switch]$BlockAttnRes,
 
-    [switch]$Eager
+    [switch]$Eager,
+
+    [ValidateSet('none', 'clipped_gaussian', 'centered_binomial')]
+    [string]$UpdateConeLaw = 'none',
+
+    [ValidateRange(0, 1000000)]
+    [int]$UpdateConeEvery = 0,
+
+    [ValidateRange(0.0, 1000.0)]
+    [double]$UpdateConeRadialSigma = 0.1,
+
+    [ValidateRange(0.0, 3.141592653589793)]
+    [double]$UpdateConeAngularSigma = 0.05,
+
+    [ValidateRange(0.000000001, 3.141592653589793)]
+    [double]$UpdateConeAngularAperture = 0.25,
+
+    [ValidateRange(2, 1024)]
+    [int]$UpdateConeCandidates = 2,
+
+    [ValidateRange(1, 1024)]
+    [int]$UpdateConeEvalBatches = 1,
+
+    [ValidateRange(0.0, 1000.0)]
+    [double]$UpdateConeMinimumImprovementBpb = 0.0,
+
+    [ValidateRange(0.000000001, 1000.0)]
+    [double]$UpdateConeGaussianClip = 2.0,
+
+    [ValidateRange(1, 1024)]
+    [int]$UpdateConeBinomialTrials = 8
 )
 
 $ErrorActionPreference = 'Stop'
 if ($TwoBackSkip -and $BlockAttnRes) {
     throw 'Two-back skip and Block AttnRes are distinct experimental arms'
+}
+if (($UpdateConeLaw -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
+    throw 'Update-cone law and interval must be enabled together'
 }
 $env:OMP_NUM_THREADS = '1'
 $env:MKL_NUM_THREADS = '1'
@@ -87,6 +120,20 @@ try {
     if ($Eager) {
         $arguments += '--eager'
     }
+    if ($UpdateConeLaw -ne 'none') {
+        $arguments += @(
+            '--update-cone-law', $UpdateConeLaw,
+            '--update-cone-every', [string]$UpdateConeEvery,
+            '--update-cone-radial-sigma', [string]$UpdateConeRadialSigma,
+            '--update-cone-angular-sigma', [string]$UpdateConeAngularSigma,
+            '--update-cone-angular-aperture', [string]$UpdateConeAngularAperture,
+            '--update-cone-candidates', [string]$UpdateConeCandidates,
+            '--update-cone-eval-batches', [string]$UpdateConeEvalBatches,
+            '--update-cone-min-improvement-bpb', [string]$UpdateConeMinimumImprovementBpb,
+            '--update-cone-gaussian-clip', [string]$UpdateConeGaussianClip,
+            '--update-cone-binomial-trials', [string]$UpdateConeBinomialTrials
+        )
+    }
     & $pythonPath @arguments
     $exitCode = $LASTEXITCODE
 }
@@ -103,6 +150,8 @@ finally {
         two_back_skip = [bool]$TwoBackSkip
         block_attn_res = [bool]$BlockAttnRes
         compile_model = -not [bool]$Eager
+        update_cone_law = $UpdateConeLaw
+        update_cone_interval = $UpdateConeEvery
         started_at = $started.ToString('o')
         finished_at = (Get-Date).ToString('o')
         output_path = $outputPath

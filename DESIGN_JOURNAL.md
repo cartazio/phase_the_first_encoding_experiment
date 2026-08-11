@@ -99,6 +99,14 @@ Metropolis-Hastings forward/reverse proposal correction.  Clipping,
 state-dependent Adam scaling, and changing optimizer moments all enter that
 proposal density and may not be silently treated as symmetric.
 
+The first trainer arm therefore uses fixed-probe greedy rejection, not Hastings.
+It samples one global parameter-space cone around the exact AdamW displacement,
+keeps AdamW as candidate zero, and makes zero displacement absorbing rather than
+adding an unrecorded kick.  Clipped-Gaussian and centered-binomial marginals are
+separate seeded laws; the latter is only RLWE-like as a discrete noise marginal,
+with no ring or cryptographic claim.  Probe-sampler and proposal RNG states are
+checkpointed so resume reproduces the proposal sequence exactly.
+
 ## 2026-08-11 — Projective C257 induces a rotary two-cover
 
 The projective-friendly root coordinate is `theta_r = pi*r/257`, so its doubled

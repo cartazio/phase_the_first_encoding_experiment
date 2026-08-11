@@ -37,6 +37,7 @@ from .corpus_sampling import (
     map_corpus,
 )
 from .packing import tensor_content_hash
+from .perturbation import UpdateConeLaw, UpdateConeResult, select_update_cone_candidate
 from .phase_scalar_hybrid import (
     checkpoint_provenance,
     file_sha3_256,
@@ -114,6 +115,16 @@ class ProjectiveFourierTrainingConfig:
     initial_two_back_mass: float = 0.05
     block_attn_res: bool = False
     attn_res_block_size: int = 4
+    update_cone_interval: int = 0
+    update_cone_law: str = "none"
+    update_cone_radial_sigma: float = 0.1
+    update_cone_angular_sigma: float = 0.05
+    update_cone_angular_aperture: float = 0.25
+    update_cone_candidate_count: int = 2
+    update_cone_eval_batches: int = 1
+    update_cone_minimum_improvement_bpb: float = 0.0
+    update_cone_gaussian_clip: float = 2.0
+    update_cone_binomial_trials: int = 8
 
     @property
     def targets_per_update(self) -> int:
@@ -249,6 +260,45 @@ def validate_training_config(config: ProjectiveFourierTrainingConfig) -> None:
     ):
         if not math.isfinite(value) or value < 0.0 or (not allow_zero and value == 0.0):
             raise ValueError(f"{label} must be finite and {'nonnegative' if allow_zero else 'positive'}")
+    cone_enabled = config.update_cone_law != "none"
+    if config.update_cone_interval < 0:
+        raise ValueError("update-cone interval must be nonnegative")
+    if cone_enabled != (config.update_cone_interval > 0):
+        raise ValueError("update-cone law and interval must be enabled together")
+    if config.update_cone_law not in {
+        "none",
+        "clipped_gaussian",
+        "centered_binomial",
+    }:
+        raise ValueError("unknown update-cone law")
+    if config.update_cone_candidate_count < 2:
+        raise ValueError("update-cone candidates must include Adam plus a neighbor")
+    if config.update_cone_eval_batches < 1:
+        raise ValueError("update-cone evaluation batches must be positive")
+    if config.update_cone_binomial_trials < 1:
+        raise ValueError("update-cone binomial trials must be positive")
+    for value, label in (
+        (config.update_cone_radial_sigma, "update-cone radial sigma"),
+        (config.update_cone_angular_sigma, "update-cone angular sigma"),
+        (config.update_cone_minimum_improvement_bpb, "update-cone improvement"),
+    ):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{label} must be finite and nonnegative")
+    if cone_enabled and (
+        config.update_cone_radial_sigma == 0.0
+        and config.update_cone_angular_sigma == 0.0
+    ):
+        raise ValueError("enabled update cone needs radial or angular noise")
+    if (
+        not math.isfinite(config.update_cone_angular_aperture)
+        or not 0.0 < config.update_cone_angular_aperture <= math.pi
+    ):
+        raise ValueError("update-cone aperture must lie in (0, pi]")
+    if (
+        not math.isfinite(config.update_cone_gaussian_clip)
+        or config.update_cone_gaussian_clip <= 0.0
+    ):
+        raise ValueError("update-cone Gaussian clip must be finite and positive")
     config.model_config()
 
 
@@ -326,6 +376,7 @@ def source_hash_manifest(root: Path) -> dict[str, str]:
     relative_paths = (
         "src/phase_the_first/corpus_sampling.py",
         "src/phase_the_first/packing.py",
+        "src/phase_the_first/perturbation.py",
         "src/phase_the_first/phase_scalar_hybrid.py",
         "src/phase_the_first/prime_phase_pipeline.py",
         "src/phase_the_first/prime_phase_language_model.py",
@@ -430,6 +481,27 @@ def _evaluate(
     )
 
 
+@torch.no_grad()
+def _fixed_probe_bpb(
+    objective: ProjectiveFourierTrainingObjective,
+    batches: tuple[tuple[Tensor, Tensor], ...],
+    chunks: tuple[tuple[int, int], ...],
+) -> Tensor:
+    total = torch.zeros((), device=batches[0][0].device, dtype=torch.float32)
+    logical_batch_size = batches[0][0].shape[0]
+    for tokens, targets in batches:
+        if tokens.shape[0] != logical_batch_size or targets.shape != tokens.shape:
+            raise ValueError("update-cone probe batches must have one fixed shape")
+        for start, stop in chunks:
+            measurement = objective(tokens[start:stop], targets[start:stop])
+            total += (
+                (stop - start)
+                / logical_batch_size
+                * measurement.cross_entropy.float()
+            )
+    return total / len(batches) / math.log(2.0)
+
+
 PythonRandomState = tuple[int, tuple[int, ...], float | None]
 
 
@@ -441,6 +513,7 @@ def save_checkpoint(
     completed_step: int,
     config: ProjectiveFourierTrainingConfig,
     metadata: dict[str, object],
+    update_cone_state: dict[str, Tensor] | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -458,6 +531,7 @@ def save_checkpoint(
             "torch_rng": torch.get_rng_state(),
             "cuda_rng": torch.cuda.get_rng_state_all(),
             "python_rng": random.getstate(),
+            "update_cone": {} if update_cone_state is None else update_cone_state,
         },
         temporary,
     )
@@ -470,6 +544,8 @@ def restore_checkpoint(
     optimizer: torch.optim.Optimizer,
     train_sampler: DocumentRunSampler,
     config: ProjectiveFourierTrainingConfig,
+    update_cone_probe: DocumentSampler | None = None,
+    update_cone_generator: torch.Generator | None = None,
 ) -> tuple[int, dict[str, object]]:
     payload = cast(
         dict[str, object], torch.load(path, map_location="cpu", weights_only=True)
@@ -481,8 +557,10 @@ def restore_checkpoint(
     if payload.get("model_config") != model_config_record(model.config):
         raise ValueError("resume checkpoint model configuration differs")
     saved_config = cast(dict[str, object], payload["config"])
+    default_config = checkpoint_config_record(ProjectiveFourierTrainingConfig())
     for key, value in checkpoint_config_record(config).items():
-        if key != "steps" and saved_config.get(key) != value:
+        saved_value = saved_config.get(key, default_config[key])
+        if key != "steps" and saved_value != value:
             raise ValueError(f"resume configuration differs at {key}")
     start_step = cast(int, payload["step"])
     if config.steps <= start_step:
@@ -493,6 +571,18 @@ def restore_checkpoint(
     torch.set_rng_state(cast(Tensor, payload["torch_rng"]))
     torch.cuda.set_rng_state_all(cast(list[Tensor], payload["cuda_rng"]))
     random.setstate(cast(PythonRandomState, payload["python_rng"]))
+    update_cone_state = cast(dict[str, Tensor], payload.get("update_cone", {}))
+    if config.update_cone_law != "none":
+        if update_cone_probe is None or update_cone_generator is None:
+            raise ValueError("enabled update cone requires resumable probe state")
+        if set(update_cone_state) != {"probe_generator", "proposal_generator"}:
+            raise ValueError("checkpoint lacks exact update-cone stochastic state")
+        update_cone_probe.load_state_dict(
+            {"generator": update_cone_state["probe_generator"]}
+        )
+        update_cone_generator.set_state(update_cone_state["proposal_generator"])
+    elif update_cone_state:
+        raise ValueError("disabled update cone cannot restore active cone state")
     return start_step, cast(dict[str, object], payload["metadata"])
 
 
@@ -501,7 +591,13 @@ def _build_samplers(
     spans_path: Path,
     config: ProjectiveFourierTrainingConfig,
     device: torch.device,
-) -> tuple[DocumentRunSampler, DocumentSampler, DocumentSampler, list[Segment]]:
+) -> tuple[
+    DocumentRunSampler,
+    DocumentSampler,
+    DocumentSampler,
+    DocumentSampler,
+    list[Segment],
+]:
     partitions = partition_corpus(parse_spans(spans_path), config.sequence_length, 0.05, 4)
     train = DocumentRunSampler(
         packed,
@@ -527,7 +623,15 @@ def _build_samplers(
         device,
         config.seed + 3,
     )
-    return train, iid, ood, partitions.train
+    update_cone_probe = DocumentSampler(
+        packed,
+        partitions.iid_validation,
+        "update-cone probe",
+        config.sequence_length,
+        device,
+        config.seed + 4,
+    )
+    return train, iid, ood, update_cone_probe, partitions.train
 
 
 def run(
@@ -557,9 +661,13 @@ def run(
     torch.cuda.manual_seed_all(config.seed)
 
     packed = map_corpus(corpus_path, device, force_host=True)
-    train, iid_validation, ood_validation, train_segments = _build_samplers(
-        packed, spans_path, config, device
-    )
+    (
+        train,
+        iid_validation,
+        ood_validation,
+        update_cone_probe,
+        train_segments,
+    ) = _build_samplers(packed, spans_path, config, device)
     slots = tuple(
         PinnedByteBatchSlot(config.logical_batch_size, config.sequence_length)
         for _ in range(config.host_slots)
@@ -592,11 +700,19 @@ def run(
         betas=(0.9, 0.95),
         fused=True,
     )
+    parameters = tuple(model.parameters())
+    update_cone_generator = torch.Generator(device=device).manual_seed(config.seed + 5)
     start_step = 0
     resumed_metadata: dict[str, object] | None = None
     if resume_path is not None:
         start_step, resumed_metadata = restore_checkpoint(
-            resume_path, model, optimizer, train, config
+            resume_path,
+            model,
+            optimizer,
+            train,
+            config,
+            update_cone_probe,
+            update_cone_generator,
         )
     updates_to_run = config.steps - start_step
 
@@ -665,6 +781,16 @@ def run(
             "applies_to": "block_attn_res_pseudo_queries",
         },
         "optimizer": {"name": "AdamW", "betas": [0.9, 0.95], "fused": True},
+        "update_cone": {
+            "enabled": config.update_cone_law != "none",
+            "law": config.update_cone_law,
+            "axis": "exact_adamw_parameter_displacement",
+            "candidate_zero": "exact_adamw_update",
+            "acceptance": "greedy_fixed_probe_rejection_not_hastings",
+            "probe_objective": "iid_byte_cross_entropy_bpb",
+            "proposal_seed": config.seed + 5,
+            "probe_seed": config.seed + 4,
+        },
         "schedule": "fixed",
         "precision": f"{config.dtype}_parameters_compute_and_loss",
         "compile": {
@@ -717,6 +843,9 @@ def run(
     chunks = chunk_ranges(config.logical_batch_size, config.physical_cap)
     training_seconds = 0.0
     steady_training_seconds = 0.0
+    update_cone_seconds = 0.0
+    update_cone_trials = 0
+    update_cone_accepts = 0
     experiment_started = time.perf_counter()
     last_metrics_publish = experiment_started
     torch.cuda.reset_peak_memory_stats()
@@ -778,6 +907,15 @@ def run(
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 model.parameters(), config.grad_clip, error_if_nonfinite=True
             )
+            update_cone_this_step = (
+                config.update_cone_interval > 0
+                and step % config.update_cone_interval == 0
+            )
+            pre_update_snapshots = (
+                tuple(parameter.detach().clone() for parameter in parameters)
+                if update_cone_this_step
+                else ()
+            )
             optimizer.step()
             torch.cuda.synchronize()
             update_seconds = time.perf_counter() - update_started
@@ -787,6 +925,78 @@ def run(
                 steady_training_seconds += update_seconds
             consumed_sampler_state = message.sampler_state
             free_slots.put(message.index)
+
+            latest_update_cone: UpdateConeResult | None = None
+            if update_cone_this_step:
+                cone_started = time.perf_counter()
+                probe_batches = tuple(
+                    update_cone_probe.sample(config.logical_batch_size)[:2]
+                    for _ in range(config.update_cone_eval_batches)
+                )
+                model.eval()
+
+                def probe_objective(
+                    batches: tuple[tuple[Tensor, Tensor], ...] = probe_batches,
+                ) -> Tensor:
+                    return _fixed_probe_bpb(eager_objective, batches, chunks)
+
+                try:
+                    latest_update_cone = select_update_cone_candidate(
+                        parameters,
+                        pre_update_snapshots,
+                        probe_objective,
+                        law=cast(UpdateConeLaw, config.update_cone_law),
+                        radial_sigma=config.update_cone_radial_sigma,
+                        angular_sigma=config.update_cone_angular_sigma,
+                        angular_aperture=config.update_cone_angular_aperture,
+                        generator=update_cone_generator,
+                        minimum_improvement=(
+                            config.update_cone_minimum_improvement_bpb
+                        ),
+                        candidate_count=config.update_cone_candidate_count,
+                        gaussian_clip=config.update_cone_gaussian_clip,
+                        binomial_trials=config.update_cone_binomial_trials,
+                    )
+                finally:
+                    model.train()
+                torch.cuda.synchronize()
+                cone_seconds = time.perf_counter() - cone_started
+                update_cone_seconds += cone_seconds
+                update_cone_trials += 1
+                update_cone_accepts += int(latest_update_cone.accepted)
+                cone_record = {
+                    "event": "update_cone",
+                    "step": step,
+                    "law": latest_update_cone.law,
+                    "accepted": latest_update_cone.accepted,
+                    "selected_candidate": latest_update_cone.selected_candidate,
+                    "candidate_probe_bpb": latest_update_cone.candidate_losses,
+                    "ordinary_probe_bpb": latest_update_cone.ordinary_loss,
+                    "selected_probe_bpb": latest_update_cone.selected_loss,
+                    "probe_bpb_delta": (
+                        latest_update_cone.selected_loss
+                        - latest_update_cone.ordinary_loss
+                    ),
+                    "update_rms": latest_update_cone.update_rms,
+                    "candidate_noise_rms": (
+                        latest_update_cone.candidate_noise_rms
+                    ),
+                    "candidate_radial_multipliers": (
+                        latest_update_cone.candidate_radial_multipliers
+                    ),
+                    "candidate_angular_offsets": (
+                        latest_update_cone.candidate_angular_offsets
+                    ),
+                    "selected_radial_multiplier": (
+                        latest_update_cone.selected_radial_multiplier
+                    ),
+                    "selected_angular_offset": (
+                        latest_update_cone.selected_angular_offset
+                    ),
+                    "acceptance_rate": update_cone_accepts / update_cone_trials,
+                    "seconds": cone_seconds,
+                }
+                log.write(json.dumps(cone_record, sort_keys=True) + "\n")
 
             targets_seen = step * config.targets_per_update
             segment_targets_seen = completed_updates * config.targets_per_update
@@ -831,6 +1041,14 @@ def run(
                 "performance/ready_wait_seconds": ready_wait,
                 "performance/peak_memory_reserved_gib": (
                     torch.cuda.max_memory_reserved() / (1024**3)
+                ),
+                "performance/update_cone_seconds": update_cone_seconds,
+                "optimization/update_cone_trials": update_cone_trials,
+                "optimization/update_cone_accepts": update_cone_accepts,
+                "optimization/update_cone_acceptance_rate": (
+                    0.0
+                    if update_cone_trials == 0
+                    else update_cone_accepts / update_cone_trials
                 ),
                 "time/training_seconds": training_seconds,
                 "time/experiment_seconds": time.perf_counter() - experiment_started,
@@ -889,6 +1107,16 @@ def run(
                     step,
                     config,
                     metadata,
+                    (
+                        {
+                            "probe_generator": update_cone_probe.state_dict()[
+                                "generator"
+                            ],
+                            "proposal_generator": update_cone_generator.get_state(),
+                        }
+                        if config.update_cone_law != "none"
+                        else None
+                    ),
                 )
                 checkpoint_record = {
                     "event": "checkpoint",
@@ -942,6 +1170,20 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--initial-two-back-mass", type=float, default=0.05)
     parser.add_argument("--block-attn-res", action="store_true")
     parser.add_argument("--attn-res-block-size", type=int, default=4)
+    parser.add_argument(
+        "--update-cone-law",
+        choices=("none", "clipped_gaussian", "centered_binomial"),
+        default="none",
+    )
+    parser.add_argument("--update-cone-every", type=int, default=0)
+    parser.add_argument("--update-cone-radial-sigma", type=float, default=0.1)
+    parser.add_argument("--update-cone-angular-sigma", type=float, default=0.05)
+    parser.add_argument("--update-cone-angular-aperture", type=float, default=0.25)
+    parser.add_argument("--update-cone-candidates", type=int, default=2)
+    parser.add_argument("--update-cone-eval-batches", type=int, default=1)
+    parser.add_argument("--update-cone-min-improvement-bpb", type=float, default=0.0)
+    parser.add_argument("--update-cone-gaussian-clip", type=float, default=2.0)
+    parser.add_argument("--update-cone-binomial-trials", type=int, default=8)
     return parser.parse_args()
 
 
@@ -967,6 +1209,18 @@ def main() -> None:
         initial_two_back_mass=cast(float, args.initial_two_back_mass),
         block_attn_res=cast(bool, args.block_attn_res),
         attn_res_block_size=cast(int, args.attn_res_block_size),
+        update_cone_interval=cast(int, args.update_cone_every),
+        update_cone_law=cast(str, args.update_cone_law),
+        update_cone_radial_sigma=cast(float, args.update_cone_radial_sigma),
+        update_cone_angular_sigma=cast(float, args.update_cone_angular_sigma),
+        update_cone_angular_aperture=cast(float, args.update_cone_angular_aperture),
+        update_cone_candidate_count=cast(int, args.update_cone_candidates),
+        update_cone_eval_batches=cast(int, args.update_cone_eval_batches),
+        update_cone_minimum_improvement_bpb=cast(
+            float, args.update_cone_min_improvement_bpb
+        ),
+        update_cone_gaussian_clip=cast(float, args.update_cone_gaussian_clip),
+        update_cone_binomial_trials=cast(int, args.update_cone_binomial_trials),
     )
     run(
         config,

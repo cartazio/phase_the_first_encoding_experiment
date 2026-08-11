@@ -13,12 +13,45 @@ param(
 
     [switch]$BlockAttnRes,
 
-    [switch]$Eager
+    [switch]$Eager,
+
+    [ValidateSet('none', 'clipped_gaussian', 'centered_binomial')]
+    [string]$UpdateConeLaw = 'none',
+
+    [ValidateRange(0, 1000000)]
+    [int]$UpdateConeEvery = 0,
+
+    [ValidateRange(0.0, 1000.0)]
+    [double]$UpdateConeRadialSigma = 0.1,
+
+    [ValidateRange(0.0, 3.141592653589793)]
+    [double]$UpdateConeAngularSigma = 0.05,
+
+    [ValidateRange(0.000000001, 3.141592653589793)]
+    [double]$UpdateConeAngularAperture = 0.25,
+
+    [ValidateRange(2, 1024)]
+    [int]$UpdateConeCandidates = 2,
+
+    [ValidateRange(1, 1024)]
+    [int]$UpdateConeEvalBatches = 1,
+
+    [ValidateRange(0.0, 1000.0)]
+    [double]$UpdateConeMinimumImprovementBpb = 0.0,
+
+    [ValidateRange(0.000000001, 1000.0)]
+    [double]$UpdateConeGaussianClip = 2.0,
+
+    [ValidateRange(1, 1024)]
+    [int]$UpdateConeBinomialTrials = 8
 )
 
 $ErrorActionPreference = 'Stop'
 if ($TwoBackSkip -and $BlockAttnRes) {
     throw 'Two-back skip and Block AttnRes are distinct experimental arms'
+}
+if (($UpdateConeLaw -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
+    throw 'Update-cone law and interval must be enabled together'
 }
 $repositoryRoot = [IO.Path]::GetFullPath(
     (Join-Path $PSScriptRoot '..\..\..\..')
@@ -63,6 +96,20 @@ if ($BlockAttnRes) {
 if ($Eager) {
     $workerArguments += '-Eager'
 }
+if ($UpdateConeLaw -ne 'none') {
+    $workerArguments += @(
+        '-UpdateConeLaw', $UpdateConeLaw,
+        '-UpdateConeEvery', [string]$UpdateConeEvery,
+        '-UpdateConeRadialSigma', [string]$UpdateConeRadialSigma,
+        '-UpdateConeAngularSigma', [string]$UpdateConeAngularSigma,
+        '-UpdateConeAngularAperture', [string]$UpdateConeAngularAperture,
+        '-UpdateConeCandidates', [string]$UpdateConeCandidates,
+        '-UpdateConeEvalBatches', [string]$UpdateConeEvalBatches,
+        '-UpdateConeMinimumImprovementBpb', [string]$UpdateConeMinimumImprovementBpb,
+        '-UpdateConeGaussianClip', [string]$UpdateConeGaussianClip,
+        '-UpdateConeBinomialTrials', [string]$UpdateConeBinomialTrials
+    )
+}
 $process = Start-Process `
     -FilePath $powershellPath `
     -ArgumentList $workerArguments `
@@ -81,6 +128,8 @@ $status = @{
     two_back_skip = [bool]$TwoBackSkip
     block_attn_res = [bool]$BlockAttnRes
     compile_model = -not [bool]$Eager
+    update_cone_law = $UpdateConeLaw
+    update_cone_interval = $UpdateConeEvery
     launched_at = (Get-Date).ToString('o')
     output_path = $outputPath
     checkpoint_path = $checkpointPath

@@ -186,6 +186,39 @@ def test_checkpoint_configuration_uses_only_safe_primitive_globals() -> None:
     assert payload["model_config"]["real_dimensions"] == 257
 
 
+def test_checkpoint_preserves_exact_update_cone_rng_state() -> None:
+    model = _small_model()
+    optimizer = torch.optim.AdamW(projective_optimizer_parameter_groups(model, 0.1))
+    config = ProjectiveFourierTrainingConfig(
+        steps=1,
+        update_cone_interval=10,
+        update_cone_law="centered_binomial",
+    )
+    cone_state = {
+        "probe_generator": torch.Generator().manual_seed(41).get_state(),
+        "proposal_generator": torch.Generator().manual_seed(43).get_state(),
+    }
+
+    with tempfile.TemporaryDirectory() as temporary:
+        checkpoint = Path(temporary) / "checkpoint.pt"
+        save_checkpoint(
+            checkpoint,
+            model,
+            optimizer,
+            {"generator": torch.Generator().get_state()},
+            1,
+            config,
+            {"test": "update-cone-state"},
+            cone_state,
+        )
+        payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+
+    restored = cast(dict[str, torch.Tensor], payload["update_cone"])
+    assert set(restored) == set(cone_state)
+    for key, expected in cone_state.items():
+        torch.testing.assert_close(restored[key], expected, rtol=0.0, atol=0.0)
+
+
 def test_checkpoint_reconstitutes_bit_identical_model_output() -> None:
     torch.manual_seed(29)
     model = _small_model(two_back_skip=True).eval()
@@ -207,6 +240,8 @@ def test_checkpoint_reconstitutes_bit_identical_model_output() -> None:
         )
         assert torch.serialization.get_unsafe_globals_in_checkpoint(checkpoint) == []
         payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+
+    assert payload["update_cone"] == {}
 
     restored_config = ProjectiveFourierConfig(**payload["model_config"])
     restored = ProjectiveFourierLanguageModel(restored_config).eval()
@@ -270,10 +305,43 @@ def test_invalid_regularization_and_position_domain_fail_closed() -> None:
         raise AssertionError("sequence outside the C257 position domain was admitted")
 
 
+def test_update_cone_is_an_explicit_separate_training_arm() -> None:
+    enabled = ProjectiveFourierTrainingConfig(
+        update_cone_interval=10,
+        update_cone_law="clipped_gaussian",
+    )
+    validate_training_config(enabled)
+
+    invalid = (
+        ProjectiveFourierTrainingConfig(
+            update_cone_interval=10,
+            update_cone_law="none",
+        ),
+        ProjectiveFourierTrainingConfig(
+            update_cone_interval=0,
+            update_cone_law="centered_binomial",
+        ),
+        ProjectiveFourierTrainingConfig(
+            update_cone_interval=10,
+            update_cone_law="clipped_gaussian",
+            update_cone_radial_sigma=0.0,
+            update_cone_angular_sigma=0.0,
+        ),
+    )
+    for config in invalid:
+        try:
+            validate_training_config(config)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid update-cone arm was admitted")
+
+
 def test_source_manifest_hashes_the_reconstitution_closure() -> None:
     root = Path(__file__).resolve().parents[1]
     manifest = source_hash_manifest(root)
 
     assert "src/phase_the_first/projective_fourier_language_model.py" in manifest
     assert "src/phase_the_first/projective_fourier_training.py" in manifest
+    assert "src/phase_the_first/perturbation.py" in manifest
     assert all(len(digest) == 64 for digest in manifest.values())
