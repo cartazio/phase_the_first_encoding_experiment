@@ -2,6 +2,43 @@
 
 Author: Carter Schonwald
 
+## 2026-08-11 08:00 NYC — Wrapped coordinate match is terminal; phase calculator induced
+
+The FP32 `wrapped_linear_matched_effective_step` 1K run completed from source
+commit `22d57cb027506392319c5a1dcfa09ad15760eebf`; its compiled preflight
+returned zero and checkpointed as SHA3-256
+`91449f0244d9a12c17a1f8f926c18b24eb60e65c4b10739059906b1a4b1b0123`.
+At matched step 650 its train/IID/OOD BPB was
+`3.8421419513 / 3.9199495116 / 3.8198446208`, versus sine FP32 IID
+`3.9270562878`, historical wrapped FP32 IID `4.3841323474`, and Euclidean FP32
+IID `3.8920506811`.  Terminal train/IID/OOD was
+`3.5476450513 / 3.6678276981 / 3.5579459669`, only
+`+0.0096462 / +0.0027544 / +0.0011037` behind sine FP32, while improving on
+historical wrapped FP32 by `0.5137879 / 0.4128967 / 0.4482134`.  The
+matrix-only pi gradient/LR treatment therefore recovered essentially the entire
+coordinate deficit.  The worker returned zero, stderr is empty, gradients stayed
+finite, steady throughput was about 15.4K targets/s, and terminal checkpoint
+SHA3-256 is
+`ab5a802074b2303f2e6e7581b66f096c89c3928f4628e0c65573f1cbf03a2871`.
+Restricted loading of preflight and terminal checkpoints passed.  All 23,255,975
+matrix angles remained on the principal half-circle (`max |theta|=1.13284`),
+with minimum wrapped-seam distance `2.00876`; no angle came within `0.1` of the
+seam.  The successful treatment therefore did not rely on seam crossings.
+
+The committed FP32 phase-circuit calculator at `bf7c523` trained a shared
+Fourier cell only from whole-addition outputs at widths two through four, with
+all intermediate carries latent.  Terminal training loss was `1.5809255e-7`;
+the induced cell passed all eight local cases, all 65,536 eight-bit operand
+pairs, and 4,096/4,096 samples at widths 9, 16, and 30.  A fresh checkpoint-only
+evaluation reproduced every metric.  The primary checkpoint is
+`runs/phase_circuit_calculator/phase_fourier_end_to_end_addition_adder_checkpoint_v1_20260811T075700NYC_56f43b4ed0b1.pt`
+(full SHA3-256
+`56f43b4ed0b16066baeb7e9e4fa59f501720cb29e6b5c0a41b5a9dd0d829c13b`);
+the source+checkpoint+result bundle is
+`phase_fourier_end_to_end_addition_adder_bundle_v1_20260811T075700NYC_8655c93fce83.zip`.
+Next calculator controls: unshared per-position cells, then multiplication and
+division circuits without silently baking their algorithms into the topology.
+
 ## 2026-08-09 06:08:26 NYC — Circle-input/basic-decoder treatment is terminal
 
 The requested 10K treatment completed successfully. Board key:

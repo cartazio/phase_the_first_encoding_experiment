@@ -13,9 +13,10 @@ The first calculator cell gradient-trains two outputs over all eight Fourier
 characters of the three input bits `(left, right, carry)`, then reuses that one
 cell as a ripple-carry circuit.  Exhaustive local and eight-bit evaluations plus
 sampled unseen widths separate successful cell composition from training loss.
-This is an inspectable constructive baseline, not yet evidence that end-to-end
-training induces topology: the next arm removes local carry labels and trains a
-shared cell only from whole-addition answers, against an unshared control.
+The stronger `end_to_end_addition` arm removes local carry labels and trains the
+same shared cell only from whole-addition answers at widths two through four;
+every intermediate carry is latent.  An unshared per-position circuit remains
+the memorization control for later topology-ablation work.
 
 The runner snapshots its sources and records their hashes, Git commit and dirty
 fingerprint, seed/config, FP32 precision, learned coefficients, checkpoint hash,
