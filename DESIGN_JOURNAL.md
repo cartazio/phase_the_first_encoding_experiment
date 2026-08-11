@@ -7,6 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Dancing versus shuffling isolates wrapped optimizer coordinates
+
+The next matrix cell is FP32 `wrapped_linear_matched_effective_step`.  It keeps
+the executed wrapped coefficient law `w=theta/pi` and changes only how its
+matrix angles enter AdamW: multiply their recovered pre-clip gradients by
+`pi`, and multiply only their learning rate by `pi`.  Ordinary phase offsets,
+compact amplitudes, biases, and readout parameters retain the historical base
+learning rate.  This is distinct from globally raising LR and from the
+historical `shared_angle_step` control.
+
+The cell tests whether wrapped-linear's FP32 deficit is mostly optimizer
+coordinate scale: `dw/dtheta=1/pi` shrinks both its contribution to global
+gradient clipping and its effective post-Adam coefficient movement.  A failure
+to approach the sine-centered FP32 trajectory rejects that simple explanation
+and points toward the wrapped seam, gradient history, or another interaction.
+The separate BF16 forward-resolution repair remains a correctness fix, not a
+causal axis in this FP32 comparison.
+
 ## 2026-08-10 — Packet boundaries by grapheme, emission by byte
 
 Accepted (Carter, live): class-run packet tokenization segments at grapheme

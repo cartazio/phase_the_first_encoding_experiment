@@ -15,6 +15,7 @@ import random
 import threading
 import time
 from dataclasses import asdict, dataclass
+from enum import Enum
 from pathlib import Path
 from typing import TextIO, cast
 
@@ -22,7 +23,7 @@ import torch
 from torch import Tensor, nn
 from torch._inductor.runtime.cache_dir_utils import cache_dir as inductor_cache_dir
 
-from .compact_matrix import MatrixParameterization
+from .compact_matrix import CompactPhaseLinear, MatrixParameterization
 from .corpus_sampling import (
     DocumentRunSampler,
     DocumentSampler,
@@ -65,6 +66,13 @@ from .semantic_index import SemanticCoordinateIndex
 from .training_schedule import logarithmic_event_steps, periodic_event_steps
 
 
+class PrimePhaseMatrixOptimizerTreatment(str, Enum):
+    """Optimizer-coordinate law for compact matrix angles."""
+
+    SHARED_ANGLE_STEP = "shared_angle_step"
+    MATCHED_EFFECTIVE_STEP = "matched_effective_step"
+
+
 @dataclass(frozen=True)
 class PrimePhaseTrainingConfig:
     """The deliberately small first real PrimePhase treatment."""
@@ -82,6 +90,9 @@ class PrimePhaseTrainingConfig:
     eval_batches: int = 4
     compile_model: bool = True
     matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN
+    matrix_optimizer_treatment: PrimePhaseMatrixOptimizerTreatment = (
+        PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
+    )
     phase_dtype: str = "float16"
     byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
     byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
@@ -110,6 +121,7 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
         raise ValueError("validation settings must be positive")
     if config.phase_dtype not in {"float16", "bfloat16", "float32"}:
         raise ValueError("phase dtype must be float16, bfloat16, or float32")
+    _validate_matrix_optimizer_treatment(config)
     if (
         config.byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS
         and config.root257_scale_law
@@ -133,6 +145,95 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
             " output; set projective_readout_initialization=uniform_logits_zero"
             " explicitly for root-257 heads"
         )
+
+
+def _validate_matrix_optimizer_treatment(config: PrimePhaseTrainingConfig) -> None:
+    if (
+        config.matrix_optimizer_treatment
+        is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
+        and config.matrix_parameterization is not MatrixParameterization.WRAPPED_LINEAR
+    ):
+        raise ValueError("matched effective step requires wrapped_linear matrices")
+
+
+def _matrix_angle_parameters(model: nn.Module) -> tuple[nn.Parameter, ...]:
+    return tuple(
+        module.angles
+        for module in model.modules()
+        if isinstance(module, CompactPhaseLinear)
+    )
+
+
+def prime_optimizer_parameter_groups(
+    model: nn.Module,
+    config: PrimePhaseTrainingConfig,
+) -> list[dict[str, object]]:
+    """Build groups while isolating the wrapped-matrix coordinate treatment."""
+
+    _validate_matrix_optimizer_treatment(config)
+    groups = optimizer_parameter_groups(model, config.weight_decay)
+    if (
+        config.matrix_optimizer_treatment
+        is PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
+    ):
+        return groups
+
+    matrix_parameters = _matrix_angle_parameters(model)
+    matrix_identities = {id(parameter) for parameter in matrix_parameters}
+    if not matrix_parameters:
+        raise ValueError("matched effective step requires compact matrix parameters")
+
+    separated: list[dict[str, object]] = []
+    found: set[int] = set()
+    for group in groups:
+        members = cast(list[nn.Parameter], group["params"])
+        matrix_members = [
+            parameter for parameter in members if id(parameter) in matrix_identities
+        ]
+        ordinary_members = [
+            parameter for parameter in members if id(parameter) not in matrix_identities
+        ]
+        if ordinary_members:
+            ordinary_group = dict(group)
+            ordinary_group["params"] = ordinary_members
+            ordinary_group["lr"] = config.learning_rate
+            if group.get("geometry") == "phase_angle":
+                ordinary_group["optimizer_role"] = "ordinary_phase_angles"
+            separated.append(ordinary_group)
+        if matrix_members:
+            if group.get("geometry") != "phase_angle":
+                raise AssertionError("compact matrix angles left the phase-angle group")
+            found.update(id(parameter) for parameter in matrix_members)
+            separated.append(
+                {
+                    **group,
+                    "params": matrix_members,
+                    "lr": config.learning_rate * math.pi,
+                    "optimizer_role": "matrix_angles",
+                    "gradient_multiplier": math.pi,
+                }
+            )
+    if found != matrix_identities:
+        raise AssertionError("optimizer grouping lost compact matrix angles")
+    return separated
+
+
+@torch.no_grad()
+def transform_matrix_gradients_for_optimizer_(
+    model: nn.Module,
+    config: PrimePhaseTrainingConfig,
+) -> None:
+    """Recover wrapped-linear coefficient gradients before global clipping."""
+
+    _validate_matrix_optimizer_treatment(config)
+    if (
+        config.matrix_optimizer_treatment
+        is PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
+    ):
+        return
+    for parameter in _matrix_angle_parameters(model):
+        if parameter.grad is not None:
+            parameter.grad.mul_(math.pi)
 
 
 def _torch_dtype(name: str) -> torch.dtype:
@@ -283,6 +384,7 @@ def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, obje
     """Represent checkpoint configuration using restricted-loader-safe primitives."""
     record = cast(dict[str, object], asdict(config))
     record["matrix_parameterization"] = config.matrix_parameterization.value
+    record["matrix_optimizer_treatment"] = config.matrix_optimizer_treatment.value
     record["byte_input"] = config.byte_input.value
     record["byte_output"] = config.byte_output.value
     record["root257_scale_law"] = config.root257_scale_law.value
@@ -454,7 +556,7 @@ def run(
             ),
         )
     optimizer = torch.optim.AdamW(
-        optimizer_parameter_groups(model, config.weight_decay),
+        prime_optimizer_parameter_groups(model, config),
         lr=config.learning_rate,
         betas=(0.9, 0.95),
         fused=True,
@@ -498,6 +600,22 @@ def run(
         "schedule": "fixed",
         "precision": f"{config.phase_dtype}_parameters_compute_and_loss",
         "matrix_parameterization": config.matrix_parameterization.value,
+        "matrix_optimizer_treatment": config.matrix_optimizer_treatment.value,
+        "matrix_optimizer_geometry": {
+            "matrix_gradient_multiplier": (
+                math.pi
+                if config.matrix_optimizer_treatment
+                is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
+                else 1.0
+            ),
+            "matrix_learning_rate": (
+                config.learning_rate * math.pi
+                if config.matrix_optimizer_treatment
+                is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
+                else config.learning_rate
+            ),
+            "ordinary_learning_rate": config.learning_rate,
+        },
         "byte_input": config.byte_input.value,
         "byte_output": config.byte_output.value,
         "root257_scale_law": config.root257_scale_law.value,
@@ -608,6 +726,7 @@ def run(
                     )
                 ).float()
                 readout_metrics += weight * chunk_metrics.detach()
+            transform_matrix_gradients_for_optimizer_(model, config)
             gradient_norm = torch.nn.utils.clip_grad_norm_(
                 model.parameters(), config.grad_clip, error_if_nonfinite=True
             )
@@ -631,6 +750,12 @@ def run(
                 "bpb/train": train_bpb,
                 "optimization/gradient_norm": float(gradient_norm),
                 "optimization/learning_rate": config.learning_rate,
+                "optimization/matrix_learning_rate": (
+                    config.learning_rate * math.pi
+                    if config.matrix_optimizer_treatment
+                    is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
+                    else config.learning_rate
+                ),
                 "readout/resultant_magnitude": float(readout_metrics[0]),
                 "readout/normalized_coherence": float(readout_metrics[1]),
                 "readout/effective_concentration": float(readout_metrics[2]),
@@ -762,6 +887,11 @@ def arguments() -> argparse.Namespace:
         default=MatrixParameterization.EUCLIDEAN.value,
     )
     parser.add_argument(
+        "--matrix-optimizer-treatment",
+        choices=tuple(item.value for item in PrimePhaseMatrixOptimizerTreatment),
+        default=PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP.value,
+    )
+    parser.add_argument(
         "--byte-input",
         choices=tuple(item.value for item in PrimePhaseByteInput),
         default=PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS.value,
@@ -796,6 +926,9 @@ def main() -> None:
         compile_model=not cast(bool, args.eager),
         matrix_parameterization=MatrixParameterization(
             cast(str, args.matrix_parameterization)
+        ),
+        matrix_optimizer_treatment=PrimePhaseMatrixOptimizerTreatment(
+            cast(str, args.matrix_optimizer_treatment)
         ),
         phase_dtype=cast(str, args.phase_dtype),
         byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),

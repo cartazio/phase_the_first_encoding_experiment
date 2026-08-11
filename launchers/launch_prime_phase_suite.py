@@ -33,7 +33,17 @@ SEMANTIC_INDEX = ROOT / (
     "semantic_coordinates_cp1252_benchmark_v2_20260807T223000NYC_9395794150f3.sqlite3"
 )
 DASHBOARD_LOG_ROOT = ROOT / "logs/phase_prime_fp16"
-TREATMENTS = ("euclidean", "sine_centered", "wrapped_linear")
+BASELINE_TREATMENTS = ("euclidean", "sine_centered", "wrapped_linear")
+TREATMENT_COORDINATES = {
+    "euclidean": ("euclidean", "shared_angle_step"),
+    "sine_centered": ("sine_centered", "shared_angle_step"),
+    "wrapped_linear": ("wrapped_linear", "shared_angle_step"),
+    "wrapped_linear_matched_effective_step": (
+        "wrapped_linear",
+        "matched_effective_step",
+    ),
+}
+TREATMENTS = tuple(TREATMENT_COORDINATES)
 
 
 def journal_complete(path: Path) -> bool:
@@ -109,6 +119,9 @@ def worker(
         run_directory.mkdir(parents=True)
         output = DASHBOARD_LOG_ROOT / f"{name}.ndjson"
         checkpoint = checkpoint_root / f"{name}.pt"
+        matrix_parameterization, matrix_optimizer_treatment = TREATMENT_COORDINATES[
+            treatment
+        ]
         arguments = [
             UV,
             "run",
@@ -140,7 +153,9 @@ def worker(
             "--validation-interval",
             "25",
             "--matrix-parameterization",
-            treatment,
+            matrix_parameterization,
+            "--matrix-optimizer-treatment",
+            matrix_optimizer_treatment,
             "--phase-dtype",
             phase_dtype,
         ]
@@ -160,6 +175,8 @@ def worker(
         results.append(
             {
                 "treatment": treatment,
+                "matrix_parameterization": matrix_parameterization,
+                "matrix_optimizer_treatment": matrix_optimizer_treatment,
                 "stage": stage,
                 "steps": steps,
                 "returncode": completed.returncode,
@@ -187,7 +204,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--precompile-first", action="store_true")
     parser.add_argument("--euclidean-first", action="store_true")
     parser.add_argument(
-        "--treatments", nargs="+", choices=TREATMENTS, default=list(TREATMENTS)
+        "--treatments",
+        nargs="+",
+        choices=TREATMENTS,
+        default=list(BASELINE_TREATMENTS),
     )
     parser.add_argument("--worker", action="store_true")
     parser.add_argument("--state-directory", type=Path)
