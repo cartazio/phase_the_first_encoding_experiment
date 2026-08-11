@@ -1,0 +1,18 @@
+# Author: Carter Schonwald
+schema_version = 1
+source_repository = "ssh://git@github.com/cartazio/pytorch.git"
+git_commit = "b1b3de07761d51bdaedde6ecb192761e40712cff"
+torch_version = "2.14.0a0+gitb1b3de0"
+cuda_version = "13.3"
+# Carter's Torch source pins unreleased Triton 3.8.0.  This is the newest
+# native Windows wheel available on 2026-08-11; the corruption canary is the
+# executable compatibility gate.
+triton_windows_version = "3.7.1.post27"
+cpu_intraop_threads = 1
+wheel_filename = "torch-2.14.0a0+gitb1b3de0-cp312-cp312-win_amd64.whl"
+wheel_size_bytes = 1272260327
+wheel_sha256 = "adbe77a76629d2429a5d8e45a0daf86f0ab3a2f86b547609f902f6322d3d450c"
+wheel_sha3_256 = "2233eb4b3d9583e408bdfcf7d8fb53fbb4de75d755f58f012f2b053931e3dd74"
+wheel_tag = "cp312-cp312-win_amd64"
+corruption_canary = "experiments/compiler_reproducers/inductor_scalar_fusion_repro.py"
+cpu_multithread_reproducer = "experiments/compiler_reproducers/cpu_thread_parity_canary.py"

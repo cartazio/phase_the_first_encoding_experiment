@@ -58,6 +58,36 @@ from .projective_fourier_language_model import (
 )
 from .training_schedule import logarithmic_event_steps, periodic_event_steps
 
+REQUIRED_TORCH_VERSION = "2.14.0a0+gitb1b3de0"
+REQUIRED_TORCH_GIT_COMMIT = "b1b3de07761d51bdaedde6ecb192761e40712cff"
+REQUIRED_TORCH_CUDA_VERSION = "13.3"
+REQUIRED_CPU_INTRAOP_THREADS = 1
+
+
+def configure_patched_torch_runtime() -> dict[str, object]:
+    """Enforce Carter's patched GPU build and single-threaded CPU contract."""
+
+    if torch.__version__ != REQUIRED_TORCH_VERSION:
+        raise RuntimeError(
+            f"Torch {torch.__version__!r} is not required build {REQUIRED_TORCH_VERSION!r}"
+        )
+    if torch.version.git_version != REQUIRED_TORCH_GIT_COMMIT:
+        raise RuntimeError("Torch Git commit lacks the mandatory Inductor patch")
+    if torch.version.cuda != REQUIRED_TORCH_CUDA_VERSION:
+        raise RuntimeError("Torch CUDA build differs from the mandatory patched wheel")
+    if not torch.cuda.is_available():
+        raise RuntimeError("patched Torch cannot access CUDA")
+    torch.set_num_threads(REQUIRED_CPU_INTRAOP_THREADS)
+    if torch.get_num_threads() != REQUIRED_CPU_INTRAOP_THREADS:
+        raise RuntimeError("Torch failed to enter the required single CPU thread mode")
+    return {
+        "version": torch.__version__,
+        "git_commit": torch.version.git_version,
+        "cuda_version": torch.version.cuda,
+        "device": torch.cuda.get_device_name(),
+        "cpu_intraop_threads": torch.get_num_threads(),
+    }
+
 
 @dataclass(frozen=True)
 class ProjectiveFourierTrainingConfig:
@@ -282,6 +312,9 @@ def source_hash_manifest(root: Path) -> dict[str, str]:
         "src/phase_the_first/projective_fourier_training.py",
         "src/phase_the_first/semantic_coordinates.py",
         "src/phase_the_first/training_schedule.py",
+        "scripts/verify_patched_torch.py",
+        "toolchains/pytorch/patched_torch.toml",
+        "toolchains/pytorch/sync_native_windows.ps1",
     )
     return {
         relative: file_sha3_256(root / relative) for relative in relative_paths
@@ -479,8 +512,7 @@ def run(
     """Train from scratch or resume exact sampler/optimizer/RNG state."""
 
     validate_training_config(config)
-    if not torch.cuda.is_available():
-        raise RuntimeError("projective Fourier real training requires CUDA")
+    torch_runtime = configure_patched_torch_runtime()
     if output_path.exists() or checkpoint_path.exists():
         raise FileExistsError("a new run requires new output and checkpoint paths")
     if resume_path is not None and not resume_path.is_file():
@@ -616,6 +648,7 @@ def run(
             "python": platform.python_version(),
             "torch": torch.__version__,
             "cuda_runtime": torch.version.cuda,
+            "mandatory_patched_torch": torch_runtime,
             "platform": platform.platform(),
         },
         "command": sys.argv,

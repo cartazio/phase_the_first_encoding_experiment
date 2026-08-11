@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .run/
+.local-artifacts/
 runs/
 data/gitenberg_shelves/
 data/gitenberg_full/

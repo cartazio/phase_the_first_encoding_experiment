@@ -21,20 +21,27 @@ import json
 import math
 import subprocess
 import sys
+from collections.abc import Callable
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from torch import Tensor
+
+Fingerprint = dict[str, list[float]]
 
 
-def gradient_fingerprint(threads: int) -> dict[str, list[float]]:
+def gradient_fingerprint(threads: int) -> Fingerprint:
     import torch
 
     torch.set_num_threads(threads)
     torch.manual_seed(20260810)
-    fingerprints: dict[str, list[float]] = {}
+    fingerprints: Fingerprint = {}
 
     # Shapes drawn from targetmatched_compact_harness: batch 16, context 128,
     # width 64, SwiGLU hidden 192 (non-pow2), gate 384 (non-pow2), and the
     # phase head's (batch, context, 256, angles) distance tensor with
     # angles = 24 (non-pow2). All activation buffers exceed 32,768 elements.
-    cases = {
+    cases: dict[str, Callable[[], list[float]]] = {
         "swiglu_192": lambda: _swiglu(16, 128, 64, 192),
         "distance_24": lambda: _distance(16, 128, 24),
         "linear_384": lambda: _linear(16, 128, 64, 384),
@@ -68,7 +75,7 @@ def _distance(batch: int, length: int, angles: int) -> list[float]:
     )
     arc = torch.minimum(delta, math.tau - delta)
     ray = torch.minimum(arc, math.pi - arc)
-    joint = torch.linalg.vector_norm(ray, dim=-1)
+    joint = cast("Tensor", torch.linalg.vector_norm(ray, dim=-1))
     joint.mean().backward()
     assert readout.grad is not None and codebook.grad is not None
     return [float(readout.grad.abs().sum()), float(codebook.grad.abs().sum())]
@@ -90,7 +97,7 @@ def main() -> None:
         # Subprocess mode: emit fingerprints for the requested thread count.
         print(json.dumps(gradient_fingerprint(int(sys.argv[1]))))
         return
-    results = {}
+    results: dict[int, Fingerprint] = {}
     for threads in (1, 4):
         proc = subprocess.run(
             [sys.executable, __file__, str(threads)],
@@ -98,7 +105,9 @@ def main() -> None:
             text=True,
             check=True,
         )
-        results[threads] = json.loads(proc.stdout.strip().splitlines()[-1])
+        results[threads] = cast(
+            Fingerprint, json.loads(proc.stdout.strip().splitlines()[-1])
+        )
     worst = 0.0
     for case in results[1]:
         for a, b in zip(results[1][case], results[4][case]):

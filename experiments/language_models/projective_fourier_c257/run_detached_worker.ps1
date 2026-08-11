@@ -15,6 +15,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$env:OMP_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
 $repositoryRoot = [IO.Path]::GetFullPath(
     (Join-Path $PSScriptRoot '..\..\..')
 )
@@ -42,10 +44,13 @@ $started = Get-Date
 $exitCode = 1
 try {
     Set-Location -LiteralPath $repositoryRoot
-    $uvPath = (Get-Command uv -ErrorAction Stop).Source
+    $pythonPath = Join-Path $repositoryRoot '.venv\Scripts\python.exe'
+    $verifierPath = Join-Path $repositoryRoot 'scripts\verify_patched_torch.py'
+    & $pythonPath $verifierPath --installed
+    if ($LASTEXITCODE -ne 0) {
+        throw "mandatory patched-Torch verification failed with exit code $LASTEXITCODE"
+    }
     $arguments = @(
-        'run',
-        'python',
         $runnerPath,
         '--corpus', $corpusPath,
         '--spans', $spansPath,
@@ -68,7 +73,7 @@ try {
     if ($TwoBackSkip) {
         $arguments += '--two-back-skip'
     }
-    & $uvPath @arguments
+    & $pythonPath @arguments
     $exitCode = $LASTEXITCODE
 }
 catch {

@@ -19,9 +19,11 @@ RNG state, primitive model/training configuration, critical source and corpus
 hashes, both fixed codebook hashes, Git identity, precision, optimizer groups,
 and the likelihood and regularizer measurements separately.  The independent
 two-back simplex remains a named two-parameter arm rather than entering base.
-The project pins Torch to PyTorch's explicit CUDA 13.0 index on Windows/Linux;
-this prevents ordinary `uv run` synchronization from replacing the accelerator
-wheel with PyPI's CPU-only Windows build while leaving other packages on PyPI.
+The project pins Torch to Carter's fork at full Git commit
+`b1b3de07761d51bdaedde6ecb192761e40712cff`, whose patched Inductor behavior is
+a mandatory data-integrity dependency until the fix is upstream.  The wheel is
+a local build/cache artifact—not repository content—while uv records the source
+commit and the canonical repository owns its installed environment.
 
 ## 2026-08-11 — Two back-skips complete one three-path residual simplex
 
