@@ -1,0 +1,118 @@
+{
+ "batch": 512,
+ "cells": {
+  "p139_lam0.1": {
+   "best_lane_purity": 0.27099794149398804,
+   "epochs_at_solve": 434.6169772256729,
+   "final_validation_accuracy": 0.9993789462788532,
+   "modulus": 139,
+   "solved_step": 8200,
+   "spectral_prior": 0.1,
+   "trainable_parameters": 66650,
+   "training_examples": 9660
+  },
+  "p139_lam0.3": {
+   "best_lane_purity": 0.4149072468280792,
+   "epochs_at_solve": 752.6293995859213,
+   "final_validation_accuracy": 0.9990684194182797,
+   "modulus": 139,
+   "solved_step": 14200,
+   "spectral_prior": 0.3,
+   "trainable_parameters": 66650,
+   "training_examples": 9660
+  },
+  "p139_lam1.0": {
+   "best_lane_purity": 0.5042507648468018,
+   "epochs_at_solve": null,
+   "final_validation_accuracy": 0.9652209916157748,
+   "modulus": 139,
+   "solved_step": null,
+   "spectral_prior": 1.0,
+   "trainable_parameters": 66650,
+   "training_examples": 9660
+  },
+  "p199_lam0.3": {
+   "best_lane_purity": 0.4915566146373749,
+   "epochs_at_solve": 770.5858585858585,
+   "final_validation_accuracy": 0.9991414575021463,
+   "modulus": 199,
+   "solved_step": 29800,
+   "spectral_prior": 0.3,
+   "trainable_parameters": 72290,
+   "training_examples": 19800
+  },
+  "p59_lam0.03": {
+   "best_lane_purity": 0.3614925146102905,
+   "epochs_at_solve": null,
+   "final_validation_accuracy": 0.010913268236645606,
+   "modulus": 59,
+   "solved_step": null,
+   "spectral_prior": 0.03,
+   "trainable_parameters": 59130,
+   "training_examples": 1740
+  },
+  "p59_lam0.1": {
+   "best_lane_purity": 0.40585991740226746,
+   "epochs_at_solve": null,
+   "final_validation_accuracy": 0.013785180930499713,
+   "modulus": 59,
+   "solved_step": null,
+   "spectral_prior": 0.1,
+   "trainable_parameters": 59130,
+   "training_examples": 1740
+  },
+  "p97_lam0.03": {
+   "best_lane_purity": 0.24265317618846893,
+   "epochs_at_solve": null,
+   "final_validation_accuracy": 0.005951115834218916,
+   "modulus": 97,
+   "solved_step": null,
+   "spectral_prior": 0.03,
+   "trainable_parameters": 62702,
+   "training_examples": 4704
+  },
+  "p97_lam0.1": {
+   "best_lane_purity": 0.2011784315109253,
+   "epochs_at_solve": 326.53061224489795,
+   "final_validation_accuracy": 0.9991498405951116,
+   "modulus": 97,
+   "solved_step": 3000,
+   "spectral_prior": 0.1,
+   "trainable_parameters": 62702,
+   "training_examples": 4704
+  },
+  "p97_lam0.3": {
+   "best_lane_purity": 0.36410942673683167,
+   "epochs_at_solve": null,
+   "final_validation_accuracy": 0.9948990435706695,
+   "modulus": 97,
+   "solved_step": null,
+   "spectral_prior": 0.3,
+   "trainable_parameters": 62702,
+   "training_examples": 4704
+  },
+  "p97_lam1.0": {
+   "best_lane_purity": 0.2743474841117859,
+   "epochs_at_solve": 740.1360544217687,
+   "final_validation_accuracy": 0.9993623804463337,
+   "modulus": 97,
+   "solved_step": 6800,
+   "spectral_prior": 1.0,
+   "trainable_parameters": 62702,
+   "training_examples": 4704
+  }
+ },
+ "findings": [
+  "lambda* is approximately flat near 0.1, not growing with p: both the per-character dilution law (lambda ~ (p-1)/lanes) and the entropy-range law (lambda ~ 1/ln(p-1)) are falsified by p=139 solving fastest at 0.1 and failing at 1.0",
+  "too much pressure hurts: lambda 1.0 fails at p=139 and lambda 0.3 plateaus at 0.9949 at p=97, so the usable window is roughly [0.1, 0.3]",
+  "p=59 fails at every lambda tried with only 1740 training examples, consistent with data starvation below the grokking critical threshold rather than a prior-strength effect",
+  "solve time grows steeply with modulus at fixed lambda 0.1: 3000 steps at p=97 and 8200 at p=139 (327 and 435 epochs)"
+ ],
+ "init_spread": 0.1,
+ "kind": "lambda_vs_modulus_grid_summary",
+ "protocol": "phase arm only; weight decay 1.0 on Euclidean maps, 0.0 on angle embedding",
+ "seed": 20260810,
+ "solve_threshold": 0.999,
+ "steps_budget": 30000,
+ "train_fraction": 0.5
+}

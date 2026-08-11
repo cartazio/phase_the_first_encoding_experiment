@@ -9,6 +9,41 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Thermal jitter kills induction at exactly the amplitude the fragility probe predicts
+
+Annealed wrapped-Gaussian jitter on the angle embedding (0.05 radians,
+cooled linearly to zero) was tried as thermal relaxation against the
+memorization freeze. All three cells fail: it does not rescue the frozen
+spread-init cell (validation 0.006), it does not help without the prior
+(0.0085), and it destroys the working recipe - small init plus prior plus
+jitter drops from solving at step 3,000 to chance (0.0074). The amplitude
+is the tell: 0.05 radians is 0.8 percent of a full turn, and the
+independent noise probe measured that the induced calculator loses 60
+points of accuracy under jitter at 1 percent of scale. Training noise and
+inference noise share one budget, and at unit modulus that budget is
+essentially zero: the calculator is destroyed at exactly the temperature
+that would be needed to keep the attractor soft. Relaxation on the torus is
+not refuted, but it requires a noise margin the bare circle does not have -
+either an amplitude channel or a coarse root grid with the temperature well
+under one cell. Raw journals under `results/phase_calculator/`.
+
+## 2026-08-11 — Prior-strength law: lambda* is flat near 0.1, and both scaling hypotheses are wrong
+
+A ten-cell grid over spectral-prior strength and modulus (p in 59, 97, 139,
+199; lambda in 0.03 to 1.0; phase arm; seed 20260810; 30k steps) refutes
+both pre-registered scaling laws. Per-character dilution predicted lambda*
+growing with p and the entropy-range law predicted it shrinking; instead
+the best strength is about 0.1 at both p=97 (3,000 steps) and p=139 (8,200
+steps), while lambda 1.0 solves slowly at p=97 (6,800) and fails outright
+at p=139, and lambda 0.3 plateaus at 0.9949 at p=97. The usable window is
+roughly 0.1 to 0.3 and does not track group size. The earlier dilution
+reading of slower large-p solves is therefore withdrawn: at fixed lambda
+0.1 solve time still grows steeply (327 epochs at p=97 versus 435 at
+p=139), which is an optimization-and-data effect, not prior dilution. The
+p=59 failures at every strength (1,740 training examples) sit below the
+known grokking data threshold and are not evidence about lambda at all.
+Summary in `results/phase_calculator/summary_lambda_vs_modulus_grid.json`.
+
 ## 2026-08-11 — Calculator round 4 complete: the character prior induces iff it wins the race against memorization
 
 The 2x2 factorial (character-concentration prior 0.1 x init spread) closes:
