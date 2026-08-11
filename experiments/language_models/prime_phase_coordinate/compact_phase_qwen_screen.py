@@ -33,7 +33,7 @@ import json
 import math
 import subprocess
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 
@@ -106,6 +106,7 @@ class ScreenConfig:
     live_jacobian_every: int = 10
     compact_optimizer: CompactOptimizerTreatment = "live_cosine"
     support_plan: str | None = None
+    phase_laws: tuple[str, ...] = ()
     phase_grid_bits: tuple[int, ...] = (4, 6, 8, 10, 12)
     training_grid_bits: int | None = None
     training_grid_linear_bits: int | None = None
@@ -166,8 +167,33 @@ def batch_from(data: Tensor, starts: Tensor, length: int) -> tuple[Tensor, Tenso
     return windows[:, :-1], windows[:, 1:]
 
 
-def phase_config(seed: int) -> MicroConfig:
-    return MicroConfig(vocab=256, seed=seed, score_mode="real_rope")
+PHASE_LAW_PARSERS = {
+    "observation": str,
+    "first_layer_observation": str,
+    "position": str,
+    "values": str,
+    "qk_carrier": str,
+    "score_mode": str,
+    "receiver_position": lambda text: text.lower() == "true",
+    "score_concentration": lambda text: text.lower() == "true",
+    "first_carrier_fanout": lambda text: text.lower() == "true",
+    "carrier_round_robin": lambda text: text.lower() == "true",
+}
+
+
+def phase_config(seed: int, laws: tuple[str, ...] = ()) -> MicroConfig:
+    overrides: dict[str, object] = {}
+    for law in laws:
+        key, _, raw = law.partition("=")
+        if key not in PHASE_LAW_PARSERS or not raw:
+            raise ValueError(
+                f"unknown phase law override {law!r}; "
+                f"known keys: {sorted(PHASE_LAW_PARSERS)}"
+            )
+        overrides[key] = PHASE_LAW_PARSERS[key](raw)
+    return replace(
+        MicroConfig(vocab=256, seed=seed, score_mode="real_rope"), **overrides
+    )
 
 
 def freeze_structurally_unused_parameters(model: MicroPhaseLM) -> tuple[str, ...]:
@@ -180,6 +206,8 @@ def freeze_structurally_unused_parameters(model: MicroPhaseLM) -> tuple[str, ...
     """
     frozen: list[str] = []
     for layer, block in enumerate(model.blocks):
+        if block.attn.config.position == "gated_broadcast":
+            continue
         gain = block.attn.position_gain
         gain.requires_grad_(False)
         frozen.append(f"blocks.{layer}.attn.position_gain")
@@ -259,6 +287,7 @@ def build_model(
     seed: int,
     probe_tokens: Tensor,
     support_plan: str | None = None,
+    phase_laws: tuple[str, ...] = (),
 ) -> tuple[nn.Module, dict[str, object]]:
     torch.manual_seed(seed)
     bound_policy: SupportBoundPolicy | None = None
@@ -306,13 +335,15 @@ def build_model(
         attach_plan_audit(mechanism, plan_audit)
         return qwen_model, mechanism
 
-    phase_model = MicroPhaseLM(phase_config(seed))
+    resolved_phase_config = phase_config(seed, phase_laws)
+    phase_model = MicroPhaseLM(resolved_phase_config)
     frozen = freeze_structurally_unused_parameters(phase_model)
     if variant == "phase_realqk_euclidean":
         return phase_model, {
             "state_domain": "torus_S1^31",
             "learned_parameter_domain": "euclidean",
             "frozen_unobserved_parameters": list(frozen),
+            "phase_config": asdict(resolved_phase_config),
         }
 
     phase_model.eval()
@@ -332,6 +363,7 @@ def build_model(
         "frozen_unobserved_parameters": list(frozen),
         "compactification": asdict(report),
         "initial_logit_max_abs_discrepancy": initial_logit_discrepancy,
+        "phase_config": asdict(resolved_phase_config),
     }
     attach_plan_audit(mechanism, plan_audit)
     return phase_model, mechanism
@@ -540,6 +572,7 @@ def train_variant(
         seed=config.seed,
         probe_tokens=probe_tokens,
         support_plan=config.support_plan if is_compact_variant(variant) else None,
+        phase_laws=config.phase_laws,
     )
 
     if training_grid_is_enabled(config) and not (
@@ -847,6 +880,15 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--phase-law",
+        action="append",
+        default=None,
+        help=(
+            "override one MicroConfig law for the phase arms, key=value; "
+            "repeatable, e.g. observation=chord_rms or carrier_round_robin=true"
+        ),
+    )
+    parser.add_argument(
         "--support-plan",
         type=Path,
         default=None,
@@ -910,6 +952,7 @@ def main() -> None:
             if arguments.support_plan is not None
             else None
         ),
+        phase_laws=tuple(arguments.phase_law or ()),
         phase_grid_bits=tuple(arguments.phase_grid_bits or (4, 6, 8, 10, 12)),
         training_grid_bits=arguments.train_grid_bits,
         training_grid_linear_bits=arguments.train_grid_linear_bits,
