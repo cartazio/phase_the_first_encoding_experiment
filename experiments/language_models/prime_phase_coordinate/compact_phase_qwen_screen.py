@@ -69,6 +69,10 @@ from phase_the_first.compact_circle_linear import (
     replace_supported_parameter_modules_with_compact_sine_,
     retract_compact_parameters_,
 )
+from phase_the_first.observed_space_adam import (
+    SineObservedAdamW,
+    SineObservedParameter,
+)
 
 Variant = Literal[
     "qwen_micro_matched",
@@ -76,6 +80,8 @@ Variant = Literal[
     "phase_realqk_euclidean",
     "phase_realqk_compact",
 ]
+
+CompactOptimizerTreatment = Literal["live_cosine", "observed"]
 
 
 def is_compact_variant(variant: Variant) -> bool:
@@ -97,6 +103,7 @@ class ScreenConfig:
     evaluation_batches: int = 24
     live_jacobian_floor: float = 0.1
     live_jacobian_every: int = 10
+    compact_optimizer: CompactOptimizerTreatment = "live_cosine"
     phase_grid_bits: tuple[int, ...] = (4, 6, 8, 10, 12)
     training_grid_bits: int | None = None
     training_grid_linear_bits: int | None = None
@@ -307,6 +314,42 @@ def compact_parameter_groups(
     return groups
 
 
+def sine_observations(model: nn.Module) -> list[SineObservedParameter]:
+    """Name every compact angle family for emitted-coefficient AdamW.
+
+    Completeness is enforced: the observed treatment refuses models with any
+    trainable parameter outside a compact sine observation, so optimizer state
+    provably lives in emitted coefficient space for the whole model.
+    """
+
+    parameter_names = {
+        id(parameter): name for name, parameter in model.named_parameters()
+    }
+    observations: list[SineObservedParameter] = []
+    covered: set[int] = set()
+    for module in compact_sine_modules(model):
+        for parameter, derivative_scale in module.realized_step_families():
+            observations.append(
+                SineObservedParameter(
+                    parameter_names[id(parameter)], parameter, derivative_scale
+                )
+            )
+            covered.add(id(parameter))
+    trainable = {
+        id(parameter) for parameter in model.parameters() if parameter.requires_grad
+    }
+    if covered != trainable:
+        missing = [
+            name
+            for name, parameter in model.named_parameters()
+            if parameter.requires_grad and id(parameter) not in covered
+        ]
+        raise ValueError(
+            f"observed AdamW requires complete compact coverage; missing {missing}"
+        )
+    return observations
+
+
 @torch.no_grad()
 def update_live_jacobian_multipliers(
     optimizer: torch.optim.Optimizer,
@@ -434,15 +477,42 @@ def train_variant(
             "compiled_plan": grid_plan.summary(),
         }
 
-    if is_compact_variant(variant):
-        optimizer: torch.optim.Optimizer | ErrorFeedbackGridAdamW = (
-            torch.optim.AdamW(
-                compact_parameter_groups(model),
-                lr=config.learning_rate,
-                betas=(config.beta1, config.beta2),
-                weight_decay=0.0,
-            )
+    observed_treatment = (
+        is_compact_variant(variant) and config.compact_optimizer == "observed"
+    )
+    if observed_treatment and training_grid_is_enabled(config):
+        raise ValueError(
+            "the observed treatment and finite-grid training are separate "
+            "optimizer laws; request exactly one"
         )
+    if observed_treatment:
+        optimizer: (
+            torch.optim.Optimizer | ErrorFeedbackGridAdamW | SineObservedAdamW
+        ) = SineObservedAdamW(
+            sine_observations(model),
+            lr=config.learning_rate,
+            betas=(config.beta1, config.beta2),
+            weight_decay=0.0,
+        )
+        mechanism["compact_optimizer"] = {
+            "treatment": "observed",
+            "optimizer_state_domain": "emitted_coefficient",
+            "gradient_clip_domain": "emitted_coefficient",
+            "update_law": "shadow_adamw_bounded_proposal_nearest_sine_lift",
+        }
+    elif is_compact_variant(variant):
+        optimizer = torch.optim.AdamW(
+            compact_parameter_groups(model),
+            lr=config.learning_rate,
+            betas=(config.beta1, config.beta2),
+            weight_decay=0.0,
+        )
+        mechanism["compact_optimizer"] = {
+            "treatment": "live_cosine",
+            "optimizer_state_domain": "angle_representative",
+            "gradient_clip_domain": "angle_representative",
+            "update_law": "angle_adamw_with_live_mean_cosine_lr_multiplier",
+        }
     else:
         optimizer = torch.optim.AdamW(
             [parameter for parameter in model.parameters() if parameter.requires_grad],
@@ -467,6 +537,8 @@ def train_variant(
     }
     started = time.perf_counter()
     jacobian_record: dict[str, float] = {}
+    observed_hard_stop_hits = 0
+    observed_proposal_scalars = 0
     for step in range(1, config.steps + 1):
         if (
             is_compact_variant(variant)
@@ -498,16 +570,21 @@ def train_variant(
                 (before_grid_logits - after_grid_logits).abs().max()
             )
 
-        if is_compact_variant(variant) and (
-            step == 1 or (step - 1) % config.live_jacobian_every == 0
+        if (
+            is_compact_variant(variant)
+            and not observed_treatment
+            and (step == 1 or (step - 1) % config.live_jacobian_every == 0)
         ):
             jacobian_record = update_live_jacobian_multipliers(
                 optimizer, floor=config.live_jacobian_floor
             )
-        for group in optimizer.param_groups:
-            group["lr"] = config.learning_rate * float(
-                group.get("lr_multiplier", 1.0)
-            )
+        if isinstance(optimizer, SineObservedAdamW):
+            optimizer.set_learning_rate(config.learning_rate)
+        else:
+            for group in optimizer.param_groups:
+                group["lr"] = config.learning_rate * float(
+                    group.get("lr_multiplier", 1.0)
+                )
 
         starts = torch.randint(
             0,
@@ -520,11 +597,22 @@ def train_variant(
         loss = F.cross_entropy(logits.flatten(0, 1), targets.flatten())
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
-        gradient_norm = torch.nn.utils.clip_grad_norm_(
-            [parameter for parameter in model.parameters() if parameter.requires_grad],
-            config.gradient_clip,
-        )
+        if isinstance(optimizer, SineObservedAdamW):
+            gradient_norm = optimizer.clip_observed_grad_norm_(config.gradient_clip)
+        else:
+            gradient_norm = torch.nn.utils.clip_grad_norm_(
+                [
+                    parameter
+                    for parameter in model.parameters()
+                    if parameter.requires_grad
+                ],
+                config.gradient_clip,
+            )
         optimizer.step()
+        if isinstance(optimizer, SineObservedAdamW):
+            observed_stats = optimizer.last_statistics
+            observed_hard_stop_hits += int(observed_stats["hard_stop_hits"])
+            observed_proposal_scalars += int(observed_stats["proposal_scalars"])
         if is_compact_variant(variant):
             retract_compact_parameters_(model)
         if step in checkpoint_steps:
@@ -555,7 +643,24 @@ def train_variant(
         "checkpoints": checkpoints,
     }
     if is_compact_variant(variant):
-        result["live_jacobian_terminal"] = jacobian_record
+        if observed_treatment:
+            assert isinstance(optimizer, SineObservedAdamW)
+            result["observed_optimizer"] = {
+                "hard_stop_hits": observed_hard_stop_hits,
+                "proposal_scalars": observed_proposal_scalars,
+                "hard_stop_fraction": (
+                    observed_hard_stop_hits / observed_proposal_scalars
+                    if observed_proposal_scalars
+                    else 0.0
+                ),
+                "terminal": dict(optimizer.last_statistics),
+                "terminal_by_parameter": {
+                    name: dict(stats)
+                    for name, stats in optimizer.last_observation_statistics.items()
+                },
+            }
+        else:
+            result["live_jacobian_terminal"] = jacobian_record
         if isinstance(optimizer, ErrorFeedbackGridAdamW):
             result["training_grid_optimizer_terminal"] = dict(
                 optimizer.last_statistics
@@ -648,6 +753,17 @@ def main() -> None:
             "harmonic_mean chooses the least-disruptive fixed coset at the switch"
         ),
     )
+    parser.add_argument(
+        "--compact-optimizer",
+        choices=("live_cosine", "observed"),
+        default="live_cosine",
+        help=(
+            "compact-arm optimizer treatment: live_cosine keeps angle-space "
+            "AdamW with a mean-|cos| learning-rate multiplier; observed stores "
+            "AdamW state in the emitted coefficient and lifts bounded "
+            "proposals to the nearest sine sheet"
+        ),
+    )
     arguments = parser.parse_args()
     grid_requested = any(
         value is not None
@@ -659,6 +775,11 @@ def main() -> None:
             arguments.train_grid_rule,
         )
     )
+    if grid_requested and arguments.compact_optimizer == "observed":
+        parser.error(
+            "--compact-optimizer observed and finite-grid training are "
+            "separate optimizer laws; request exactly one"
+        )
     if grid_requested:
         noncompact = [
             variant
@@ -679,6 +800,9 @@ def main() -> None:
         seed=arguments.seed,
         threads=arguments.threads,
         evaluation_batches=arguments.evaluation_batches,
+        compact_optimizer=cast(
+            CompactOptimizerTreatment, arguments.compact_optimizer
+        ),
         phase_grid_bits=tuple(arguments.phase_grid_bits or (4, 6, 8, 10, 12)),
         training_grid_bits=arguments.train_grid_bits,
         training_grid_linear_bits=arguments.train_grid_linear_bits,
