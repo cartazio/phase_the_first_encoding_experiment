@@ -210,6 +210,25 @@ def fourier_census(embedding: Tensor, p: int) -> dict[str, object]:
     }
 
 
+@torch.no_grad()
+def quick_harmonic_summary(embedding_angles: Tensor, p: int) -> dict[str, float]:
+    """Cheap in-training probe: best purity over all lanes and harmonics."""
+
+    digits = torch.arange(p, dtype=torch.float32)
+    lanes = embedding_angles[:p].float()
+    harmonics = torch.arange(1, p, dtype=torch.float32)
+    aligned = lanes[:, None, :] - (
+        TAU / p
+    ) * harmonics[None, :, None] * digits[:, None, None]
+    purity = torch.complex(aligned.cos(), aligned.sin()).mean(dim=0).abs()
+    best_per_lane = purity.max(dim=0).values
+    return {
+        "harmonic_purity_max": float(best_per_lane.max()),
+        "harmonic_purity_mean": float(best_per_lane.mean()),
+        "lanes_above_0p7": int((best_per_lane > 0.7).sum()),
+    }
+
+
 def train_arm(
     arm: str,
     model: nn.Module,
@@ -222,6 +241,7 @@ def train_arm(
     evaluate_every: int,
     seed: int,
     stop_at_validation_accuracy: float,
+    modulus: int | None = None,
 ) -> dict[str, object]:
     train_inputs, train_targets, validation_inputs, validation_targets = data
     optimizer = torch.optim.AdamW(
@@ -250,15 +270,20 @@ def train_arm(
             validation_accuracy, validation_loss = accuracy_and_loss(
                 model, validation_inputs, validation_targets, 4096
             )
-            curve.append(
-                {
-                    "step": step,
-                    "train_accuracy": train_accuracy,
-                    "train_loss": train_loss,
-                    "validation_accuracy": validation_accuracy,
-                    "validation_loss": validation_loss,
-                }
-            )
+            point: dict[str, float | int] = {
+                "step": step,
+                "train_accuracy": train_accuracy,
+                "train_loss": train_loss,
+                "validation_accuracy": validation_accuracy,
+                "validation_loss": validation_loss,
+            }
+            if arm == "phase" and modulus is not None:
+                point.update(
+                    quick_harmonic_summary(
+                        model.codebook.detach(), modulus
+                    )
+                )
+            curve.append(point)
             if (
                 solved_step is None
                 and validation_accuracy >= stop_at_validation_accuracy
@@ -339,6 +364,7 @@ def main() -> None:
                     evaluate_every=arguments.evaluate_every,
                     seed=seed,
                     stop_at_validation_accuracy=arguments.solve_threshold,
+                    modulus=arguments.modulus,
                 )
                 record["seed"] = seed
                 if arm == "phase":

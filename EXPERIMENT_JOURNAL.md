@@ -9,6 +9,22 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Calculator induction round 1: memorization, no group structure at wd 0.1, 4k steps
+
+`phase_calculator_lab.py` ran mod-97 addition (full table, 50 percent split)
+on a generic phase transformer with a learned angle embedding versus a
+parameter-matched Qwen-law control (62,702 vs 62,700 trainable scalars),
+three seeds, AdamW weight decay 0.1, 4,000 updates. Both arms fully memorize
+(train accuracy 1.0 and 0.98) while validation stays at chance with rising
+validation loss - the textbook pre-grok plateau - and the phase embedding's
+harmonic census finds no group structure: best circular purity against every
+harmonic of Z/97 is about 0.04 with zero lanes above 0.7. The phase arm's
+native representation did not, by itself, short-circuit grokking at this
+regularization and horizon. Round 2 raises weight decay to 1.0 and the
+horizon to 30k steps, with an in-training harmonic probe on the curve so the
+crystallization dynamics are visible if induction happens. Raw journal under
+`results/phase_calculator/`.
+
 ## 2026-08-11 — Water-filled support: free at training time, halves 8-bit snap damage, breaks at coarse grids
 
 `build_support_plan.py` water-filled per-family amplitudes from census reach
