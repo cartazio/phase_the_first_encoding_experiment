@@ -65,8 +65,15 @@ class CompactPhaseLinear(CircularMatrixParameterModule):
         """Materialize the bounded real matrix in the parameter dtype."""
         if self.parameterization is MatrixParameterization.SINE_CENTERED:
             return torch.sin(self.angles)
-        wrapped = torch.remainder(self.angles + math.pi, math.tau) - math.pi
-        return wrapped / math.pi
+        # WRAPPED_LINEAR stores the principal representative as an invariant:
+        # construction produces angles in [-pi, pi], and every optimizer step
+        # is followed by ``retract_parameters_``.  Re-wrapping here used to do
+        # ``angles + pi`` in the parameter dtype.  In BF16 that shift collapsed
+        # millions of small matrix coefficients onto a coarse ~0.005 lattice.
+        # Direct evaluation is bit-identical to an FP32 wrap followed by a BF16
+        # cast for a retracted representative, without materializing every
+        # matrix in FP32 on every forward pass.
+        return self.angles / math.pi
 
     def forward(self, inputs: Tensor) -> Tensor:
         return F.linear(inputs, self.effective_weight(), self.bias)
