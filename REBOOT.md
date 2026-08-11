@@ -2,7 +2,7 @@
 
 Author: Carter Schonwald
 
-## 2026-08-11 10:29 NYC — Matrix LR explains recovery; full character bank loses
+## 2026-08-11 10:46 NYC — Dense C257 controls finish; projective basis is next
 
 The FP32 `wrapped_linear_matrix_learning_rate_pi` causal control completed all
 1,000 updates from source commit `3a6b7b126dbbaa512311d35155e2bed482712bbd`.
@@ -18,7 +18,8 @@ train/IID/OOD improvement.  Its residual gap to the combined arm was only
 therefore the dominant recovered mechanism; the gradient-only arm remains the
 final clipping/epsilon control rather than a coequal explanation.
 
-The 23,284,836-parameter full 256-character `C257` arm and an exact current-
+The 23,284,836-parameter full 256-character `C257` arm, its support-matched
+shuffled-root control, and an exact current-
 source fixed, projective-friendly `C2^8` byte-factorization control both
 completed 1,000 FP32
 updates.  The control's serialized name is `centered_orthogonal_bits` because
@@ -39,17 +40,31 @@ fail-closed comparison gate.  The `C2^8` control's terminal train/IID/OOD BPB is
 also worse by `0.3050349876` IID and `0.3351768703` OOD.  The overcomplete
 full spectrum is not promoted.
 
-Centered journal/checkpoint SHA3-256 is
+The shuffled dense control's terminal train/IID/OOD BPB is
+`4.0610029452 / 4.1213064092 / 4.0508467635`, worse than the structured
+full-character arm by `0.0817629600 / 0.0655032525 / 0.0807614295`.  Its
+validation-trajectory trapezoidal mean is worse than the structured arm by
+`0.0401287897` IID and `0.0413561671` OOD.  Thus the `C257` character law has
+measurable value beyond dense support and identical per-lane marginals, but not
+enough to rescue the ordinary-`S1` representation.  Both dense arms learn
+faster than the `C2^8` control from steps 25 through 100; the control overtakes
+them by step 125 and retains a large terminal advantage.
+
+The `C2^8` control journal/checkpoint SHA3-256 is
 `18198275cd56fd6c14de2e057a76f15572c3eb6fada19196b020a6fb821f94d8` /
 `df646acf9a6858141dfffb993aa97dc7803922e88499aa8fe8d8ae8d9ab379ac`;
 full-character is
 `d224c2ca004a6e91505462d7c202b2f93dd8aa305e5edd4dc357804410656d38` /
-`7b7858437b3b7784d8be46c756bf9cfb741e4efae88dd3d012b1d351304b2b02`.
-The content-addressed result and sources-union-output bundle are under
-`results/phase_prime_byte_input_comparison/` with hashes `fc390ce6aba0` and
-`0fe6f63002ea`.  The support-matched shuffled-root full stage is active from
-`logs/phase_prime_fp16/primephase_shuffled_root257_marginals_euclidean_float32_compiled_every_step_logs_val25_1k_seed1847293651__2026-08-11_10-29-10_NYC.ndjson`;
-do not overlap its GPU workload.  Separately, the mathematically complete real
+`7b7858437b3b7784d8be46c756bf9cfb741e4efae88dd3d012b1d351304b2b02`;
+shuffled is
+`17d1576d130d9f14248be2def957ec3c62e36a480efccd8cbedabeee0d1a4a20` /
+`6b778cc02b251da7a46ff72f292fc18993e2a7ef1db1dc490558d80df33b2481`.
+All three passed the fail-closed admission gate, including terminal checkpoint
+byte rehashing.  The content-addressed three-arm result and
+sources-union-output bundle are under
+`results/phase_prime_byte_input_comparison/` with hashes `5f534040db2b` and
+`f4057e863663`; the earlier two-arm artifacts with hashes `fc390ce6aba0` and
+`0fe6f63002ea` remain valid.  Separately, the mathematically complete real
 `C257` basis is 129 bins (DC plus 128 conjugate pairs), not 129 attention lanes;
 its projective complex-cone update laws have CPU proofs but are not yet a
 language-training result.
