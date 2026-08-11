@@ -1,0 +1,213 @@
+"""Exact laws for the 129-bin real C257 projective Fourier basis.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import math
+
+import torch
+
+from phase_the_first.projective_fourier_basis import (
+    homogeneous_observations,
+    projective_homogeneous_cone_proposal,
+    radial_group_l1,
+    radial_group_soft_threshold,
+    retract_homogeneous_projective,
+    root257_positive_character_phases,
+    root257_real_fourier_frame,
+)
+
+
+def test_129_bins_form_the_complete_real_c257_fourier_frame() -> None:
+    phases = root257_positive_character_phases(include_null=True)
+    frame = root257_real_fourier_frame(include_null=True)
+
+    assert phases.shape == (257, 128)
+    assert frame.shape == (257, 257)
+    gram = frame @ frame.T
+    torch.testing.assert_close(
+        gram,
+        257.0 * torch.eye(257, dtype=frame.dtype),
+        rtol=0.0,
+        atol=2.0e-10,
+    )
+
+
+def test_positive_frequency_bins_reconstruct_the_negative_characters() -> None:
+    phases = root257_positive_character_phases(include_null=True)
+    positive = torch.polar(torch.ones_like(phases), phases)
+    elements = torch.arange(257, dtype=torch.float64)[:, None]
+    negative_frequencies = torch.arange(129, 257, dtype=torch.float64)[None, :]
+    expected_negative = torch.exp(
+        1j * math.tau * elements * negative_frequencies / 257.0
+    )
+
+    torch.testing.assert_close(
+        positive.flip(-1).conj(), expected_negative, rtol=0.0, atol=2.0e-12
+    )
+
+
+def test_homogeneous_retraction_preserves_value_and_l1_across_gauge_flips() -> None:
+    amplitude = torch.tensor([2.0, -3.0, 0.0, 1.25], dtype=torch.float64)
+    phase = torch.tensor(
+        [0.2, math.pi + 0.3, -7.0 * math.pi / 2.0, 19.0],
+        dtype=torch.float64,
+    )
+    original = homogeneous_observations(amplitude, phase)
+
+    retracted_amplitude, retracted_phase = retract_homogeneous_projective(
+        amplitude, phase
+    )
+    reconstructed = homogeneous_observations(retracted_amplitude, retracted_phase)
+
+    assert bool((retracted_phase >= -math.pi / 2.0).all())
+    assert bool((retracted_phase < math.pi / 2.0).all())
+    torch.testing.assert_close(reconstructed, original, rtol=0.0, atol=2.0e-14)
+    torch.testing.assert_close(
+        retracted_amplitude.abs().sum(), amplitude.abs().sum(), rtol=0.0, atol=0.0
+    )
+
+
+def test_homogeneous_observation_identifies_the_projective_gauge_flip() -> None:
+    amplitude = torch.tensor([0.25, -2.0, 3.5], dtype=torch.float64)
+    phase = torch.tensor([-1.1, 0.0, 2.7], dtype=torch.float64)
+
+    torch.testing.assert_close(
+        homogeneous_observations(-amplitude, phase + math.pi),
+        homogeneous_observations(amplitude, phase),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_radial_l1_is_rotation_invariant_and_thresholds_whole_bins() -> None:
+    values = torch.tensor(
+        [[3.0, 4.0], [0.3, 0.4], [0.0, 0.0]], dtype=torch.float64
+    )
+    angle = torch.tensor(0.731, dtype=torch.float64)
+    rotation = torch.tensor(
+        [
+            [torch.cos(angle), -torch.sin(angle)],
+            [torch.sin(angle), torch.cos(angle)],
+        ]
+    )
+    rotated = values @ rotation.T
+
+    torch.testing.assert_close(
+        radial_group_l1(rotated), radial_group_l1(values), rtol=0.0, atol=2.0e-15
+    )
+    thresholded = radial_group_soft_threshold(values, threshold=1.0)
+    torch.testing.assert_close(
+        thresholded,
+        torch.tensor([[2.4, 3.2], [0.0, 0.0], [0.0, 0.0]], dtype=torch.float64),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_adam_axis_cone_proposal_is_compact_and_uses_proximal_l1() -> None:
+    amplitude = torch.tensor([0.6, -0.1], dtype=torch.float64)
+    phase = torch.tensor([1.4, -1.4], dtype=torch.float64)
+    proposed_amplitude, proposed_phase = projective_homogeneous_cone_proposal(
+        amplitude,
+        phase,
+        amplitude_adam_step=torch.tensor([0.1, 0.15], dtype=torch.float64),
+        phase_adam_step=torch.tensor([50.2, -50.2], dtype=torch.float64),
+        radial_multiplier=torch.ones(2, dtype=torch.float64),
+        angular_offset=torch.zeros(2, dtype=torch.float64),
+        angular_aperture=0.5,
+        radial_floor=0.0,
+        fallback_axis=phase,
+        l1_threshold=0.2,
+    )
+
+    assert bool((proposed_phase >= -math.pi / 2.0).all())
+    assert bool((proposed_phase < math.pi / 2.0).all())
+    torch.testing.assert_close(
+        proposed_amplitude.abs().sort().values,
+        torch.tensor([0.0, 0.5], dtype=torch.float64),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_zero_noise_proposal_is_the_projective_adam_step_not_a_kick() -> None:
+    amplitude = torch.tensor([0.5], dtype=torch.float64)
+    phase = torch.tensor([1.5], dtype=torch.float64)
+    proposed_amplitude, proposed_phase = projective_homogeneous_cone_proposal(
+        amplitude,
+        phase,
+        amplitude_adam_step=torch.tensor([0.25], dtype=torch.float64),
+        phase_adam_step=torch.tensor([0.2], dtype=torch.float64),
+        radial_multiplier=torch.ones(1, dtype=torch.float64),
+        angular_offset=torch.zeros(1, dtype=torch.float64),
+        angular_aperture=0.5,
+        radial_floor=0.0,
+        fallback_axis=phase,
+        l1_threshold=0.1,
+    )
+
+    expected = homogeneous_observations(
+        torch.tensor([0.65], dtype=torch.float64),
+        torch.tensor([1.7], dtype=torch.float64),
+    )
+    torch.testing.assert_close(
+        homogeneous_observations(proposed_amplitude, proposed_phase),
+        expected,
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_cone_samples_radial_and_angular_alternatives_around_adam() -> None:
+    amplitude = torch.tensor([1.0], dtype=torch.float64)
+    phase = torch.tensor([0.0], dtype=torch.float64)
+    proposed_amplitude, proposed_phase = projective_homogeneous_cone_proposal(
+        amplitude,
+        phase,
+        amplitude_adam_step=torch.tensor([1.0], dtype=torch.float64),
+        phase_adam_step=torch.zeros(1, dtype=torch.float64),
+        radial_multiplier=torch.tensor([2.0], dtype=torch.float64),
+        angular_offset=torch.tensor([math.pi / 3.0], dtype=torch.float64),
+        angular_aperture=math.pi / 3.0,
+        radial_floor=0.0,
+        fallback_axis=phase,
+        l1_threshold=0.5,
+    )
+    observations = homogeneous_observations(proposed_amplitude, proposed_phase)
+
+    torch.testing.assert_close(
+        torch.linalg.vector_norm(observations, dim=-1),
+        torch.tensor([math.sqrt(7.0) - 0.5], dtype=torch.float64),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_cone_apex_floor_can_birth_a_bin_without_inventing_a_fixed_direction() -> None:
+    amplitude = torch.zeros(1, dtype=torch.float64)
+    phase = torch.zeros(1, dtype=torch.float64)
+    fallback_axis = torch.tensor([0.7], dtype=torch.float64)
+    proposed_amplitude, proposed_phase = projective_homogeneous_cone_proposal(
+        amplitude,
+        phase,
+        amplitude_adam_step=torch.zeros(1, dtype=torch.float64),
+        phase_adam_step=torch.zeros(1, dtype=torch.float64),
+        radial_multiplier=torch.ones(1, dtype=torch.float64),
+        angular_offset=torch.zeros(1, dtype=torch.float64),
+        angular_aperture=0.5,
+        radial_floor=0.2,
+        fallback_axis=fallback_axis,
+        l1_threshold=0.1,
+    )
+
+    torch.testing.assert_close(
+        homogeneous_observations(proposed_amplitude, proposed_phase),
+        homogeneous_observations(
+            torch.tensor([0.1], dtype=torch.float64), fallback_axis
+        ),
+        rtol=0.0,
+        atol=2.0e-15,
+    )

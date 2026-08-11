@@ -52,19 +52,24 @@ def prime_binary_bit_byte_codebook() -> Tensor:
 
 
 def centered_orthogonal_bit_byte_codebook() -> Tensor:
-    """Encode byte bits as symmetric rays at minus/plus one eighth turn."""
+    """Return the fixed C2^8 byte-factorization control.
+
+    ``centered`` names only the symmetric projective chart representatives at
+    minus/plus one eighth turn.  It is not a claim that other byte embeddings
+    are uncentered or that these raw complex coordinates have zero mean.
+    """
     zero, one = centered_orthogonal_bit_phases()
     return binary_phase_targets(torch.arange(256, dtype=torch.int64), zero, one)
 
 
 def root257_ordered_byte_codebook() -> Tensor:
-    """Map bytes 0..255 to roots 1..256 while reserving root zero as null."""
+    """Map 256 bytes into C257 roots 1..256, reserving its identity as null."""
     byte_roots = torch.arange(1, ROOT257_ORDER, dtype=torch.float32)
     return math.tau * byte_roots[:, None] / ROOT257_ORDER
 
 
 def root257_complete_character_byte_codebook() -> Tensor:
-    """Represent every nonzero root by all nontrivial C257 characters."""
+    """Evaluate all 256 nontrivial C257 characters on its nonidentity roots."""
     roots = torch.arange(1, ROOT257_ORDER, dtype=torch.int64)[:, None]
     harmonics = torch.arange(1, ROOT257_ORDER, dtype=torch.int64)[None, :]
     residues = torch.remainder(roots * harmonics, ROOT257_ORDER)
