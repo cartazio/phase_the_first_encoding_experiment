@@ -1,0 +1,13 @@
+{"comparison": "results/phase_calculator/noise_probe_mod97_seed20260810.jsonl", "git_commit": "0fa5422", "kind": "header", "modulus": 97, "seed": 20260810, "torch_version": "2.13.0+cpu"}
+{"accuracy": 0.9996811563396748, "bits": 6, "half_cell_fraction_of_turn": 0.0078125, "kind": "baseline", "solved_step": 3600}
+{"bits": 6, "fraction_of_turn": 0.005, "kind": "noise", "mean_accuracy_raw": 0.9950402097282743, "mean_accuracy_snap_decoded": 0.9915683565380663}
+{"bits": 6, "fraction_of_turn": 0.01, "kind": "noise", "mean_accuracy_raw": 0.9414390477202678, "mean_accuracy_snap_decoded": 0.9175966273426153}
+{"bits": 6, "fraction_of_turn": 0.02, "kind": "noise", "mean_accuracy_raw": 0.5706947249087753, "mean_accuracy_snap_decoded": 0.5596769050908704}
+{"bits": 6, "fraction_of_turn": 0.05, "kind": "noise", "mean_accuracy_raw": 0.059623764480816244, "mean_accuracy_snap_decoded": 0.05941120204059943}
+{"bits": 6, "fraction_of_turn": 0.1, "kind": "noise", "mean_accuracy_raw": 0.01314344422007298, "mean_accuracy_snap_decoded": 0.0134622878803982}
+{"accuracy": 0.9996811563396748, "bits": 5, "half_cell_fraction_of_turn": 0.015625, "kind": "baseline", "solved_step": 8800}
+{"bits": 5, "fraction_of_turn": 0.005, "kind": "noise", "mean_accuracy_raw": 0.9984766358451128, "mean_accuracy_snap_decoded": 0.9996811563396748}
+{"bits": 5, "fraction_of_turn": 0.01, "kind": "noise", "mean_accuracy_raw": 0.9925603145924115, "mean_accuracy_snap_decoded": 0.9864314308994935}
+{"bits": 5, "fraction_of_turn": 0.02, "kind": "noise", "mean_accuracy_raw": 0.8408615864243455, "mean_accuracy_snap_decoded": 0.7788642080277749}
+{"bits": 5, "fraction_of_turn": 0.05, "kind": "noise", "mean_accuracy_raw": 0.16193715237184256, "mean_accuracy_snap_decoded": 0.15612711233924967}
+{"bits": 5, "fraction_of_turn": 0.1, "kind": "noise", "mean_accuracy_raw": 0.017748963758103944, "mean_accuracy_snap_decoded": 0.017394693024409255}

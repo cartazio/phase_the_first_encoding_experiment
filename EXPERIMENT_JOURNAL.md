@@ -9,6 +9,29 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Discretization is what makes the compact calculator noise-tolerant
+
+Training the calculator's message on a finite root grid rescues the
+robustness that unit-modulus angles lacked. At jitter of one percent of a
+full turn, the 5-bit calculator holds 0.9926 full-table accuracy and the
+6-bit holds 0.9414, against 0.3987 for the identically trained
+continuous-angle calculator; robustness increases with cell width at every
+noise level, as a margin argument predicts. Both grid arms still induce the
+algorithm (solved at steps 8,800 and 3,600) and reach higher character
+purity than the continuous arm (0.49 and 0.32 versus 0.20), so quantization
+pressure and irreducibility pressure cooperate.
+
+The mechanism is not what the margin argument assumed. Snap-decoding after
+noise is a wash or slightly worse than leaving the perturbed angles alone,
+because snapping recovers sub-half-cell errors exactly but promotes tail
+errors to a full cell. The robustness therefore comes from having trained on
+the grid - the solution sits in a basin flat at grid scale - rather than
+from correcting at inference. Compactness alone does not confer noise
+tolerance; discretized compactness does. The real-weight arm remains more
+robust in absolute terms at 2 to 5 percent jitter, so this closes most of
+the gap at these bit widths, not all of it. Summary in
+`results/phase_calculator/summary_noise_margin.json`.
+
 ## 2026-08-11 — Thermal jitter kills induction at exactly the amplitude the fragility probe predicts
 
 Annealed wrapped-Gaussian jitter on the angle embedding (0.05 radians,
