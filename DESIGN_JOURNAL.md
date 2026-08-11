@@ -7,6 +7,16 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Two back-skips complete one three-path residual simplex
+
+A named projective-model arm mixes the current residual with its two preceding
+states as `x_mix = (1-w1-w2)*x + w1*x[-1] + w2*x[-2]`.  The implementation uses
+`softmax([0,a,b])`, so two learned logits determine all three nonnegative
+weights and their sum is exactly one without clipping.  The triangle inequality
+bounds the mixed norm by the same convex combination of source norms.  It
+initializes at weights `[0.95,0.025,0.025]` and leaves the deterministic base
+architecture unchanged.
+
 ## 2026-08-11 — Restrict the prime representation to two exact halves
 
 The language candidate remains `C257`; neither 129 nor 514 becomes its semantic
@@ -19,14 +29,18 @@ each retained character by
 observations are exactly the 257-dimensional real `C257` Fourier frame: one DC
 coordinate plus 128 real pairs.
 
-Learned bin radii receive radial group L1.  The `C514` oriented lift explains
-chart carries and the old full-circle perfect shuffle, but it is not an input
-embedding or model domain.  The rejected dense controls remain ordinary-`S1`
-evidence; the candidate must keep the half-prime interpretation and doubled
-observation law through attention, feed-forward transport, and readout.  A
-literal two-root guard band around a chosen chart seam is a separate noise arm:
-it sacrifices exact `C257` completeness and must rotate the seam across repeats
-to distinguish guard-band robustness from an arbitrary coordinate advantage.
+Learned bin radii receive radial group L1.  The sole DC coordinate is one signed
+real coefficient at fixed phase zero, not a padded complex lane: blocks may use
+it as a mutable per-token signal sink, while terminal normalization, readout,
+and informative radial L1 exclude it so terminal DC perturbations are exactly
+logit-null.  The `C514` oriented lift explains chart carries and the old
+full-circle perfect shuffle, but it is not an input embedding or model domain.
+The rejected dense controls remain ordinary-`S1` evidence; the candidate must
+keep the half-prime interpretation and doubled observation law through
+attention, feed-forward transport, and readout.  A literal two-root guard band
+around a chosen chart seam is a separate noise arm: it sacrifices exact `C257`
+completeness and must rotate the seam across repeats to distinguish guard-band
+robustness from an arbitrary coordinate advantage.
 
 ## 2026-08-11 — Sample complex update cones around Adam
 
