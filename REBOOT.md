@@ -2,6 +2,37 @@
 
 Author: Carter Schonwald
 
+## 2026-08-11 09:54 NYC — Matrix LR explains wrapped recovery; full character bank admitted
+
+The FP32 `wrapped_linear_matrix_learning_rate_pi` causal control completed all
+1,000 updates from source commit `3a6b7b126dbbaa512311d35155e2bed482712bbd`.
+Terminal train/IID/OOD BPB was `3.5534415546 / 3.6797395290 /
+3.5689254127`; terminal checkpoint SHA3-256 is
+`012dcca74f83d391a20643e969cc5d4df3cabd425abf252ac6de9069e9720e05`
+and complete-journal SHA3-256 is
+`ec3ebc414ed4e735a167098f9421af40ac7b6117ac1a61cf81b46bdbfa5c2bd6`.
+Relative to historical wrapped coordinates, LR-only recovered `98.8718% /
+97.1151% / 97.5504%` of the combined gradient-plus-LR treatment's
+train/IID/OOD improvement.  Its residual gap to the combined arm was only
+`0.0057965 / 0.0119118 / 0.0109794` BPB.  Effective coefficient step size is
+therefore the dominant recovered mechanism; the gradient-only arm remains the
+final clipping/epsilon control rather than a coequal explanation.
+
+The 23,284,836-parameter complete `C257` character-bank language arm passed its
+compiled FP32 one-step preflight.  Preflight checkpoint SHA3-256 is
+`8404a6ee121b762f950e9b2062e55242aff0d86228dbd755435ee107b347d1e1` and
+preflight-journal SHA3-256 is
+`cf510999ec8e36df0b0dd7fdf19cfe5a481d9aa553e9bf07bec247eeac36ddee`.
+The full 1,000-update stage is active from commit
+`d8697c8f4f8bb55806bb82259cd5bbd7300373e2`, model-source SHA3-256
+`5e02e771c7cf849e7a37f15b5762bfff51d4548a385678d33ea14d3d02e24a15`,
+and input-codebook SHA3-256
+`187831e358162dbf0dac4c59fca2fbdb40d842c99b6995a40319fa531409daee`.
+Its exact full journal is
+`logs/phase_prime_fp16/primephase_complete_root257_character_bank_euclidean_float32_compiled_every_step_logs_val25_1k_seed1847293651__2026-08-11_09-53-37_NYC.ndjson`.
+The support-matched shuffled-root arm must wait for that journal's completion;
+do not overlap GPU workloads.
+
 ## 2026-08-11 08:00 NYC — Wrapped coordinate match is terminal; phase calculator induced
 
 The FP32 `wrapped_linear_matched_effective_step` 1K run completed from source
