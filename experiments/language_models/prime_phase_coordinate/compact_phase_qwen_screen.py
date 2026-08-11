@@ -61,6 +61,7 @@ from phase_the_first.circle_grid_plan import (
 )
 from phase_the_first.compact_circle_linear import (
     CompactificationReport,
+    SupportBoundPolicy,
     assert_all_trainable_parameters_are_compact,
     compact_angle_parameters,
     compact_sine_modules,
@@ -104,6 +105,7 @@ class ScreenConfig:
     live_jacobian_floor: float = 0.1
     live_jacobian_every: int = 10
     compact_optimizer: CompactOptimizerTreatment = "live_cosine"
+    support_plan: str | None = None
     phase_grid_bits: tuple[int, ...] = (4, 6, 8, 10, 12)
     training_grid_bits: int | None = None
     training_grid_linear_bits: int | None = None
@@ -184,13 +186,87 @@ def freeze_structurally_unused_parameters(model: MicroPhaseLM) -> tuple[str, ...
     return tuple(frozen)
 
 
+ROLE_SUFFIXES = {
+    "weight_angles": ("linear_weight", "embedding_weight", "rms_norm_weight"),
+    "bias_angles": ("linear_bias",),
+}
+
+
+def attach_plan_audit(
+    mechanism: dict[str, object], plan_audit: dict[str, object] | None
+) -> None:
+    """Record the consumed plan and refuse silently unmatched families."""
+
+    if plan_audit is None:
+        return
+    consumed = plan_audit.pop("consumed")
+    declared = plan_audit.pop("declared")
+    assert isinstance(consumed, set) and isinstance(declared, set)
+    unmatched = {f"{path}:{role}" for path, role in declared} - {
+        f"{path}:{role}" for path, role in consumed
+    }
+    # Every planned family must resolve to exactly one lifted module family in
+    # its correct role; the two spurious roles per weight suffix never match.
+    matched_paths = {path for path, _ in consumed}
+    declared_paths = {path for path, _ in declared}
+    if matched_paths != declared_paths:
+        raise ValueError(
+            "support plan families missing from the lifted model: "
+            f"{sorted(declared_paths - matched_paths)}"
+        )
+    mechanism["support_plan"] = {
+        **plan_audit,
+        "consumed_families": len(matched_paths),
+        "unconsumed_role_slots": len(unmatched),
+    }
+
+
+def support_plan_policy(
+    plan_path: str, variant: Variant
+) -> tuple[SupportBoundPolicy, dict[str, object]]:
+    """Turn a support-plan JSON into a lift bound policy for one variant."""
+
+    document = json.loads(Path(plan_path).read_text(encoding="utf-8"))
+    plan = document["plans"][variant]
+    bounds: dict[tuple[str, str], float] = {}
+    for family, entry in plan["families"].items():
+        module_path, _, suffix = family.rpartition(".")
+        for role in ROLE_SUFFIXES[suffix]:
+            bounds[(module_path, role)] = float(entry["bound"])
+    consumed: set[tuple[str, str]] = set()
+
+    def policy(path: str, role: str) -> float | None:
+        key = (path, role)
+        if key in bounds:
+            consumed.add(key)
+            return bounds[key]
+        return None
+
+    audit: dict[str, object] = {
+        "plan_path": plan_path,
+        "plan_law": plan["law"],
+        "log_volume_error": plan["log_volume_error"],
+        "families": len(plan["families"]),
+        "consumed": consumed,
+        "declared": set(bounds),
+    }
+    return policy, audit
+
+
 def build_model(
     variant: Variant,
     *,
     seed: int,
     probe_tokens: Tensor,
+    support_plan: str | None = None,
 ) -> tuple[nn.Module, dict[str, object]]:
     torch.manual_seed(seed)
+    bound_policy: SupportBoundPolicy | None = None
+    plan_audit: dict[str, object] | None = None
+    if support_plan is not None:
+        if not is_compact_variant(variant):
+            raise ValueError("support plans only apply to compact variants")
+        bound_policy, plan_audit = support_plan_policy(support_plan, variant)
     if variant in {"qwen_micro_matched", "qwen_micro_compact"}:
         qwen_model = QwenMicroLM(
             vocab=256,
@@ -212,19 +288,23 @@ def build_model(
         qwen_model.eval()
         with torch.no_grad():
             before_logits, _ = qwen_model(probe_tokens)
-        report = replace_supported_parameter_modules_with_compact_sine_(qwen_model)
+        report = replace_supported_parameter_modules_with_compact_sine_(
+            qwen_model, bound_policy=bound_policy
+        )
         with torch.no_grad():
             after_logits, _ = qwen_model(probe_tokens)
         initial_logit_discrepancy = float((before_logits - after_logits).abs().max())
         qwen_model.train()
         assert_all_trainable_parameters_are_compact(qwen_model)
-        return qwen_model, {
+        mechanism = {
             "state_domain": "real",
             "learned_parameter_domain": "product_of_circles",
             "frozen_unobserved_parameters": [],
             "compactification": asdict(report),
             "initial_logit_max_abs_discrepancy": initial_logit_discrepancy,
         }
+        attach_plan_audit(mechanism, plan_audit)
+        return qwen_model, mechanism
 
     phase_model = MicroPhaseLM(phase_config(seed))
     frozen = freeze_structurally_unused_parameters(phase_model)
@@ -238,19 +318,23 @@ def build_model(
     phase_model.eval()
     with torch.no_grad():
         before_logits, _ = phase_model(probe_tokens)
-    report = replace_linear_maps_with_compact_sine_(phase_model)
+    report = replace_linear_maps_with_compact_sine_(
+        phase_model, bound_policy=bound_policy
+    )
     with torch.no_grad():
         after_logits, _ = phase_model(probe_tokens)
     initial_logit_discrepancy = float((before_logits - after_logits).abs().max())
     phase_model.train()
     assert_all_trainable_parameters_are_compact(phase_model)
-    return phase_model, {
+    mechanism = {
         "state_domain": "torus_S1^31",
         "learned_parameter_domain": "product_of_circles",
         "frozen_unobserved_parameters": list(frozen),
         "compactification": asdict(report),
         "initial_logit_max_abs_discrepancy": initial_logit_discrepancy,
     }
+    attach_plan_audit(mechanism, plan_audit)
+    return phase_model, mechanism
 
 
 def training_grid_bits_by_kind(config: ScreenConfig) -> dict[CompactKind, int]:
@@ -451,7 +535,12 @@ def train_variant(
         data.training.numel() - config.length - 1
     )
     probe_tokens, _ = batch_from(data.training, probe_starts, config.length)
-    model, mechanism = build_model(variant, seed=config.seed, probe_tokens=probe_tokens)
+    model, mechanism = build_model(
+        variant,
+        seed=config.seed,
+        probe_tokens=probe_tokens,
+        support_plan=config.support_plan if is_compact_variant(variant) else None,
+    )
 
     if training_grid_is_enabled(config) and not (
         1 <= config.training_grid_start_step <= config.steps
@@ -758,6 +847,15 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--support-plan",
+        type=Path,
+        default=None,
+        help=(
+            "support-plan JSON from build_support_plan.py; overrides the "
+            "per-family compact lift bounds for compact variants"
+        ),
+    )
+    parser.add_argument(
         "--compact-optimizer",
         choices=("live_cosine", "observed"),
         default="live_cosine",
@@ -806,6 +904,11 @@ def main() -> None:
         evaluation_batches=arguments.evaluation_batches,
         compact_optimizer=cast(
             CompactOptimizerTreatment, arguments.compact_optimizer
+        ),
+        support_plan=(
+            str(arguments.support_plan)
+            if arguments.support_plan is not None
+            else None
         ),
         phase_grid_bits=tuple(arguments.phase_grid_bits or (4, 6, 8, 10, 12)),
         training_grid_bits=arguments.train_grid_bits,
