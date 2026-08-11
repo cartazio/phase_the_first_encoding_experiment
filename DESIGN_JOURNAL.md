@@ -7,18 +7,37 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-11 — Complete C257 character bank is the 23M language candidate
+## 2026-08-11 — Full C257 bank controls the 129-lane real-spectrum candidate
 
-The language-scale character-basis arm assigns the 256 nontrivial characters
-of `C257` to 256 byte-input phase lanes, followed by the existing three semantic
-fact lanes and four zero-initialized lanes.  This is only the embedding's initial
-condition: every one of the 263 residual lanes is mutable from the first block,
-so no lane remains reserved and no persistent workspace-capacity claim follows
-from sparse versus dense initialization.  Unlike repeating one first harmonic
-across 260 lanes, the complete character bank has complex Gram matrix
+The full-spectrum control assigns the 256 nontrivial complex characters of
+`C257` to 256 byte-input phase lanes, followed by the existing three semantic
+fact lanes and four zero-initialized lanes.  Its complex Gram matrix is
 `257 I - 1`: every byte has equal norm and every distinct pair has the same
-inner product.  It therefore supplies a full-rank regular-simplex token frame
-without inventing a privileged numeric byte neighborhood.
+inner product.  Because each phase is exposed to attention through both sine
+and cosine, characters `k` and `257-k` are a real-conjugate pair.  The natural
+real Fourier candidate therefore uses the 129 bins `k=0..128`: the trivial/DC
+character plus one representative of each of the 128 nontrivial conjugate
+pairs.  The 256-character arm is an overcomplete full-spectrum control, not the
+minimal attention-facing basis.  This is a basis count, not an attention-tensor
+width or a commitment to 129 ordinary real scalars.  If a bin is upgraded to a
+homogeneous projective unit `(a, theta) ~ (-a, theta+pi)`, its gauge-invariant
+real observations are `(a cos(theta), a sin(theta))`; any learned real amplitude
+`a` receives explicit named L1 pressure, while a fixed phase-only basis adds no
+learned real magnitude.  Compact phase noise is modeled as wrapped group
+diffusion and measured by circular/projective geodesic error: compactness bounds
+state drift and the quotient absorbs gauge flips, while the sparse amplitude can
+collapse an unreliable direction toward zero.  It does not prevent large-noise
+aliasing, which remains an explicit robustness threshold rather than an assumed
+benefit.
+
+Lane assignments describe only the embedding's initial condition.  Every one
+of the 263 residual lanes is mutable from the first block, and every attention
+carrier slot receives learned content turns computed from all 526 sine/cosine
+residual observations.  No lane remains reserved, and no persistent workspace-
+capacity claim follows from sparse versus dense initialization.  The current
+attention implementation expands the residual to 481 direct-plus-character
+carrier slots; neither 263 nor 481 is the count of independent real `C257`
+Fourier bins.
 
 The first causal screen changes only byte input.  It retains the learned 526-to-8
 phase readout and projective phase-distance decoder, FP32, seed/data/schedule,
@@ -28,12 +47,13 @@ against the centered-bit control can promote it to the 10,000-update training
 tier.  No spectral-entropy penalty is applied: the fixed complete bank has
 neither a regularizer coefficient nor the constant-embedding degeneracy of the
 mod-97 learned-codebook prior.
-
 The support-matched control independently permutes roots 1 through 256 within
-each of the 256 lanes using a fixed recorded seed.  It exactly preserves every
-lane's root marginal, input support, parameter count, and decoder while breaking
-the character homomorphisms and regular-simplex Gram law.  Comparing these two
-dense arms distinguishes algebraic structure from merely filling the residual.
+each of the 256 full-spectrum lanes using a fixed recorded seed.  It exactly
+preserves every lane's root marginal, input support, parameter count, and decoder
+while breaking the character homomorphisms and regular-simplex Gram law.
+Comparing these two dense arms distinguishes algebraic structure from merely
+filling the residual; a subsequent 129-bin arm tests removal of conjugate
+duplication without confusing that question with the dense-control result.
 
 ## 2026-08-11 — Certify the learned adder by exact half-grid recovery
 
