@@ -19,6 +19,8 @@ from torch import Tensor
 
 ROOT257_MODULUS = 257
 ROOT257_POSITIVE_FREQUENCIES = (ROOT257_MODULUS - 1) // 2
+ROOT257_ORIENTED_DOUBLE_COVER_ORDER = 2 * ROOT257_MODULUS
+ROOT257_INVERSE_OF_TWO = 129
 
 
 def _real_same_shape(name: str, values: tuple[Tensor, ...]) -> None:
@@ -53,6 +55,68 @@ def root257_positive_character_phases(
         device=device,
     )[None, :]
     return math.tau * elements * frequencies / ROOT257_MODULUS
+
+
+def root257_projective_ray_phases(
+    *,
+    include_null: bool,
+    dtype: torch.dtype = torch.float64,
+    device: torch.device | str | None = None,
+) -> Tensor:
+    """Traverse the 257 C257 rays exactly once around the projective circle.
+
+    Doubling these half-angle coordinates recovers the ordinary C257 character.
+    Their oriented C514 lift is only the canonical two-cover: its sign is gauge,
+    while the represented quotient remains the prime-order C257 domain.
+    """
+
+    if not dtype.is_floating_point:
+        raise TypeError("projective ray phases require a floating dtype")
+    first_element = 0 if include_null else 1
+    elements = torch.arange(
+        first_element, ROOT257_MODULUS, dtype=dtype, device=device
+    )
+    return math.pi * elements / ROOT257_MODULUS
+
+
+def root257_full_circle_labels_in_projective_order(
+    *, device: torch.device | str | None = None
+) -> Tensor:
+    """Order old full-circle root labels by their projective ray angles.
+
+    Projectivizing ``2*pi*r/257`` sends ``r`` to ray index ``2*r``.  Multiplying
+    angular indices by the inverse of two therefore exposes the alternating
+    near-antipodal perfect shuffle ``0,129,1,130,...,128``.
+    """
+
+    ray_indices = torch.arange(ROOT257_MODULUS, dtype=torch.int64, device=device)
+    return torch.remainder(ROOT257_INVERSE_OF_TWO * ray_indices, ROOT257_MODULUS)
+
+
+def root257_projective_addition_lift(
+    left: Tensor, right: Tensor
+) -> tuple[Tensor, Tensor]:
+    """Add C257 ray labels and return residue plus oriented-lift carry sign.
+
+    The sign is the C2 gauge of the C514 coordinate cover, not an additional
+    semantic factor.  Inputs may broadcast and must contain integer residues in
+    ``0..256``.  The returned tensors use int64, with signs in ``{-1, +1}``.
+    """
+
+    for name, value in (("left", left), ("right", right)):
+        if value.dtype == torch.bool or value.is_floating_point() or value.is_complex():
+            raise TypeError(f"{name} projective root labels must be integers")
+        if not bool(((value >= 0) & (value < ROOT257_MODULUS)).all()):
+            raise ValueError(f"{name} projective root labels must lie in 0..256")
+    left_broadcast, right_broadcast = cast(
+        tuple[Tensor, Tensor],
+        torch.broadcast_tensors(left.to(torch.int64), right.to(torch.int64)),
+    )
+    total = left_broadcast + right_broadcast
+    carry = torch.div(total, ROOT257_MODULUS, rounding_mode="floor")
+    residue = torch.remainder(total, ROOT257_MODULUS)
+    orientation = 1 - 2 * carry
+    return residue, orientation
 
 
 def root257_real_fourier_frame(

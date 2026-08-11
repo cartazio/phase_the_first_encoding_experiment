@@ -27,6 +27,24 @@ Metropolis-Hastings forward/reverse proposal correction.  Clipping,
 state-dependent Adam scaling, and changing optimizer moments all enter that
 proposal density and may not be silently treated as symmetric.
 
+## 2026-08-11 — Projective C257 induces a rotary two-cover
+
+The projective-friendly root coordinate is `theta_r = pi*r/257`, so its doubled
+observable is the ordinary character `exp(2*i*theta_r) = exp(2*pi*i*r/257)`.
+The oriented half-angle lives in `C514`: after 257 generator steps it reaches
+the same ray with opposite sign, and after 514 it returns.  `C514` is justified
+only as the canonical coordinate two-cover whose `C2` sign is gauge; the
+semantic quotient remains prime-order `C257`.  In a chosen chart this sign is a
+rotary carry: addition reduces modulo 257 and flips the oriented lift exactly
+when it crosses the modulus.
+
+Projectivizing the old full-circle coordinate instead applies the automorphism
+`r -> 2*r mod 257`.  Ordering those rays multiplies by `2^-1 = 129` and yields
+the near-antipodal perfect shuffle `0,129,1,130,...,127,256,128`.  Its lift bit
+alternates except at the one seam forced by an odd cycle.  This is Gray-like,
+not a standard Hamming Gray code unless the remaining coarse index is itself
+Gray encoded.
+
 ## 2026-08-11 — Full C257 bank controls the 129-bin real-spectrum basis
 
 The full-spectrum control assigns the 256 nontrivial complex characters of

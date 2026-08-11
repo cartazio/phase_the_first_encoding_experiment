@@ -10,12 +10,17 @@ import math
 import torch
 
 from phase_the_first.projective_fourier_basis import (
+    ROOT257_INVERSE_OF_TWO,
+    ROOT257_ORIENTED_DOUBLE_COVER_ORDER,
     homogeneous_observations,
     projective_homogeneous_cone_proposal,
     radial_group_l1,
     radial_group_soft_threshold,
     retract_homogeneous_projective,
+    root257_full_circle_labels_in_projective_order,
     root257_positive_character_phases,
+    root257_projective_addition_lift,
+    root257_projective_ray_phases,
     root257_real_fourier_frame,
 )
 
@@ -46,6 +51,65 @@ def test_positive_frequency_bins_reconstruct_the_negative_characters() -> None:
 
     torch.testing.assert_close(
         positive.flip(-1).conj(), expected_negative, rtol=0.0, atol=2.0e-12
+    )
+
+
+def test_projective_half_angles_quotient_c514_to_the_c257_character() -> None:
+    phases = root257_projective_ray_phases(include_null=True)
+    elements = torch.arange(257, dtype=torch.float64)
+
+    torch.testing.assert_close(
+        torch.exp(2j * phases),
+        torch.exp(1j * math.tau * elements / 257.0),
+        rtol=0.0,
+        atol=7.0e-15,
+    )
+    generator = phases[1]
+    torch.testing.assert_close(
+        torch.exp(1j * 257.0 * generator),
+        torch.tensor(-1.0 + 0.0j, dtype=torch.complex128),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+    torch.testing.assert_close(
+        torch.exp(1j * ROOT257_ORIENTED_DOUBLE_COVER_ORDER * generator),
+        torch.tensor(1.0 + 0.0j, dtype=torch.complex128),
+        rtol=0.0,
+        atol=2.0e-15,
+    )
+
+
+def test_projectivized_full_circle_is_the_alternating_inverse_two_shuffle() -> None:
+    order = root257_full_circle_labels_in_projective_order()
+    expected = torch.empty(257, dtype=torch.int64)
+    expected[0::2] = torch.arange(129, dtype=torch.int64)
+    expected[1::2] = torch.arange(129, 257, dtype=torch.int64)
+
+    assert ROOT257_INVERSE_OF_TWO == 129
+    assert (2 * ROOT257_INVERSE_OF_TWO) % 257 == 1
+    torch.testing.assert_close(order, expected, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        torch.remainder(2 * order, 257),
+        torch.arange(257, dtype=torch.int64),
+        rtol=0.0,
+        atol=0.0,
+    )
+    high_lift = order >= 129
+    assert bool(torch.equal(high_lift[:-1], torch.arange(256).remainder(2) == 1))
+    closed = torch.cat((high_lift, high_lift[:1]))
+    assert int((closed[1:] == closed[:-1]).sum()) == 1
+
+
+def test_projective_c257_addition_has_only_the_oriented_lift_carry() -> None:
+    left = torch.arange(257, dtype=torch.int64)[:, None]
+    right = torch.arange(257, dtype=torch.int64)[None, :]
+    residue, orientation = root257_projective_addition_lift(left, right)
+    phases = root257_projective_ray_phases(include_null=True)
+
+    lifted_product = torch.exp(1j * (phases[:, None] + phases[None, :]))
+    lifted_result = orientation * torch.exp(1j * phases[residue])
+    torch.testing.assert_close(
+        lifted_product, lifted_result, rtol=0.0, atol=2.0e-15
     )
 
 
