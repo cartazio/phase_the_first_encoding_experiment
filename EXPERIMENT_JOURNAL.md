@@ -9,6 +9,25 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-11 — Water-filled support: free at training time, halves 8-bit snap damage, breaks at coarse grids
+
+`build_support_plan.py` water-filled per-family amplitudes from census reach
+floors and probe damage weights under the exact standardized log-volume budget
+(error ~1e-12), and the screen retrained both compact arms under the plan
+(three seeds, observed treatment, paired initialization preserved to ~1e-6
+logits). Training parity is exactly preserved: +0.00009 and -0.000001 BPB
+against the uniform-bound arms with zero boundary hard stops. At 8-bit
+post-training snapping the plan roughly halves damage on both arms (Qwen
+0.0381 to 0.0171, phase 0.0153 to 0.0083 BPB). At 4 and 6 bits the plan is
+worse (Qwen 6-bit 0.696 to 2.978): the allocator's damage model is linear and
+probed at small perturbations, so it dumps freed amplitude into families whose
+measured sensitivity is low, and coarse grids inject errors far outside the
+linear regime where those families are no longer insensitive. Scope: the
+water-fill law is valid in the fine-grid regime; coarse grids need joint
+amplitude-and-bits allocation, for which the census's per-operator angle
+entropies are the other input. Plan, raw journals, and comparison live under
+`results/support_allocation_v2/`.
+
 ## 2026-08-11 — Sensitivity probe: resolution damage is concentrated and anti-correlated with utilization
 
 `support_sensitivity_probe.py` perturbed each trained sine family post-training
