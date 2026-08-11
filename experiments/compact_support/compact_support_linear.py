@@ -98,14 +98,22 @@ class CompactIntervalParameterModule(nn.Module):
 class CompactBoxLinear(PhaseAngleParameterModule):
     """Linear map with one stored angle per entry; weights in a closed box.
 
-    Effective weight: ``radius * sin(theta) / sqrt(fan_in)``.
-    Support of stored parameters: ``(S^1)^(out*in)`` after retraction.
-    Support of effective weights: ``[-radius/sqrt(fan_in), +radius/sqrt(fan_in)]``.
+    By default the effective weight is ``radius * sin(theta) / sqrt(fan_in)``.
+    An explicit ``coefficient_bound`` separates compact-domain allocation from
+    fan-in scaling, giving ``weight = coefficient_bound * sin(theta)``.
+    Stored parameters live on ``(S^1)^(out*in)`` after retraction.
     """
 
     theta: nn.Parameter
 
-    def __init__(self, in_features: int, out_features: int, radius: float = 3.0) -> None:
+    def __init__(
+        self,
+        in_features: int,
+        out_features: int,
+        radius: float = 3.0,
+        *,
+        coefficient_bound: float | None = None,
+    ) -> None:
         super().__init__()
         if in_features < 1 or out_features < 1:
             raise ValueError("compact box linear needs nonempty axes")
@@ -114,14 +122,19 @@ class CompactBoxLinear(PhaseAngleParameterModule):
         self.in_features = in_features
         self.out_features = out_features
         self.radius = radius
+        if coefficient_bound is None:
+            coefficient_bound = radius / math.sqrt(in_features)
+        if not math.isfinite(coefficient_bound) or coefficient_bound <= 0.0:
+            raise ValueError("compact coefficient bound must be finite and positive")
+        self.coefficient_bound = coefficient_bound
         target_std = math.sqrt(2.0) * math.sqrt(2.0 / (in_features + out_features))
         draw = torch.randn(out_features, in_features) * target_std
-        ratio = (draw * math.sqrt(in_features) / radius).clamp(-0.99, 0.99)
+        ratio = (draw / coefficient_bound).clamp(-0.99, 0.99)
         self.theta = nn.Parameter(torch.asin(ratio))
 
     @property
     def effective_weight(self) -> Tensor:
-        return self.radius * torch.sin(self.theta) / math.sqrt(self.in_features)
+        return self.coefficient_bound * torch.sin(self.theta)
 
     def forward(self, features: Tensor) -> Tensor:
         return nn.functional.linear(features, self.effective_weight)
@@ -138,17 +151,29 @@ class CompactBoxEmbedding(PhaseAngleParameterModule):
 
     theta: nn.Parameter
 
-    def __init__(self, vocabulary: int, width: int, radius: float = 3.0) -> None:
+    def __init__(
+        self,
+        vocabulary: int,
+        width: int,
+        radius: float = 3.0,
+        *,
+        coefficient_bound: float | None = None,
+    ) -> None:
         super().__init__()
         self.width = width
         self.radius = radius
+        if coefficient_bound is None:
+            coefficient_bound = radius
+        if not math.isfinite(coefficient_bound) or coefficient_bound <= 0.0:
+            raise ValueError("compact embedding bound must be finite and positive")
+        self.coefficient_bound = coefficient_bound
         target_std = 1.0
         draw = torch.randn(vocabulary, width) * target_std
-        ratio = (draw / radius).clamp(-0.99, 0.99)
+        ratio = (draw / coefficient_bound).clamp(-0.99, 0.99)
         self.theta = nn.Parameter(torch.asin(ratio))
 
     def forward(self, tokens: Tensor) -> Tensor:
-        return self.radius * torch.sin(self.theta)[tokens]
+        return self.coefficient_bound * torch.sin(self.theta)[tokens]
 
     @torch.no_grad()
     def retract_parameters_(self) -> None:
