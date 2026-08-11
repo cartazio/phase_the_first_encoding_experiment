@@ -87,7 +87,24 @@ def split_table(
     )
 
 
-def build_phase_arm(vocab: int, seed: int) -> MicroPhaseLM:
+def spectral_character_entropy(embedding_angles: Tensor, p: int) -> Tensor:
+    """Differentiable entropy of per-lane power over nontrivial characters.
+
+    Unit modulus fixes total spectral power (Parseval), so the only prior a
+    penalty can express is allocation among characters; minimizing this
+    entropy is irreducibility pressure toward a single nontrivial character,
+    with the trivial k=0 bin excluded because a constant lane is the
+    collapse mode, not a calculator lane.
+    """
+
+    rotor = torch.polar(torch.ones_like(embedding_angles[:p]), embedding_angles[:p])
+    spectrum = torch.fft.fft(rotor, dim=0).abs().square()[1:]
+    probabilities = spectrum / spectrum.sum(dim=0, keepdim=True).clamp_min(1e-12)
+    entropy = -(probabilities * probabilities.clamp_min(1e-12).log()).sum(dim=0)
+    return entropy.mean()
+
+
+def build_phase_arm(vocab: int, seed: int, *, init_spread: float = 0.1) -> MicroPhaseLM:
     torch.manual_seed(seed)
     config = MicroConfig(
         vocab=vocab,
@@ -103,7 +120,7 @@ def build_phase_arm(vocab: int, seed: int) -> MicroPhaseLM:
     # uninformative small-angle initialization.
     del model.codebook
     generator = torch.Generator().manual_seed(seed + 5)
-    initial = 0.1 * torch.randn(vocab, config.residual, generator=generator)
+    initial = init_spread * torch.randn(vocab, config.residual, generator=generator)
     model.codebook = nn.Parameter(initial)
     for layer, block in enumerate(model.blocks):
         block.attn.position_gain.requires_grad_(False)
@@ -243,6 +260,7 @@ def train_arm(
     stop_at_validation_accuracy: float,
     modulus: int | None = None,
     angle_weight_decay: float | None = None,
+    spectral_prior: float = 0.0,
 ) -> dict[str, object]:
     train_inputs, train_targets, validation_inputs, validation_targets = data
     # Weight decay on angle coordinates pulls toward the basepoint, which is
@@ -282,6 +300,10 @@ def train_arm(
         )
         logits, _ = model(train_inputs[picks])
         loss = F.cross_entropy(logits[:, -1, :], train_targets[picks])
+        if spectral_prior > 0.0 and modulus is not None:
+            loss = loss + spectral_prior * spectral_character_entropy(
+                model.codebook, modulus
+            )
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
@@ -337,6 +359,11 @@ def main() -> None:
     parser.add_argument("--batch", type=int, default=512)
     parser.add_argument("--learning-rate", type=float, default=1.0e-3)
     parser.add_argument("--weight-decay", type=float, default=0.1)
+    parser.add_argument("--spectral-prior", type=float, default=0.0)
+    parser.add_argument("--init-spread", type=float, default=0.1)
+    parser.add_argument(
+        "--arm", choices=("phase", "real", "both"), default="both"
+    )
     parser.add_argument(
         "--angle-weight-decay",
         type=float,
@@ -379,9 +406,12 @@ def main() -> None:
             data = split_table(
                 *table, train_fraction=arguments.train_fraction, seed=seed
             )
-            for arm in ("phase", "real"):
+            arms = ("phase", "real") if arguments.arm == "both" else (arguments.arm,)
+            for arm in arms:
                 if arm == "phase":
-                    model: nn.Module = build_phase_arm(vocab, seed)
+                    model: nn.Module = build_phase_arm(
+                        vocab, seed, init_spread=arguments.init_spread
+                    )
                 else:
                     model = build_real_arm(vocab, seed)
                 record = train_arm(
@@ -398,6 +428,9 @@ def main() -> None:
                     modulus=arguments.modulus,
                     angle_weight_decay=(
                         arguments.angle_weight_decay if arm == "phase" else None
+                    ),
+                    spectral_prior=(
+                        arguments.spectral_prior if arm == "phase" else 0.0
                     ),
                 )
                 record["seed"] = seed
