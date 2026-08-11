@@ -8,6 +8,29 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-11 — The architecture already contains an exact mod-p adder; plant it
+
+The phase blocks contain exact finite-precision calculator hardware in fixed
+wiring, so a hand-planted mod-p addition circuit should be constructible in
+`MicroPhaseLM` without changing the model class. Three pieces line up: the
+carrier's convolution rows compute exact integer linear combinations of
+angles modulo tau (kernels like (-1, 1, 1) give exact negation and addition
+of lanes); coherent value transport composes rotors, so a receiver frame of
+-phi_b attending to a value rotor of +phi_a emits cos(phi_a + phi_b) and
+sin(phi_a + phi_b) exactly in the parallel and transverse channels; and the
+linear readout on (sin, cos) is exactly the harmonic scorer
+cos(sum - tau c / p). The only approximation is re-injecting transported
+values through an angle lane at scale epsilon, with error O(epsilon^3)
+against logit margins O(epsilon), so argmax stays exact: a finite-precision
+calculator, not a lookup table.
+
+The value of planting it: an expressibility certificate inside the actual
+trained architecture, a stability probe (does continued training stay in the
+basin), and a minimal-nudge ladder (one planted lane, curriculum, or init
+spread) measuring what tips efficient gradient training into finding the
+group algorithm it demonstrably can represent. Round-1 evidence says vanilla
+training at weight decay 0.1 prefers the lookup table.
+
 ## 2026-08-09 00:35:10 NYC — Fast-scrambling router, not lane consensus
 
 Treat structured routing as a fast-mixing problem: local neighbor updates have
