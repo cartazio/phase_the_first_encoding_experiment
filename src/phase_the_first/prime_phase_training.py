@@ -70,6 +70,8 @@ class PrimePhaseMatrixOptimizerTreatment(str, Enum):
     """Optimizer-coordinate law for compact matrix angles."""
 
     SHARED_ANGLE_STEP = "shared_angle_step"
+    MATRIX_LEARNING_RATE_PI = "matrix_learning_rate_pi"
+    MATRIX_GRADIENT_PI = "matrix_gradient_pi"
     MATCHED_EFFECTIVE_STEP = "matched_effective_step"
 
 
@@ -150,10 +152,34 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
 def _validate_matrix_optimizer_treatment(config: PrimePhaseTrainingConfig) -> None:
     if (
         config.matrix_optimizer_treatment
-        is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
+        is not PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
         and config.matrix_parameterization is not MatrixParameterization.WRAPPED_LINEAR
     ):
-        raise ValueError("matched effective step requires wrapped_linear matrices")
+        raise ValueError(
+            "nonshared matrix optimizer treatment requires wrapped_linear matrices"
+        )
+
+
+def _matrix_learning_rate_multiplier(
+    treatment: PrimePhaseMatrixOptimizerTreatment,
+) -> float:
+    if treatment in {
+        PrimePhaseMatrixOptimizerTreatment.MATRIX_LEARNING_RATE_PI,
+        PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP,
+    }:
+        return math.pi
+    return 1.0
+
+
+def _matrix_gradient_multiplier(
+    treatment: PrimePhaseMatrixOptimizerTreatment,
+) -> float:
+    if treatment in {
+        PrimePhaseMatrixOptimizerTreatment.MATRIX_GRADIENT_PI,
+        PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP,
+    }:
+        return math.pi
+    return 1.0
 
 
 def _matrix_angle_parameters(model: nn.Module) -> tuple[nn.Parameter, ...]:
@@ -181,7 +207,13 @@ def prime_optimizer_parameter_groups(
     matrix_parameters = _matrix_angle_parameters(model)
     matrix_identities = {id(parameter) for parameter in matrix_parameters}
     if not matrix_parameters:
-        raise ValueError("matched effective step requires compact matrix parameters")
+        raise ValueError("nonshared treatment requires compact matrix parameters")
+    matrix_learning_rate_multiplier = _matrix_learning_rate_multiplier(
+        config.matrix_optimizer_treatment
+    )
+    matrix_gradient_multiplier = _matrix_gradient_multiplier(
+        config.matrix_optimizer_treatment
+    )
 
     separated: list[dict[str, object]] = []
     found: set[int] = set()
@@ -208,9 +240,9 @@ def prime_optimizer_parameter_groups(
                 {
                     **group,
                     "params": matrix_members,
-                    "lr": config.learning_rate * math.pi,
+                    "lr": config.learning_rate * matrix_learning_rate_multiplier,
                     "optimizer_role": "matrix_angles",
-                    "gradient_multiplier": math.pi,
+                    "gradient_multiplier": matrix_gradient_multiplier,
                 }
             )
     if found != matrix_identities:
@@ -226,14 +258,12 @@ def transform_matrix_gradients_for_optimizer_(
     """Recover wrapped-linear coefficient gradients before global clipping."""
 
     _validate_matrix_optimizer_treatment(config)
-    if (
-        config.matrix_optimizer_treatment
-        is PrimePhaseMatrixOptimizerTreatment.SHARED_ANGLE_STEP
-    ):
+    multiplier = _matrix_gradient_multiplier(config.matrix_optimizer_treatment)
+    if multiplier == 1.0:
         return
     for parameter in _matrix_angle_parameters(model):
         if parameter.grad is not None:
-            parameter.grad.mul_(math.pi)
+            parameter.grad.mul_(multiplier)
 
 
 def _torch_dtype(name: str) -> torch.dtype:
@@ -602,18 +632,11 @@ def run(
         "matrix_parameterization": config.matrix_parameterization.value,
         "matrix_optimizer_treatment": config.matrix_optimizer_treatment.value,
         "matrix_optimizer_geometry": {
-            "matrix_gradient_multiplier": (
-                math.pi
-                if config.matrix_optimizer_treatment
-                is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
-                else 1.0
+            "matrix_gradient_multiplier": _matrix_gradient_multiplier(
+                config.matrix_optimizer_treatment
             ),
-            "matrix_learning_rate": (
-                config.learning_rate * math.pi
-                if config.matrix_optimizer_treatment
-                is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
-                else config.learning_rate
-            ),
+            "matrix_learning_rate": config.learning_rate
+            * _matrix_learning_rate_multiplier(config.matrix_optimizer_treatment),
             "ordinary_learning_rate": config.learning_rate,
         },
         "byte_input": config.byte_input.value,
@@ -751,10 +774,10 @@ def run(
                 "optimization/gradient_norm": float(gradient_norm),
                 "optimization/learning_rate": config.learning_rate,
                 "optimization/matrix_learning_rate": (
-                    config.learning_rate * math.pi
-                    if config.matrix_optimizer_treatment
-                    is PrimePhaseMatrixOptimizerTreatment.MATCHED_EFFECTIVE_STEP
-                    else config.learning_rate
+                    config.learning_rate
+                    * _matrix_learning_rate_multiplier(
+                        config.matrix_optimizer_treatment
+                    )
                 ),
                 "readout/resultant_magnitude": float(readout_metrics[0]),
                 "readout/normalized_coherence": float(readout_metrics[1]),

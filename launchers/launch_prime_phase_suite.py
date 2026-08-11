@@ -38,6 +38,14 @@ TREATMENT_COORDINATES = {
     "euclidean": ("euclidean", "shared_angle_step"),
     "sine_centered": ("sine_centered", "shared_angle_step"),
     "wrapped_linear": ("wrapped_linear", "shared_angle_step"),
+    "wrapped_linear_matrix_learning_rate_pi": (
+        "wrapped_linear",
+        "matrix_learning_rate_pi",
+    ),
+    "wrapped_linear_matrix_gradient_pi": (
+        "wrapped_linear",
+        "matrix_gradient_pi",
+    ),
     "wrapped_linear_matched_effective_step": (
         "wrapped_linear",
         "matched_effective_step",

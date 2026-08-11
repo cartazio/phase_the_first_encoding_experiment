@@ -7,6 +7,21 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-11 — Factor the wrapped pi treatment into two causal axes
+
+The recovered wrapped-linear result is now split into independent FP32 controls:
+`matrix_learning_rate_pi` multiplies only compact-matrix angle LR by `pi`, while
+`matrix_gradient_pi` multiplies only their gradients before global clipping.
+`matched_effective_step` remains the combination and `shared_angle_step` remains
+the historical control.  All ordinary phase offsets and nonmatrix parameters
+retain the base learning rate and unmodified gradients in every arm.
+
+LR-only tests whether effective coefficient displacement explains the recovery.
+Gradient-only tests the otherwise mostly Adam-scale-invariant gradient factor's
+effect through global clipping and optimizer epsilon.  The same seed, data
+sequence, FP32 precision, schedule, and terminal evaluation make the four arms
+an exact causal panel rather than new hyperparameter searches.
+
 ## 2026-08-11 — Phase calculator starts with a learned Fourier full adder
 
 The first calculator cell gradient-trains two outputs over all eight Fourier
