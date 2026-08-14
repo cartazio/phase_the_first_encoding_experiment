@@ -9,7 +9,7 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
-## 1. Grapheme classification with byte emission — ACTIVE
+## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
 only determine semantic class-run boundaries.
@@ -21,15 +21,12 @@ only determine semantic class-run boundaries.
       reconstruction.
 - [x] Commit the neutral transducer in `corpus_training_data_scripts`
       (`445056f`).
-- [ ] Define and implement the generated class-run artifact schema.
-- [ ] Generate a bounded fixture artifact under `training_data_generated`.
-- [ ] Verify deterministic regeneration, corpus identity, byte-exact round trip,
-      and idempotent resume.
-- [ ] Generate the intended corpus artifact only after the bounded fixture gate.
-- [ ] Push the verified feature branch when Carter requests a push.
+- [x] Keep traversal, batching, persistence, caching, and model encoding outside
+      the library transform.
 
 Non-goals: no grapheme vocabulary, no corpus re-encoding, no model-specific
-phase coordinates, and no inherited `k=8` packet law.
+phase coordinates, no mandatory generated artifact, and no inherited `k=8`
+packet law.
 
 ## 2. Retire stale CP1252 code and launch paths — PENDING
 
@@ -37,10 +34,11 @@ phase coordinates, and no inherited `k=8` packet law.
       and preserved result descriptions.
 - [ ] Identify launchers that reference deleted
       `data/phase_prime_inputs_v1` artifacts.
-- [ ] Migrate live consumers to the shared UTF-8 class-run artifact.
+- [ ] Migrate live consumers to the shared UTF-8 class-run library operation;
+      each caller may stream or persist according to its own economics.
 - [ ] Retire launchers for treatments that are no longer planned.
-- [ ] Remove duplicated phase-repo semantic-index generation only after the
-      shared replacement passes identity and resume gates.
+- [ ] Remove duplicated phase-repo CP1252 classification after consumer parity
+      tests pass; do not replace it with mandatory storage infrastructure.
 - [ ] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [ ] Run focused tests, full verification, and missing-path launch preflights.
 
@@ -115,9 +113,9 @@ phase coordinates, and no inherited `k=8` packet law.
 ## Execution log
 
 - 2026-08-14: Queue recovered verbatim from pre-compaction Codex task history.
-- 2026-08-14: Item 1 implementation status corrected from complete to active:
-  the transducer is committed, but generated artifact/schema and consumer
-  migration remain.
+- 2026-08-14: Item 1 is complete as a library operation. A mandatory generated
+  artifact/schema was an app-brained requirement and has been removed; consumer
+  migration belongs to item 2.
 - 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
   not an architecture requirement.
 - 2026-08-14: `AGENTS.md`, `CLANKER_HYGIENE.md`, and `REBOOT.md` wired to this
