@@ -19,8 +19,10 @@ only determine semantic class-run boundaries.
 - [x] Return grapheme and maximal same-class run spans as original byte offsets.
 - [x] Test combining marks, ZWJ emoji, flags, CRLF, invalid UTF-8, and exact byte
       reconstruction.
-- [x] Commit the neutral transducer in `corpus_training_data_scripts`
-      (`445056f`).
+- [x] Retract the misplaced data-library implementation non-destructively
+      (`72e3bcd` reverts `445056f`).
+- [x] Implement the neutral transducer in the phase model-design library.
+- [x] Verify the model-owned library with the existing Unicode law tests.
 - [x] Keep traversal, batching, persistence, caching, and model encoding outside
       the library transform.
 
@@ -116,6 +118,10 @@ packet law.
 - 2026-08-14: Item 1 is complete as a library operation. A mandatory generated
   artifact/schema was an app-brained requirement and has been removed; consumer
   migration belongs to item 2.
+- 2026-08-14: Ownership corrected again: tokenization is a model-design choice,
+  not a corpus-data-library concern. The misplaced training-data commit was
+  reverted as `72e3bcd`; the neutral transducer now lives in the phase monolib
+  and passes six focused Unicode law tests.
 - 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
   not an architecture requirement.
 - 2026-08-14: `AGENTS.md`, `CLANKER_HYGIENE.md`, and `REBOOT.md` wired to this

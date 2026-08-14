@@ -46,6 +46,12 @@ internal modules and a diversity of small libraries are both valid. Choose the
 boundary that preserves reuse, laws, and comprehensibility; do not manufacture
 repos, packages, processes, or deployment units merely to look modular.
 
+Corpus/data libraries own acquisition, normalization, provenance, splits, and
+byte-exact delivery. Tokenization and representation choices—including
+grapheme grouping, class runs, packets, capacities, semantic lanes, and
+byte-to-state encodings—belong to model-design libraries. Do not push a model
+choice downward merely because several model experiments may reuse it.
+
 Subagents are informational only. Their reports must be surfaced to Carter; no
 edit, command, process action, plan change, or decision may follow from a report
 until Carter explicitly authorizes that concrete action.
