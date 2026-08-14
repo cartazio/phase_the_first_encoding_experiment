@@ -2,6 +2,12 @@
 
 Author: Carter Schonwald
 
+## Canonical execution queue
+
+Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
+per-task checklists, and execution log. This reboot record supplies operational
+context and evidence; it does not silently reorder or duplicate the queue.
+
 ## 2026-08-11 10:46 NYC — Dense C257 controls finish; projective basis is next
 
 The FP32 `wrapped_linear_matrix_learning_rate_pi` causal control completed all

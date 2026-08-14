@@ -1,0 +1,124 @@
+# Experiment TODO Queue
+
+Author: Carter Schonwald
+
+This is the durable operational queue for the current experiment program.
+Proceed in order unless Carter explicitly reprioritizes it. Update checkboxes and
+the execution log whenever work starts, changes, blocks, or completes. Notes and
+handoffs may propose work, but they do not silently modify this queue.
+
+Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
+
+## 1. Grapheme classification with byte emission — ACTIVE
+
+Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
+only determine semantic class-run boundaries.
+
+- [x] Verify normalized corpus bodies are already UTF-8.
+- [x] Implement strict UTF-8 extended-grapheme segmentation.
+- [x] Return grapheme and maximal same-class run spans as original byte offsets.
+- [x] Test combining marks, ZWJ emoji, flags, CRLF, invalid UTF-8, and exact byte
+      reconstruction.
+- [x] Commit the neutral transducer in `corpus_training_data_scripts`
+      (`445056f`).
+- [ ] Define and implement the generated class-run artifact schema.
+- [ ] Generate a bounded fixture artifact under `training_data_generated`.
+- [ ] Verify deterministic regeneration, corpus identity, byte-exact round trip,
+      and idempotent resume.
+- [ ] Generate the intended corpus artifact only after the bounded fixture gate.
+- [ ] Push the verified feature branch when Carter requests a push.
+
+Non-goals: no grapheme vocabulary, no corpus re-encoding, no model-specific
+phase coordinates, and no inherited `k=8` packet law.
+
+## 2. Retire stale CP1252 code and launch paths — PENDING
+
+- [ ] Inventory executable CP1252 dependencies separately from historical notes
+      and preserved result descriptions.
+- [ ] Identify launchers that reference deleted
+      `data/phase_prime_inputs_v1` artifacts.
+- [ ] Migrate live consumers to the shared UTF-8 class-run artifact.
+- [ ] Retire launchers for treatments that are no longer planned.
+- [ ] Remove duplicated phase-repo semantic-index generation only after the
+      shared replacement passes identity and resume gates.
+- [ ] Preserve historical manifests/results verbatim unless explicitly migrated.
+- [ ] Run focused tests, full verification, and missing-path launch preflights.
+
+## 3. Shared-versus-unshared Fourier calculator — PENDING
+
+- [ ] Locate and verify the current shared calculator treatment and result.
+- [ ] Add an unshared-per-position memorization control.
+- [ ] Match train examples, optimizer stream, exposure, state budget, and
+      evaluation protocol.
+- [ ] Train on the declared width range and evaluate unseen widths.
+- [ ] Report in-range fit and out-of-range generalization separately.
+- [ ] Decide whether recurrence/shared structure earned promotion.
+
+## 4. Typed six-of-64 program recovery — PENDING
+
+- [ ] Specify 64 legal typed atoms and a six-atom teacher word.
+- [ ] Include nuisance atoms, gauge-equivalent duplicates, and illegal-signature
+      sentinels.
+- [ ] Install matched controls: typed dense, group shrinkage, random birth/death,
+      scalar CML, paired-real realization, and matched MLP.
+- [ ] Train through depth 8 and evaluate composition through depth 64 or beyond.
+- [ ] Measure support F1, exact recovery, illegal selections, sample efficiency,
+      and extrapolation.
+- [ ] Run exploratory calibration, then freeze a confirmatory follow-up.
+
+## 5. Minimal GF257 CUDA feasibility screen — PENDING
+
+- [ ] Inventory existing finite-field micro sources and verified laws.
+- [ ] Implement or reuse GF257 shear, cubic shear, affine/cubic permutation,
+      character materialization, and a fused block.
+- [ ] Compare matched wrapped FP32, paired-real/complex64, and comparable BF16
+      paths.
+- [ ] Verify exact laws before benchmarking performance.
+- [ ] Measure bytes moved, occupancy, launch count, achieved bandwidth, and
+      end-to-end latency.
+- [ ] Kill production-kernel work unless the fused mechanism earns it.
+
+## 6. Fixed exact-carrier language-model micro — PENDING
+
+- [ ] Freeze corpus partitions, sampler stream, optimizer stream, parameter/state
+      budget, and evaluation cadence.
+- [ ] Run baseline, identity carrier, affine carrier, keyed cubic carrier, and
+      support-matched destroyed-law control.
+- [ ] Measure BPB trajectory, throughput, memory, contribution RMS, character
+      use, and OOD behavior.
+- [ ] Change one mechanism at a time and publish complete trajectories.
+- [ ] Promote only if the exact carrier earns its memory and compute.
+
+## 7. Generated-state cleanup — PENDING
+
+- [x] Delete obsolete `data/phase_prime_inputs_v1` semantic-index cache.
+- [x] Delete unused reproducible `data/qwen3_pretrained_inputs_v1` treatment.
+- [ ] Classify untracked `tmp/` paper copies; archive/checkpoint or remove.
+- [ ] Classify the untracked `root257_resultant_haskell/` oracle; checkpoint or
+      remove.
+
+## 8. Later promotions — PENDING
+
+- [ ] Transported spectral flow after prerequisite mechanism gates.
+- [ ] Static learned exact-operator bank.
+- [ ] Token-dependent routing only after static selection succeeds.
+- [ ] Multiplication, division, and longer recurrent procedures after the
+      calculator control.
+
+## Completed infrastructure
+
+- [x] Publish training-data scripts at
+      `https://github.com/cartazio/corpus_training_data_scripts`.
+- [x] Configure HTTPS fetch and SSH push remotes.
+- [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
+
+## Execution log
+
+- 2026-08-14: Queue recovered verbatim from pre-compaction Codex task history.
+- 2026-08-14: Item 1 implementation status corrected from complete to active:
+  the transducer is committed, but generated artifact/schema and consumer
+  migration remain.
+- 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
+  not an architecture requirement.
+- 2026-08-14: `AGENTS.md`, `CLANKER_HYGIENE.md`, and `REBOOT.md` wired to this
+  canonical queue by reference; task bodies remain single-sourced here.

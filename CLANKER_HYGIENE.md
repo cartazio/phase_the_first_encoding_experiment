@@ -60,6 +60,9 @@ until Carter explicitly authorizes that concrete action.
 
 Maintain a short top-level `REBOOT.md` containing:
 
+- one pointer to `TODO_QUEUE.md`, which owns the canonical ordered task list
+  and per-task checklists; do not duplicate that queue into reboot prose;
+
 - the exact goal and current continuation point;
 - Carter's hard corrections in project vocabulary;
 - decisions and the evidence that selected them;
