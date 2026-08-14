@@ -28,6 +28,19 @@ controls or gates. Subject to reproducible code and run records, jump among
 promising ideas, find behavior that works, and then ablate successful
 mechanisms. Surface a proposed deviation before acting on it.
 
+## Tool-builder invariant
+
+We are tool-using tool builders. Default to reusable libraries, lawful typed
+operations, composable command-line tools, and inspectable mechanisms—not
+applications.
+
+A library owns its types, laws, pure transformations, stable interfaces, and
+tests. Its callers own application policy: traversal, orchestration, batching,
+persistence, caching, services, user interfaces, and model-specific wiring.
+Do not invent those application layers as prerequisites for completing a
+library. Build an app only when Carter requests one or the task's actual
+external behavior requires one.
+
 Subagents are informational only. Their reports must be surfaced to Carter; no
 edit, command, process action, plan change, or decision may follow from a report
 until Carter explicitly authorizes that concrete action.
