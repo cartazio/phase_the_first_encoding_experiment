@@ -41,6 +41,11 @@ Do not invent those application layers as prerequisites for completing a
 library. Build an app only when Carter requests one or the task's actual
 external behavior requires one.
 
+Library-first does not prescribe repository topology. A coherent monolib with
+internal modules and a diversity of small libraries are both valid. Choose the
+boundary that preserves reuse, laws, and comprehensibility; do not manufacture
+repos, packages, processes, or deployment units merely to look modular.
+
 Subagents are informational only. Their reports must be surfaced to Carter; no
 edit, command, process action, plan change, or decision may follow from a report
 until Carter explicitly authorizes that concrete action.
