@@ -30,19 +30,19 @@ Non-goals: no grapheme vocabulary, no corpus re-encoding, no model-specific
 phase coordinates, no mandatory generated artifact, and no inherited `k=8`
 packet law.
 
-## 2. Retire stale CP1252 code and launch paths — PENDING
+## 2. Retire stale CP1252 code and launch paths — COMPLETE
 
-- [ ] Inventory executable CP1252 dependencies separately from historical notes
+- [x] Inventory executable CP1252 dependencies separately from historical notes
       and preserved result descriptions.
-- [ ] Identify launchers that reference deleted
+- [x] Identify launchers that reference deleted
       `data/phase_prime_inputs_v1` artifacts.
-- [ ] Migrate live consumers to the shared UTF-8 class-run library operation;
+- [x] Migrate live consumers to the shared UTF-8 class-run library operation;
       each caller may stream or persist according to its own economics.
-- [ ] Retire launchers for treatments that are no longer planned.
-- [ ] Remove duplicated phase-repo CP1252 classification after consumer parity
+- [x] Retire launchers for treatments that are no longer planned.
+- [x] Remove duplicated phase-repo CP1252 classification after consumer parity
       tests pass; do not replace it with mandatory storage infrastructure.
-- [ ] Preserve historical manifests/results verbatim unless explicitly migrated.
-- [ ] Run focused tests, full verification, and missing-path launch preflights.
+- [x] Preserve historical manifests/results verbatim unless explicitly migrated.
+- [x] Run focused tests, full verification, and missing-path launch preflights.
 
 ## 3. Shared-versus-unshared Fourier calculator — PENDING
 
@@ -124,5 +124,19 @@ packet law.
   and passes six focused Unicode law tests.
 - 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
   not an architecture requirement.
+- 2026-08-14: Item 2 started. The model-side semantic-coordinate adapter now
+  derives per-byte class facts from strict UTF-8 grapheme runs; focused Unicode
+  parser/index tests pass. The exact causal-prefix smoke was repaired to use a
+  deterministic single-thread execution context after identical inputs exposed
+  parallel CPU numerical jitter.
+- 2026-08-14: Item 2 complete. Live model consumers and compact-support packet
+  tools use the model-owned UTF-8 grapheme class-run operation; the misleading
+  `ByteClassPhase` interface and duplicated CP1252 classifier are gone. Four
+  completed-treatment launchers pinned to the deleted CP1252 index were removed
+  while historical notes/results stayed byte-for-byte untouched. Verification:
+  Ruff clean, Pyright 0 errors, pytest 84 passed, semantic structure/index,
+  deterministic 11-block causality, packet statistics, and zero-update packet-LM
+  construction smokes passed. The Gitenberg source-decoding fallback and the
+  separate historical Qwen prepared-treatment codec are not this classifier.
 - 2026-08-14: `AGENTS.md`, `CLANKER_HYGIENE.md`, and `REBOOT.md` wired to this
   canonical queue by reference; task bodies remain single-sourced here.

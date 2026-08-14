@@ -29,7 +29,7 @@ from phase_the_first.phase_scalar_hybrid import (
 from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_batches import SemanticTokenFactAdapter
 from phase_the_first.semantic_coordinates import (
-    ByteClassPhase,
+    ClassRunKindPhase,
     ContextPositionPhase,
     LayerSequencePosition,
     SentenceInParagraphPhase,
@@ -108,7 +108,7 @@ class PinnedBatchSlot:
         self.sentence_phase.copy_(
             inputs.token_facts.sentence_in_paragraph.phase.radians
         )
-        self.class_phase.copy_(inputs.token_facts.byte_class.phase.radians)
+        self.class_phase.copy_(inputs.token_facts.class_run_kind.phase.radians)
         self.context_phase.copy_(inputs.context_position.context.phase.radians)
 
     def device_chunk(
@@ -122,7 +122,7 @@ class PinnedBatchSlot:
         facts = TokenInputFacts(
             WordInSentencePhase(Phase(copied(self.word_phase))),
             SentenceInParagraphPhase(Phase(copied(self.sentence_phase))),
-            ByteClassPhase(Phase(copied(self.class_phase))),
+            ClassRunKindPhase(Phase(copied(self.class_phase))),
         )
         context = LayerSequencePosition(
             ContextPositionPhase(Phase(copied(self.context_phase)))
@@ -159,7 +159,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument(
         "--semantic-index",
         type=Path,
-        default=data / "semantic_coordinates_cp1252_v1.sqlite3",
+        default=data / "semantic_coordinates_utf8_grapheme_v1.sqlite3",
     )
     return parser.parse_args()
 

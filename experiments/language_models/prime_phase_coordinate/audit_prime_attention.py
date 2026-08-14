@@ -17,9 +17,9 @@ from phase_the_first.geometry import Phase
 from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_coordinates import (
     ContextPositionPhase,
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -30,11 +30,10 @@ def inputs(tokens: torch.Tensor) -> tuple[TokenInputFacts, LayerSequencePosition
     batch, length = tokens.shape
     position = torch.arange(length, dtype=torch.int64).expand(batch, -1)
     count = torch.full_like(position, length)
-    classifier = CP1252SemanticClassifier()
     facts = TokenInputFacts(
         word_in_sentence_phase(position, count),
         sentence_in_paragraph_phase(position, count),
-        classifier(tokens),
+        class_run_kind_phase(tokens.remainder(4)),
     )
     return facts, LayerSequencePosition(context_position_phase(position))
 
@@ -137,7 +136,7 @@ def main() -> None:
         all_facts = TokenInputFacts(
             word_in_sentence_phase(zero_index, one_count),
             sentence_in_paragraph_phase(zero_index, one_count),
-            CP1252SemanticClassifier()(all_bytes),
+            class_run_kind_phase(all_bytes.remainder(4)),
         )
         all_state = model.embed(all_bytes, all_facts)
         packed = attn.carrier(all_state).radians[:, 0]

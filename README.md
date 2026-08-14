@@ -32,8 +32,9 @@ descriptive links to them.
 The active implementation contract is
 [Fresh Prime Phase-Coordinate Model](notes/fresh_prime_phase_coordinate_model_v4_20260807T161059NYC_0e572f64474b.md).
 It specifies a newly initialized 11-layer model. Exact byte identity, two
-document-structure coordinates, and one seven-way CP1252 semantic class directly
-initialize mutable phase lanes. Exact context-window position is supplied
+document-structure coordinates, and one four-way class-run fact inherited by
+each byte from its containing Unicode grapheme directly initialize mutable
+phase lanes. Exact context-window position is supplied
 separately to every block. The model predicts only the next byte through one
 joint 256-way categorical law; coordinate readouts remain future experiments.
 The older checkpoint-compatible treatment is historical, not the active build.

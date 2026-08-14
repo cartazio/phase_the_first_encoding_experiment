@@ -18,17 +18,17 @@ from pathlib import Path
 from typing import Self, cast
 
 import numpy as np
+import regex
 
-from .semantic_coordinates import cp1252_semantic_class_table
 from .semantic_structure import SemanticRunTable, parse_semantic_runs
 
 INDEX_SCHEMA = "phase_semantic_coordinate_index.v1"
-PARSER_SCHEMA = "cp1252_forward_owned_semantic_runs.v1"
+PARSER_SCHEMA = "utf8_grapheme_forward_owned_semantic_runs.v1"
 DEFAULT_ROOT = Path("data/gitenberg_full")
 DEFAULT_CORPUS = DEFAULT_ROOT / "gitenberg_english_snapshot_v1.bin"
 DEFAULT_SPANS = DEFAULT_ROOT / "gitenberg_english_snapshot_v1_spans.tsv"
 DEFAULT_MANIFEST = DEFAULT_ROOT / "gitenberg_english_snapshot_v1_manifest.json"
-DEFAULT_INDEX = DEFAULT_ROOT / "semantic_coordinates_cp1252_v1.sqlite3"
+DEFAULT_INDEX = DEFAULT_ROOT / "semantic_coordinates_utf8_grapheme_v1.sqlite3"
 
 
 @dataclass(frozen=True)
@@ -54,9 +54,9 @@ def _parser_source_sha3() -> str:
     return _sha3_file(source)
 
 
-def _byte_table_sha3() -> str:
-    values = cp1252_semantic_class_table().numpy().astype(np.uint8, copy=False)
-    return hashlib.sha3_256(values.tobytes()).hexdigest()
+def _tokenizer_source_sha3() -> str:
+    source = Path(__file__).with_name("tokenization") / "grapheme_class_runs.py"
+    return _sha3_file(source)
 
 
 def _read_manifest(path: Path) -> dict[str, object]:
@@ -142,7 +142,8 @@ def _expected_metadata(
         "index_schema": INDEX_SCHEMA,
         "parser_schema": PARSER_SCHEMA,
         "parser_source_sha3_256": _parser_source_sha3(),
-        "byte_class_table_sha3_256": _byte_table_sha3(),
+        "tokenizer_source_sha3_256": _tokenizer_source_sha3(),
+        "regex_version": regex.__version__,
         "corpus_sha3_256": corpus_sha3,
         "spans_sha3_256": spans_sha3,
         "manifest_sha3_256": _sha3_file(manifest_path),

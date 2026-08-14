@@ -24,9 +24,9 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseRoot257ScaleLaw,
 )
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -169,7 +169,6 @@ def run_treatment(
             fullgraph=True,
             dynamic=False,
         )
-    classifier = CP1252SemanticClassifier().to(tokens.device)
     counts = torch.full_like(positions, SEQUENCE_LENGTH)
     losses: list[float] = []
     for start, stop in selected_chunks:
@@ -178,7 +177,7 @@ def run_treatment(
         facts = TokenInputFacts(
             word_in_sentence_phase(section_positions, counts[section]),
             sentence_in_paragraph_phase(section_positions, counts[section]),
-            classifier(tokens[section]),
+            class_run_kind_phase(tokens[section].remainder(4)),
         )
         context = LayerSequencePosition(context_position_phase(section_positions))
         loss = objective(tokens[section], targets[section], facts, context)

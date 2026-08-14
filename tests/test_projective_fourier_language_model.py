@@ -24,7 +24,7 @@ from phase_the_first.projective_fourier_language_model import (
     root257_position_rotors,
 )
 from phase_the_first.semantic_coordinates import (
-    ByteClassPhase,
+    ClassRunKindPhase,
     ContextPositionPhase,
     LayerSequencePosition,
     SentenceInParagraphPhase,
@@ -48,7 +48,7 @@ def _facts(tokens: torch.Tensor) -> TokenInputFacts:
     return TokenInputFacts(
         WordInSentencePhase(zero),
         SentenceInParagraphPhase(zero),
-        ByteClassPhase(zero),
+        ClassRunKindPhase(zero),
     )
 
 

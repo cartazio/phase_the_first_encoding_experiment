@@ -14,9 +14,9 @@ import torch.nn.functional as F
 
 from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -47,7 +47,7 @@ def main() -> None:
     input_facts = TokenInputFacts(
         word_in_sentence_phase(positions, item_counts),
         sentence_in_paragraph_phase(positions, item_counts),
-        CP1252SemanticClassifier().to(device)(tokens),
+        class_run_kind_phase(tokens.remainder(4)),
     )
     sequence_position = LayerSequencePosition(context_position_phase(positions))
     model = PrimePhaseLanguageModel().to(device)

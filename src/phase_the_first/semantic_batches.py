@@ -14,9 +14,9 @@ import torch
 from torch import Tensor
 
 from .semantic_coordinates import (
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -46,7 +46,6 @@ class SemanticTokenFactAdapter:
         self.index = index
         self.cache_documents = cache_documents
         self._documents: OrderedDict[int, SemanticRunTable] = OrderedDict()
-        self._classifier = CP1252SemanticClassifier()
 
     @property
     def cached_document_count(self) -> int:
@@ -93,6 +92,7 @@ class SemanticTokenFactAdapter:
         words_in_sentence = np.empty_like(word_index)
         sentence_index = np.empty_like(word_index)
         sentences_in_paragraph = np.empty_like(word_index)
+        run_kind = np.empty_like(word_index)
         available = np.empty((batch_size, sequence_length), dtype=np.bool_)
 
         document_indices = cast(list[int], documents_host.tolist())
@@ -103,6 +103,7 @@ class SemanticTokenFactAdapter:
             words_in_sentence[lane] = coordinates.words_in_sentence
             sentence_index[lane] = coordinates.sentence_index
             sentences_in_paragraph[lane] = coordinates.sentences_in_paragraph
+            run_kind[lane] = coordinates.run_kind
             available[lane] = coordinates.available
 
         device = tokens.device
@@ -111,7 +112,6 @@ class SemanticTokenFactAdapter:
             return torch.from_numpy(values).to(device=device)
 
         availability = on_device(available)
-        classifier = self._classifier.to(device)
         token_facts = TokenInputFacts(
             word_in_sentence_phase(
                 on_device(word_index), on_device(words_in_sentence), availability
@@ -121,7 +121,7 @@ class SemanticTokenFactAdapter:
                 on_device(sentences_in_paragraph),
                 availability,
             ),
-            classifier(tokens),
+            class_run_kind_phase(on_device(run_kind), availability),
         )
         window_positions = torch.arange(
             sequence_length, device=device, dtype=torch.int64

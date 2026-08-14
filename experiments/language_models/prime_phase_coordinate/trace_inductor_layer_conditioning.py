@@ -19,9 +19,9 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseLanguageModel,
 )
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -95,11 +95,10 @@ def main() -> None:
     targets = torch.randint_like(tokens, 0, 256)
     positions = torch.arange(SEQUENCE_LENGTH, device=device).expand(BATCH, -1)
     counts = torch.full_like(positions, SEQUENCE_LENGTH)
-    classifier = CP1252SemanticClassifier().to(device)
     facts = TokenInputFacts(
         word_in_sentence_phase(positions, counts),
         sentence_in_paragraph_phase(positions, counts),
-        classifier(tokens),
+        class_run_kind_phase(tokens.remainder(4)),
     )
     context = LayerSequencePosition(context_position_phase(positions))
 

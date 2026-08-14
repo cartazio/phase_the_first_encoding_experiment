@@ -2,8 +2,8 @@
 
 The byte stream is segmented by a deterministic transducer: maximal runs of
 one semantic kind (alphanumeric / whitespace / symbolic / other, the repo's
-SemanticRunKind collapse of the CP1252 classes), split at capacity ``k`` into
-continuation packets.  Because segmentation is a pure function of the bytes,
+grapheme-aware UTF-8 class-run law), split at capacity ``k`` into continuation
+packets.  Because segmentation is a pure function of the bytes,
 p(bytes) factorizes exactly over per-byte conditionals with zero probability
 mass spent on boundaries: the global model consumes packets 1..t, and a causal
 microdecoder emits packet t+1's bytes one at a time.  Every byte is predicted
@@ -107,43 +107,33 @@ class PacketCorpus:
     """Deterministic packetization of one byte corpus with a byte-split holdout."""
 
     def __init__(self, config: PacketConfig, generator: torch.Generator) -> None:
-        raw = np.frombuffer(Path(config.corpus).read_bytes(), dtype=np.uint8)
-        cache = Path(f"packet_cache_k{config.capacity}.pt")
-        if cache.exists():
-            stored = torch.load(cache, weights_only=True)
-            self.slots = stored["slots"]
-            self.packet_start = stored["start"].numpy()
-            self.packet_length = stored["length"].numpy()
-            self.packet_kind = stored["kind"].numpy()
-            self.packet_continuation = stored["cont"].numpy()
-        else:
-            starts, ends, kinds = maximal_runs(raw)
-            meta: list[tuple[int, int, int, int, int]] = []  # start,len,kind,cont,unused
-            capacity = config.capacity
-            for start, end, kind in zip(starts, ends, kinds):
-                for piece_index, piece_start in enumerate(range(start, end, capacity)):
-                    piece_end = min(piece_start + capacity, end)
-                    meta.append(
-                        (piece_start, piece_end - piece_start, int(kind), int(piece_index > 0), 0)
+        corpus = Path(config.corpus).read_bytes()
+        raw = np.frombuffer(corpus, dtype=np.uint8)
+        starts, ends, kinds = maximal_runs(corpus)
+        meta: list[tuple[int, int, int, int, int]] = []  # start,len,kind,cont,unused
+        capacity = config.capacity
+        for start, end, kind in zip(starts, ends, kinds, strict=True):
+            for piece_index, piece_start in enumerate(range(start, end, capacity)):
+                piece_end = min(piece_start + capacity, end)
+                meta.append(
+                    (
+                        piece_start,
+                        piece_end - piece_start,
+                        int(kind),
+                        int(piece_index > 0),
+                        0,
                     )
-            self.packet_start = np.array([m[0] for m in meta], dtype=np.int64)
-            self.packet_length = np.array([m[1] for m in meta], dtype=np.int64)
-            self.packet_kind = np.array([m[2] for m in meta], dtype=np.int64)
-            self.packet_continuation = np.array([m[3] for m in meta], dtype=np.int64)
-            slots = np.full((len(meta), capacity), ABSENT_OR_BEGIN, dtype=np.int64)
-            for row, (start, length, _, _, _) in enumerate(meta):
-                slots[row, :length] = raw[start : start + length]
-            self.slots = torch.from_numpy(slots)
-            torch.save(
-                {
-                    "slots": self.slots,
-                    "start": torch.from_numpy(self.packet_start),
-                    "length": torch.from_numpy(self.packet_length),
-                    "kind": torch.from_numpy(self.packet_kind),
-                    "cont": torch.from_numpy(self.packet_continuation),
-                },
-                cache,
-            )
+                )
+        self.packet_start = np.array([m[0] for m in meta], dtype=np.int64)
+        self.packet_length = np.array([m[1] for m in meta], dtype=np.int64)
+        self.packet_kind = np.array([m[2] for m in meta], dtype=np.int64)
+        self.packet_continuation = np.array(
+            [m[3] for m in meta], dtype=np.int64
+        )
+        slots = np.full((len(meta), capacity), ABSENT_OR_BEGIN, dtype=np.int64)
+        for row, (start, length, _, _, _) in enumerate(meta):
+            slots[row, :length] = raw[start : start + length]
+        self.slots = torch.from_numpy(slots)
         rebuilt_length = int(self.packet_length.sum())
         if rebuilt_length != raw.size:
             raise AssertionError("packetization dropped or duplicated bytes")

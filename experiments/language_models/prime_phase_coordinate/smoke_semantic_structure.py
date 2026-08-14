@@ -85,7 +85,7 @@ def main() -> None:
             {
                 "blank_line_opens_paragraph": True,
                 "eof_tail_available": False,
-                "mixed_punctuation_words": [word.decode("cp1252") for word in words],
+                "mixed_punctuation_words": [word.decode("utf-8") for word in words],
                 "sentence_indices": sentence_indices,
                 "single_leading_whitespace_sentence": leading_sentence_indices,
                 "whitespace_ownership": "forward",

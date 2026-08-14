@@ -33,7 +33,7 @@ from phase_the_first.prime_phase_language_model import (
     accumulated_positive_vote_logits,
 )
 from phase_the_first.semantic_coordinates import (
-    ByteClassPhase,
+    ClassRunKindPhase,
     SentenceInParagraphPhase,
     TokenInputFacts,
     WordInSentencePhase,
@@ -63,7 +63,7 @@ def facts(tokens: torch.Tensor) -> TokenInputFacts:
     return TokenInputFacts(
         WordInSentencePhase(Phase(torch.full(shape, 0.1))),
         SentenceInParagraphPhase(Phase(torch.full(shape, 0.2))),
-        ByteClassPhase(Phase(torch.full(shape, 0.3))),
+        ClassRunKindPhase(Phase(torch.full(shape, 0.3))),
     )
 
 

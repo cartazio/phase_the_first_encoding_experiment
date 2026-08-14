@@ -1,12 +1,9 @@
-"""Measure class-run packet tokenization on a byte corpus.
+"""Measure grapheme-aware class-run packetization on a UTF-8 byte corpus.
 
-Segments the corpus into maximal same-kind byte runs using the repo's exact
-rules (semantic_coordinates._classify_cp1252_byte collapsed through
-semantic_structure.SemanticRunKind: alphanumeric = letter|number, whitespace,
-symbolic = punctuation|symbol, other = control|undefined|other), then reports
-the packetization economics for candidate packet capacities k: run-length
-distribution per kind, packets per byte, bytes per packet, continuation-packet
-fraction, and the emergent vocabulary of distinct packed alphanumeric runs.
+The model-side transducer decodes only to locate extended grapheme clusters,
+merges adjacent clusters with the same four-way class, and emits the original
+byte spans. This script reports packetization economics for candidate packet
+capacities without changing the corpus representation.
 
 Author: Carter Schonwald
 """
@@ -15,54 +12,19 @@ from __future__ import annotations
 
 import argparse
 import json
-import unicodedata
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 
-LETTER, NUMBER, WHITESPACE, PUNCTUATION, SYMBOL, CONTROL, OTHER, UNDEFINED = range(8)
-
-
-def classify_byte(value: int) -> int:
-    try:
-        character = bytes((value,)).decode("cp1252")
-    except UnicodeDecodeError:
-        return UNDEFINED
-    if character.isspace():
-        return WHITESPACE
-    if character.isalpha():
-        return LETTER
-    if character.isnumeric():
-        return NUMBER
-    family = unicodedata.category(character)[0]
-    if family == "P":
-        return PUNCTUATION
-    if family == "S":
-        return SYMBOL
-    if family == "C":
-        return CONTROL
-    return OTHER
-
+from phase_the_first.tokenization import classify_utf8_class_runs
 
 RUN_KIND_NAMES = ("alphanumeric", "whitespace", "symbolic", "other")
 
 
-def run_kind_table() -> np.ndarray:
-    classes = np.array([classify_byte(value) for value in range(256)], dtype=np.int64)
-    kinds = np.full(256, 3, dtype=np.int64)
-    kinds[(classes == LETTER) | (classes == NUMBER)] = 0
-    kinds[classes == WHITESPACE] = 1
-    kinds[(classes == PUNCTUATION) | (classes == SYMBOL)] = 2
-    return kinds
-
-
-def maximal_runs(data: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    kinds = run_kind_table()[data]
-    boundary = np.flatnonzero(np.diff(kinds)) + 1
-    starts = np.concatenate(([0], boundary))
-    ends = np.concatenate((boundary, [data.size]))
-    return starts, ends, kinds[starts]
+def maximal_runs(data: bytes) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    runs = classify_utf8_class_runs(data)
+    return runs.run_starts, runs.run_ends, runs.run_kinds
 
 
 def percentiles(lengths: np.ndarray) -> dict[str, float]:
@@ -86,8 +48,9 @@ def main() -> None:
     parser.add_argument("--capacities", type=int, nargs="+", default=[2, 4, 6, 8, 12, 16])
     arguments = parser.parse_args()
 
-    data = np.frombuffer(Path(arguments.corpus).read_bytes(), dtype=np.uint8)
-    starts, ends, kinds = maximal_runs(data)
+    corpus = Path(arguments.corpus).read_bytes()
+    data = np.frombuffer(corpus, dtype=np.uint8)
+    starts, ends, kinds = maximal_runs(corpus)
     lengths = ends - starts
 
     report: dict[str, object] = {
@@ -135,14 +98,14 @@ def main() -> None:
         "distinct_runs": len(vocabulary),
         "occurrences": int(sum(vocabulary.values())),
         "top10": [
-            {"run": item.decode("cp1252", errors="replace"), "count": count}
+            {"run": item.decode("utf-8", errors="strict"), "count": count}
             for item, count in top
         ],
         "types_for_50pct_coverage": int(np.searchsorted(coverage, 0.5) + 1),
         "types_for_90pct_coverage": int(np.searchsorted(coverage, 0.9) + 1),
     }
 
-    Path(arguments.output).write_text(json.dumps(report, indent=2))
+    Path(arguments.output).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 

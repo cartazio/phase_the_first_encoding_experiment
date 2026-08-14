@@ -11,21 +11,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from enum import IntEnum
 
 import numpy as np
 import numpy.typing as npt
+import regex
 
-from .semantic_coordinates import ByteSemanticClass, cp1252_semantic_class_table
+from .tokenization import ClassRunKind, classify_utf8_class_runs
 
-
-class SemanticRunKind(IntEnum):
-    """Kinds whose maximal byte runs are semantic word units."""
-
-    ALPHANUMERIC = 0
-    WHITESPACE = 1
-    SYMBOLIC = 2
-    OTHER = 3
+SemanticRunKind = ClassRunKind
 
 
 Int64Array = npt.NDArray[np.int64]
@@ -35,12 +28,16 @@ UInt8Array = npt.NDArray[np.uint8]
 
 @dataclass(frozen=True)
 class SemanticCoordinateValues:
-    """Hierarchy coordinates looked up for byte offsets in one document."""
+    """Model semantic facts looked up for byte offsets in one document.
+
+    ``run_kind`` is meaningful only where ``available`` is true.
+    """
 
     word_index: Int64Array
     words_in_sentence: Int64Array
     sentence_index: Int64Array
     sentences_in_paragraph: Int64Array
+    run_kind: UInt8Array
     available: BoolArray
 
 
@@ -108,40 +105,30 @@ class SemanticRunTable:
             words_in_sentence=selected(self.words_in_sentence),
             sentence_index=selected(self.sentence_index),
             sentences_in_paragraph=selected(self.sentences_in_paragraph),
+            run_kind=np.where(
+                available,
+                self.kinds[safe_rows] if self.kinds.size else ClassRunKind.OTHER,
+                ClassRunKind.OTHER,
+            ).astype(np.uint8, copy=False),
             available=available.astype(np.bool_, copy=False),
         )
 
 
 _BLANK_LINE = re.compile(rb"(?:\r?\n)[ \t]*(?:\r?\n)")
-_SENTENCE_TERMINALS = np.array((ord("."), ord("!"), ord("?")), dtype=np.uint8)
-
-
-def _run_kind_table() -> UInt8Array:
-    byte_classes = cp1252_semantic_class_table().numpy()
-    result = np.full(256, SemanticRunKind.OTHER, dtype=np.uint8)
-    alphanumeric = (byte_classes == ByteSemanticClass.LETTER) | (
-        byte_classes == ByteSemanticClass.NUMBER
-    )
-    result[alphanumeric] = SemanticRunKind.ALPHANUMERIC
-    result[byte_classes == ByteSemanticClass.FUNCTIONAL_WHITESPACE] = (
-        SemanticRunKind.WHITESPACE
-    )
-    symbolic = (byte_classes == ByteSemanticClass.PUNCTUATION) | (
-        byte_classes == ByteSemanticClass.SYMBOL
-    )
-    result[symbolic] = SemanticRunKind.SYMBOLIC
-    return result
-
-
-_RUN_KIND_TABLE = _run_kind_table()
+_SENTENCE_TERMINAL = regex.compile(r"\p{Sentence_Terminal}")
 
 
 def _contains_blank_line(document: bytes, start: int, end: int) -> bool:
     return _BLANK_LINE.search(document, start, end) is not None
 
 
+def _contains_sentence_terminal(document: bytes, start: int, end: int) -> bool:
+    text = document[start:end].decode("utf-8", errors="strict")
+    return _SENTENCE_TERMINAL.search(text) is not None
+
+
 def parse_semantic_runs(document: bytes) -> SemanticRunTable:
-    """Parse one CP1252-interpreted byte document into semantic word runs.
+    """Parse one UTF-8 document into grapheme-aware semantic word runs.
 
     A symbolic run closes a sentence only when it contains ``.?!`` and the
     following run is whitespace with later non-whitespace content. The entire
@@ -163,16 +150,10 @@ def parse_semantic_runs(document: bytes) -> SemanticRunTable:
             tail_formatting_start=None,
         )
 
-    byte_values = np.frombuffer(document, dtype=np.uint8)
-    byte_kinds = _RUN_KIND_TABLE[byte_values]
-    starts = np.concatenate(
-        (
-            np.array((0,), dtype=np.int64),
-            np.flatnonzero(byte_kinds[1:] != byte_kinds[:-1]).astype(np.int64) + 1,
-        )
-    )
-    ends = np.concatenate((starts[1:], np.array((document_size,), dtype=np.int64)))
-    kinds = byte_kinds[starts]
+    classified = classify_utf8_class_runs(document)
+    starts = classified.run_starts.copy()
+    ends = classified.run_ends.copy()
+    kinds = classified.run_kinds.copy()
 
     tail_formatting_start: int | None = None
     if kinds[-1] == SemanticRunKind.WHITESPACE:
@@ -206,8 +187,11 @@ def parse_semantic_runs(document: bytes) -> SemanticRunTable:
         )
         prior_is_terminal = False
         if run_index > 0 and kinds[run_index - 1] == SemanticRunKind.SYMBOLIC:
-            prior = byte_values[starts[run_index - 1] : ends[run_index - 1]]
-            prior_is_terminal = bool(np.isin(prior, _SENTENCE_TERMINALS).any())
+            prior_is_terminal = _contains_sentence_terminal(
+                document,
+                int(starts[run_index - 1]),
+                int(ends[run_index - 1]),
+            )
         paragraph_start[run_index] |= opens_paragraph
         sentence_start[run_index] |= opens_paragraph or prior_is_terminal
 

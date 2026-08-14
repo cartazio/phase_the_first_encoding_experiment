@@ -16,9 +16,9 @@ import torch.nn.functional as F
 from phase_the_first.phase_scalar_hybrid import optimizer_parameter_groups
 from phase_the_first.prime_phase_language_model import PrimePhaseLanguageModel
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -66,7 +66,6 @@ def main() -> None:
         LOGICAL_BATCH_SIZE, -1
     )
     item_counts = torch.full_like(positions, SEQUENCE_LENGTH)
-    classifier = CP1252SemanticClassifier().to(device)
     model = PrimePhaseLanguageModel().to(device)
     optimizer = torch.optim.AdamW(
         optimizer_parameter_groups(model, weight_decay=0.1),
@@ -90,7 +89,7 @@ def main() -> None:
         input_facts = TokenInputFacts(
             word_in_sentence_phase(chunk_positions, chunk_counts),
             sentence_in_paragraph_phase(chunk_positions, chunk_counts),
-            classifier(chunk_tokens),
+            class_run_kind_phase(chunk_tokens.remainder(4)),
         )
         sequence_position = LayerSequencePosition(
             context_position_phase(chunk_positions)

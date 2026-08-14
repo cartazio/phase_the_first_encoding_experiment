@@ -16,7 +16,7 @@ from .geometry import Phase
 from .prime_phase_language_model import PrimePhaseLanguageModel
 from .semantic_batches import SemanticTokenFactAdapter
 from .semantic_coordinates import (
-    ByteClassPhase,
+    ClassRunKindPhase,
     ContextPositionPhase,
     LayerSequencePosition,
     SentenceInParagraphPhase,
@@ -117,7 +117,7 @@ class PinnedBatchSlot:
         self.sentence_phase.copy_(
             inputs.token_facts.sentence_in_paragraph.phase.radians
         )
-        self.class_phase.copy_(inputs.token_facts.byte_class.phase.radians)
+        self.class_phase.copy_(inputs.token_facts.class_run_kind.phase.radians)
         self.context_phase.copy_(inputs.context_position.context.phase.radians)
 
     def device_chunk(
@@ -136,7 +136,7 @@ class PinnedBatchSlot:
         facts = TokenInputFacts(
             WordInSentencePhase(Phase(copied_phase(self.word_phase))),
             SentenceInParagraphPhase(Phase(copied_phase(self.sentence_phase))),
-            ByteClassPhase(Phase(copied_phase(self.class_phase))),
+            ClassRunKindPhase(Phase(copied_phase(self.class_phase))),
         )
         context = LayerSequencePosition(
             ContextPositionPhase(Phase(copied_phase(self.context_phase)))

@@ -15,7 +15,7 @@ import torch
 
 from phase_the_first.semantic_batches import SemanticTokenFactAdapter
 from phase_the_first.semantic_coordinates import (
-    CP1252SemanticClassifier,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -27,8 +27,8 @@ from phase_the_first.semantic_index import (
 
 
 def _write_fixture(root: Path) -> tuple[Path, Path, Path, bytes, bytes]:
-    first = b"A.  B\n\nC"
-    second = b'End.")   '
+    first = "Aé.  B\n\nC".encode()
+    second = "終。   ".encode()
     corpus = first + b"\n" + second
     corpus_path = root / "fixture.bin"
     spans_path = root / "fixture_spans.tsv"
@@ -74,7 +74,7 @@ def main() -> None:
             words = [
                 second[start:end] for start, end in zip(restored.starts, restored.ends)
             ]
-            if words != [b"End", b'.")']:
+            if words != ["終".encode(), "。".encode()]:
                 raise AssertionError(f"semantic run round trip changed: {words!r}")
             tail = restored.coordinates_at(np.arange(6, len(second), dtype=np.int64))
             if bool(tail.available.any()):
@@ -82,6 +82,10 @@ def main() -> None:
             metadata = index.metadata()
             if metadata.get("index_schema") != "phase_semantic_coordinate_index.v1":
                 raise AssertionError("semantic index schema identity changed")
+            if metadata.get("parser_schema") != (
+                "utf8_grapheme_forward_owned_semantic_runs.v1"
+            ):
+                raise AssertionError("UTF-8 grapheme parser identity changed")
 
             tokens = torch.tensor(
                 (list(first[:4]), list(second[:4])), dtype=torch.int64
@@ -120,9 +124,11 @@ def main() -> None:
                 expected_sentence.phase.radians,
             ):
                 raise AssertionError("adapter changed indexed sentence coordinates")
-            expected_class = CP1252SemanticClassifier()(tokens)
+            expected_class = class_run_kind_phase(
+                stacked("run_kind"), available
+            )
             if not torch.equal(
-                adapted.token_facts.byte_class.phase.radians,
+                adapted.token_facts.class_run_kind.phase.radians,
                 expected_class.phase.radians,
             ):
                 raise AssertionError("adapter changed byte semantic classes")
@@ -143,7 +149,7 @@ def main() -> None:
                     "adapter_uses_indexed_hierarchy": True,
                     "eof_tail_available": False,
                     "idempotent_resume": True,
-                    "round_trip_words": [word.decode("cp1252") for word in words],
+                    "round_trip_words": [word.decode("utf-8") for word in words],
                 },
                 indent=2,
                 sort_keys=True,

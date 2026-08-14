@@ -35,7 +35,7 @@ from phase_the_first.prime_phase_training import (
     output_byte_codebook,
 )
 from phase_the_first.semantic_coordinates import (
-    ByteClassPhase,
+    ClassRunKindPhase,
     SentenceInParagraphPhase,
     TokenInputFacts,
     WordInSentencePhase,
@@ -96,7 +96,7 @@ class PrimePhaseCheckpointTests(unittest.TestCase):
         facts = TokenInputFacts(
             WordInSentencePhase(Phase(torch.full(shape, 0.1))),
             SentenceInParagraphPhase(Phase(torch.full(shape, 0.2))),
-            ByteClassPhase(Phase(torch.full(shape, 0.3))),
+            ClassRunKindPhase(Phase(torch.full(shape, 0.3))),
         )
         embedded = model.embed(tokens, facts).radians
 

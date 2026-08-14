@@ -1,7 +1,7 @@
 """Typed sequence facts and first-layer token facts.
 
-Sequence position is observed by every layer. Document structure and byte class
-initialize mutable phase lanes and are not re-supplied after embedding.
+Sequence position is observed by every layer. Document structure and class-run
+kind initialize mutable phase lanes and are not re-supplied after embedding.
 
 Author: Carter Schonwald
 """
@@ -9,18 +9,17 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import math
-import unicodedata
 from dataclasses import dataclass
-from enum import IntEnum
 
 import torch
-from torch import Tensor, nn
+from torch import Tensor
 
 from .geometry import Phase
 
 CONTEXT_POSITIONS = 257
 OPEN_ARC_DENOMINATOR = CONTEXT_POSITIONS + 2
-SEMANTIC_CLASS_DENOMINATOR = 9
+CLASS_RUN_KINDS = 4
+CLASS_RUN_PHASE_DENOMINATOR = CLASS_RUN_KINDS + 2
 
 
 def require_device_predicate(predicate: Tensor, message: str) -> None:
@@ -32,19 +31,6 @@ def require_device_predicate(predicate: Tensor, message: str) -> None:
         )
     elif not bool(predicate):
         raise ValueError(message)
-
-
-class ByteSemanticClass(IntEnum):
-    """Seven semantic states plus the undefined/unavailable zero sentinel."""
-
-    UNDEFINED_OR_UNAVAILABLE = 0
-    LETTER = 1
-    NUMBER = 2
-    FUNCTIONAL_WHITESPACE = 3
-    PUNCTUATION = 4
-    SYMBOL = 5
-    CONTROL = 6
-    OTHER = 7
 
 
 @dataclass(frozen=True)
@@ -63,7 +49,9 @@ class SentenceInParagraphPhase:
 
 
 @dataclass(frozen=True)
-class ByteClassPhase:
+class ClassRunKindPhase:
+    """Class-run kind inherited by each byte from its containing grapheme."""
+
     phase: Phase
 
 
@@ -90,14 +78,14 @@ class TokenInputFacts:
 
     word_in_sentence: WordInSentencePhase
     sentence_in_paragraph: SentenceInParagraphPhase
-    byte_class: ByteClassPhase
+    class_run_kind: ClassRunKindPhase
 
     def phase_lanes(self) -> Phase:
         """Return the three direct phase lanes used at initialization."""
         phase_tensors = (
             self.word_in_sentence.phase.radians,
             self.sentence_in_paragraph.phase.radians,
-            self.byte_class.phase.radians,
+            self.class_run_kind.phase.radians,
         )
         token_axes = phase_tensors[0].shape[:-1]
         device = phase_tensors[0].device
@@ -117,55 +105,6 @@ def _require_integer(value: Tensor, name: str) -> None:
         raise TypeError(f"{name} must use a non-boolean integer dtype")
 
 
-def _classify_cp1252_byte(value: int) -> ByteSemanticClass:
-    try:
-        character = bytes((value,)).decode("cp1252")
-    except UnicodeDecodeError:
-        return ByteSemanticClass.UNDEFINED_OR_UNAVAILABLE
-    if character.isspace():
-        return ByteSemanticClass.FUNCTIONAL_WHITESPACE
-    if character.isalpha():
-        return ByteSemanticClass.LETTER
-    if character.isnumeric():
-        return ByteSemanticClass.NUMBER
-    category_family = unicodedata.category(character)[0]
-    if category_family == "P":
-        return ByteSemanticClass.PUNCTUATION
-    if category_family == "S":
-        return ByteSemanticClass.SYMBOL
-    if category_family == "C":
-        return ByteSemanticClass.CONTROL
-    return ByteSemanticClass.OTHER
-
-
-def cp1252_semantic_class_table() -> Tensor:
-    """Return the exhaustive byte-to-class table as integer class indices."""
-    return torch.tensor(
-        [_classify_cp1252_byte(value) for value in range(256)],
-        dtype=torch.int64,
-    )
-
-
-class CP1252SemanticClassifier(nn.Module):
-    """Map bytes to one fixed open-first-quadrant semantic phase."""
-
-    class_table: Tensor
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.register_buffer(
-            "class_table", cp1252_semantic_class_table(), persistent=True
-        )
-
-    def forward(self, tokens: Tensor) -> ByteClassPhase:
-        _require_integer(tokens, "byte tokens")
-        if bool(((tokens < 0) | (tokens > 255)).any()):
-            raise ValueError("byte tokens must lie in 0..255")
-        classes = self.class_table[tokens.to(torch.int64)]
-        radians = 0.5 * math.pi * classes.float() / SEMANTIC_CLASS_DENOMINATOR
-        return ByteClassPhase(Phase(radians.unsqueeze(-1)))
-
-
 def _open_first_quadrant_phase(q: Tensor, available: Tensor | None = None) -> Phase:
     value = q.float()
     active = torch.ones_like(value, dtype=torch.bool)
@@ -177,6 +116,23 @@ def _open_first_quadrant_phase(q: Tensor, available: Tensor | None = None) -> Ph
         raise ValueError("active coordinate values must lie strictly inside (0, 1)")
     radians = torch.where(active, 0.5 * math.pi * value, torch.zeros_like(value))
     return Phase(radians.unsqueeze(-1))
+
+
+def class_run_kind_phase(
+    kind: Tensor, available: Tensor | None = None
+) -> ClassRunKindPhase:
+    """Encode a contextual four-way class-run kind on an open phase arc."""
+    _require_integer(kind, "class-run kind")
+    active = torch.ones_like(kind, dtype=torch.bool)
+    if available is not None:
+        if available.shape != kind.shape:
+            raise ValueError("class-run availability must match kind shape")
+        active = available.bool()
+    if bool((((kind < 0) | (kind >= CLASS_RUN_KINDS)) & active).any()):
+        raise ValueError("active class-run kind lies outside 0..3")
+    safe_kind = torch.where(active, kind, torch.zeros_like(kind))
+    q = (safe_kind.float() + 1.0) / CLASS_RUN_PHASE_DENOMINATOR
+    return ClassRunKindPhase(_open_first_quadrant_phase(q, active))
 
 
 def _require_context_position(position: Tensor) -> None:

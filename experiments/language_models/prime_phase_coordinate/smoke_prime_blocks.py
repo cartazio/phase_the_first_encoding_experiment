@@ -23,9 +23,9 @@ from phase_the_first.prime_phase_language_model import (
 from phase_the_first.semantic_coordinates import (
     CONTEXT_POSITIONS,
     ContextPositionPhase,
-    CP1252SemanticClassifier,
     LayerSequencePosition,
     TokenInputFacts,
+    class_run_kind_phase,
     context_position_phase,
     sentence_in_paragraph_phase,
     word_in_sentence_phase,
@@ -38,12 +38,11 @@ def _inputs(
     batch, length = tokens.shape
     position = torch.arange(length, dtype=torch.int64).expand(batch, -1)
     item_count = torch.full_like(position, length)
-    classifier = CP1252SemanticClassifier()
     return (
         TokenInputFacts(
             word_in_sentence_phase(position, item_count),
             sentence_in_paragraph_phase(position, item_count),
-            classifier(tokens),
+            class_run_kind_phase(tokens.remainder(4)),
         ),
         LayerSequencePosition(context_position_phase(position)),
     )
@@ -63,21 +62,17 @@ def _check_sequence_domain() -> None:
         raise AssertionError("source context phases left the open first quadrant")
 
 
-def _check_byte_class_phases() -> None:
-    classifier = CP1252SemanticClassifier()
-    tokens = torch.arange(256, dtype=torch.int64)
-    classes = classifier.class_table
-    expected_counts = torch.tensor((5, 126, 16, 11, 45, 28, 25, 0))
-    actual_counts = torch.bincount(classes, minlength=8)
-    if not torch.equal(actual_counts, expected_counts):
-        raise AssertionError(f"seven-way CP1252 counts changed: {actual_counts}")
-    radians = classifier(tokens).phase.radians.squeeze(-1)
-    expected_radians = classes.float() * math.pi / 18.0
+def _check_class_run_kind_phases() -> None:
+    kinds = torch.arange(4, dtype=torch.int64)
+    radians = class_run_kind_phase(kinds).phase.radians.squeeze(-1)
+    expected_radians = (kinds.float() + 1.0) * math.pi / 12.0
     if not torch.allclose(radians, expected_radians, rtol=0.0, atol=0.0):
-        raise AssertionError("byte semantic phases left the k*pi/18 codebook")
-    undefined = torch.tensor((0x81, 0x8D, 0x8F, 0x90, 0x9D))
-    if not bool((radians[undefined] == 0.0).all()):
-        raise AssertionError("undefined CP1252 bytes did not use zero phase")
+        raise AssertionError("class-run phases left the open four-way codebook")
+    unavailable = class_run_kind_phase(
+        kinds, torch.zeros_like(kinds, dtype=torch.bool)
+    ).phase.radians
+    if not bool((unavailable == 0.0).all()):
+        raise AssertionError("unavailable class-run facts did not use zero phase")
 
 
 def _forward(
@@ -94,9 +89,11 @@ def _forward(
 
 
 def main() -> None:
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
     torch.manual_seed(0xC0FFEE)
     _check_sequence_domain()
-    _check_byte_class_phases()
+    _check_class_run_kind_phases()
     batch = 2
     length = 7
     tokens = torch.randint(0, 256, (batch, length), dtype=torch.int64)
@@ -152,23 +149,73 @@ def main() -> None:
     changed_tokens[:, split:] = torch.remainder(changed_tokens[:, split:] + 73, 256)
     changed_facts, changed_sequence_position = _inputs(changed_tokens)
     changed_initial = model.embed(changed_tokens, changed_facts)
+    if not torch.equal(
+        initial.radians[:, :split], changed_initial.radians[:, :split]
+    ):
+        raise AssertionError("future token changes altered the initial causal prefix")
+    if not torch.equal(
+        sequence_position.radians()[:, :split],
+        changed_sequence_position.radians()[:, :split],
+    ):
+        raise AssertionError("future token changes altered causal-prefix positions")
     with torch.no_grad():
-        baseline = _forward(blocks, initial, sequence_position).radians[:, :split]
-        changed = _forward(blocks, changed_initial, changed_sequence_position).radians[
-            :, :split
-        ]
-    if not torch.equal(baseline, changed):
-        difference = cast(float, torch.max(torch.abs(baseline - changed)).item())
-        raise AssertionError(
-            f"future coordinates changed causal prefix by {difference}"
+        first_block = blocks[0]
+        if not isinstance(first_block, PrimePhaseBlock):
+            raise TypeError("prime block stack contains the wrong module type")
+        repeated_baseline = first_block(initial, sequence_position).radians[:, :split]
+        repeated_again = first_block(initial, sequence_position).radians[:, :split]
+        if not torch.equal(repeated_baseline, repeated_again):
+            difference = cast(
+                float,
+                torch.max(torch.abs(repeated_baseline - repeated_again)).item(),
+            )
+            raise AssertionError(
+                f"repeated identical block input changed output by {difference}"
+            )
+        baseline_attention = first_block.attention(initial, sequence_position)
+        changed_attention = first_block.attention(
+            changed_initial, changed_sequence_position
         )
+        if not torch.equal(
+            baseline_attention.increment[:, :split],
+            changed_attention.increment[:, :split],
+        ):
+            difference = cast(
+                float,
+                torch.max(
+                    torch.abs(
+                        baseline_attention.increment[:, :split]
+                        - changed_attention.increment[:, :split]
+                    )
+                ).item(),
+            )
+            raise AssertionError(
+                f"future coordinates changed first attention prefix by {difference}"
+            )
+        baseline_state = initial
+        changed_state = changed_initial
+        for layer_index, module in enumerate(blocks):
+            if not isinstance(module, PrimePhaseBlock):
+                raise TypeError("prime block stack contains the wrong module type")
+            baseline_state = module(baseline_state, sequence_position)
+            changed_state = module(changed_state, changed_sequence_position)
+            baseline = baseline_state.radians[:, :split]
+            changed = changed_state.radians[:, :split]
+            if not torch.equal(baseline, changed):
+                difference = cast(
+                    float, torch.max(torch.abs(baseline - changed)).item()
+                )
+                raise AssertionError(
+                    "future coordinates changed causal prefix "
+                    f"at block {layer_index} by {difference}"
+                )
 
     parameters = sum(parameter.numel() for parameter in model.parameters())
     print(
         json.dumps(
             {
                 "blocks": len(blocks),
-                "byte_class_counts": [5, 126, 16, 11, 45, 28, 25, 0],
+                "class_run_kind_phases": 4,
                 "initial_fact_lanes": 11,
                 "loss": cast(float, loss.item()),
                 "parameters": parameters,
