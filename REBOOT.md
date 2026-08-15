@@ -8,6 +8,25 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
+
+Item 3c is implemented as reusable exact GF257 transform and treatment
+libraries plus a thin artifact runner and regenerating verifier. Generator `3`
+supplies every radix-2 root through order 256. An independent quadratic NTT and
+direct cyclic convolution check the iterative factorization; all arithmetic is
+int64 residues modulo 257, with no floating optimizer or CUDA claim.
+
+Exact local observations at lengths 2–16 identify one shared butterfly, four
+prefix cores, and four cyclically exposure-balanced seen cores. Prefix and
+balanced stages four through seven retain separate random invertible
+initializations with zero observations. A transported arm copies the shared
+law into eight distinct storage objects. The arbitrary banks use their own true
+inverse, so roundtrip success cannot be mistaken for NTT identity. Ruff,
+strict Pyright, and 20 focused algebra/control tests pass. Commit and push the
+instrument, run a small fresh-root smoke and independently verify it, then run
+multiple full fresh-root instances before explaining the item-3c result to
+Carter. Item 4 remains dormant.
+
 ## 2026-08-15 — Item 3b complete; exact GF257 NTT is active
 
 Item 3b completed through Carter review from clean pushed commit `c4e1c55`.

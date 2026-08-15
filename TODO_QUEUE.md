@@ -71,13 +71,13 @@ packet law.
 
 ### 3c. Exact radix-2 GF257 NTT
 
-- [ ] Implement an exact CPU reference through length 256 before any CUDA work.
-- [ ] Verify primitive-root, stage-factorization, exact inverse, and convolution
+- [x] Implement an exact CPU reference through length 256 before any CUDA work.
+- [x] Verify primitive-root, stage-factorization, exact inverse, and convolution
       laws externally against direct definitions.
-- [ ] Mirror the shared, transported, and stage-specific recurrence controls
+- [x] Mirror the shared, transported, and stage-specific recurrence controls
       without importing floating-point error into the conclusion.
 - [ ] Run multiple fresh-root learned instances when learning is present.
-- [ ] Keep graph-law evidence separate from item 5 hardware feasibility.
+- [x] Keep graph-law evidence separate from item 5 hardware feasibility.
 
 Current execution order is item 3 through Carter review, then item 4. The
 corrected item-4 instrument may be preserved in Git but must not be executed or
@@ -156,6 +156,21 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-15: Item 3c treatment specified before implementation. `GF(257)`
+  uses primitive generator `3`, exact direct definitions, and an iterative
+  radix-2 factorization through length 256. Exact field system identification
+  learns the local two-by-two butterfly from stage observations at lengths
+  2–16; analytic, shared, prefix-stage, cyclic seen-stage-balanced, and
+  transported-storage arms execute lengths 2–256. Prefix and balanced held-out
+  cores use separate fresh random invertible roots and receive zero
+  observations. The reusable exact transform library, treatment library, thin
+  artifact runner, independent regenerating verifier, and 20 focused
+  algebra/control tests now pass Ruff and strict Pyright. Exact factorization
+  agrees with the independent quadratic NTT at every radix-2 length through
+  256; inverse, direct cyclic convolution, arbitrary-bank inverse, root order,
+  identification exposure, and first-untouched-stage localization pass. This
+  is CPU graph-law work, not item-5 CUDA evidence. No 3c execution exists yet.
 
 - 2026-08-15: Item 3b completed through Carter review from clean pushed commit
   `c4e1c55`. Three paired v2 replays of the motivating v1 roots and three fresh

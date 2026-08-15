@@ -7,6 +7,25 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-15 — Exact GF257 NTT separates graph law from optimization and hardware
+
+Item 3c uses the primitive generator `3` of `GF(257)` and exact roots of every
+power-of-two order through 256. Independent quadratic direct definitions check
+the radix-2 forward transform, inverse, and circular convolution. CPU residues
+use int64 only for safe exact products and reductions; compact storage and CUDA
+lowering remain item 5 and cannot inherit a graph-law conclusion.
+
+The reusable butterfly is identified by exact finite-field system
+identification from local stage observations at lengths 2–16, then executed at
+lengths 32–256. Compare analytic, one shared inferred core, separately inferred
+logical-prefix cores, a cyclic seen-stage-balanced bank, and the shared core
+copied into eight independent storage slots. Prefix and balanced banks receive
+separate fresh random invertible initializations; stages four through seven get
+zero observations. Report exact mismatch counts, first-divergent stage,
+coefficient identity, inverse-from-direct, true roundtrip, convolution, and
+all exposure/resource counts. No floating surrogate participates in the
+conclusion.
+
 ## 2026-08-15 — Fourier selection and external oracle are explicit axes
 
 Fixed-step optimizer endpoints are not automatically treatment outputs. Each
