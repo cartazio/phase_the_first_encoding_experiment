@@ -27,7 +27,7 @@ The stable, newest-first project journals are:
 - [`POSITIVE_IDEAS.md`](POSITIVE_IDEAS.md) for promising mechanisms not yet
   established;
 - [`DESIGN_JOURNAL.md`](DESIGN_JOURNAL.md) for explicit representation and
-  architecture laws;
+  architecture definitions;
 - [`EXPERIMENT_JOURNAL.md`](EXPERIMENT_JOURNAL.md) for runs that actually
   occurred and their observed outcomes.
 
@@ -42,7 +42,7 @@ document-structure coordinates, and one four-way class-run fact inherited by
 each byte from its containing Unicode grapheme directly initialize mutable
 phase lanes. Exact context-window position is supplied
 separately to every block. The model predicts only the next byte through one
-joint 256-way categorical law; coordinate readouts remain future experiments.
+joint 256-way categorical distribution; coordinate readouts remain future experiments.
 The older checkpoint-compatible treatment is historical, not the active build.
 
 Observed mechanism combinations and the runs supporting each search decision

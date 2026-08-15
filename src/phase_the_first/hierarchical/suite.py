@@ -27,11 +27,11 @@ The older arbitrary paired-real transformer remains available beside a
 complex-polar block with complex-linear mixing, Hermitian attention, an explicit
 all-zero-angle reference gauge, and nonlinear radius/phase-evidence
 cross-coupling. Lossless Cartesian complex values stay authoritative; polar
-quantities are lawful observables and operations rather than a singular storage
+quantities are explicitly defined values and operations rather than a singular storage
 chart near the cone apex.
 
 The file also retains contextual positional layouts, the synthetic typed-coordinate
-retrieval task, projective and magnitude controls, and their algebraic laws so new
+retrieval task, projective and magnitude controls, and their algebraic identities so new
 architecture arms remain comparable to preserved evidence.
 """
 
@@ -516,7 +516,7 @@ def relation_kind_for(model_kind: ModelKind) -> RelationKind:
 
 
 def phase_coupling_parameter_count(d_model: int, enabled: bool) -> int:
-    """Count the shared complex phase-coupling law without constructing it."""
+    """Count the shared complex phase-coupling computation without constructing it."""
     if not enabled:
         return 0
     if d_model % 2:
@@ -978,7 +978,7 @@ def block_transport_payload(spec: BlockTransportSpec) -> dict[str, object]:
         payload.update(
             {
                 "reference": "paired_real_tensor",
-                "law": "exact_per_block_final_state_and_total_trainable_budget",
+                "budget_matching": "exact_per_block_final_state_and_total_trainable_budget",
             }
         )
     return payload
@@ -2401,7 +2401,7 @@ def load_etf16_codebook(path: Path, vocab: int) -> Tensor:
     squared_affinity_error = float((gram.abs().square()[mask] - 1.0 / 17.0).abs().max())
     if squared_affinity_error > 2e-5:
         raise ValueError(
-            f"known ETF violates its 1/17 affinity law by {squared_affinity_error}"
+            f"known ETF violates its 1/17 squared-affinity identity by {squared_affinity_error}"
         )
     return normalized
 
@@ -3886,7 +3886,7 @@ def train_prose_model(
     return result
 
 
-def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | bool]:
+def self_test_nested_coordinate_properties(device: torch.device) -> dict[str, float | bool]:
     parser_tokens = torch.tensor(list(b"A\nB\n\nC\nD"), dtype=torch.long)
     parser_flags = prose_context_flags(parser_tokens)
     parser_provenance = source_provenance_from_flags(parser_flags)
@@ -3967,7 +3967,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     document_flags = prose_context_flags(document_tokens)
     document_provenance = source_provenance_from_flags(document_flags)
     document = ProseDocument(
-        "nested-law-probe",
+        "nested-coordinate-probe",
         document_tokens,
         torch.zeros(64, 4, dtype=torch.int32),
         document_flags,
@@ -4154,7 +4154,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     for mode, model in models.items():
         for layer, block in enumerate(model.blocks):
             if not isinstance(block, Block):
-                raise TypeError("nested rotary law requires tensor blocks")
+                raise TypeError("nested rotary computation requires tensor blocks")
             rotary_indices = block.attention.rotary_character_indices
             if rotary_indices is None:
                 raise AssertionError(
@@ -4168,7 +4168,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
                 )
     first_block = models["dormant_head"].blocks[0]
     if not isinstance(first_block, Block):
-        raise TypeError("nested rotary law requires a tensor block")
+        raise TypeError("nested rotary computation requires a tensor block")
     base_attention_state = AttentionCoordinates(
         batch.sequence_arrival, batch.source_provenance
     )
@@ -4440,7 +4440,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         if gradient is not None
     )
     if zero_query_gradient_max == 0.0:
-        raise AssertionError("zero forecast query gradient law is vacuous")
+        raise AssertionError("zero forecast query gradient computation is vacuous")
     moment_radius = max(
         float(moment.detach().abs().max())
         for moment in (
@@ -4886,8 +4886,8 @@ def self_test_prose_window_schedules(device: torch.device) -> dict[str, object]:
 
 
 def self_test(device: torch.device) -> None:
-    nested_coordinate_laws = self_test_nested_coordinate_laws(device)
-    prose_schedule_laws = self_test_prose_window_schedules(device)
+    nested_coordinate_properties = self_test_nested_coordinate_properties(device)
+    prose_schedule_properties = self_test_prose_window_schedules(device)
     config = ExperimentConfig(d_model=48, heads=4, layers=2, memory=8)
 
     readout_apex = torch.zeros(2, 8, device=device, requires_grad=True)
@@ -5198,7 +5198,7 @@ def self_test(device: torch.device) -> None:
         cancellation_right_phase.grad,
     )
     if any(gradient is None for gradient in cancellation_gradients):
-        raise AssertionError("opposite-phasor law lost an input gradient")
+        raise AssertionError("opposite-phasor computation lost an input gradient")
     opposite_cancellation_gradient_max = max(
         float(gradient.abs().max())
         for gradient in cancellation_gradients
@@ -5311,16 +5311,16 @@ def self_test(device: torch.device) -> None:
             f"polar rotation changed radii by {lane_rotation_radius_error}"
         )
     if lane_rotation_value_error > 2e-5:
-        raise AssertionError(f"polar rotation law error {lane_rotation_value_error}")
+        raise AssertionError(f"polar rotation identity error {lane_rotation_value_error}")
     if polar_addition_error > 2e-5:
-        raise AssertionError(f"polar addition law error {polar_addition_error}")
+        raise AssertionError(f"polar addition identity error {polar_addition_error}")
     if polar_signed_scale_error > 2e-5:
-        raise AssertionError(f"polar signed-scale law error {polar_signed_scale_error}")
+        raise AssertionError(f"polar signed-scale identity error {polar_signed_scale_error}")
     if zero_rotate_phase_error != 0.0 or zero_scale_phase_error != 0.0:
         raise AssertionError("zero-radius state retained an observable phase")
     if unit_complex_modulus_error > 2e-6:
         raise AssertionError(
-            f"unit-complex modulus law error {unit_complex_modulus_error}"
+            f"unit-complex modulus identity error {unit_complex_modulus_error}"
         )
     if bounded_turn_modulus_error > 2e-6:
         raise AssertionError(
@@ -5643,7 +5643,7 @@ def self_test(device: torch.device) -> None:
     if not all(
         flag_probe[row, flag_name_to_index[name]] for row, name in required_flags
     ):
-        raise AssertionError("typed prose flag extraction violated a fixture law")
+        raise AssertionError("typed prose flag extraction violated a fixture invariant")
     real_codec = RealTiedTokenCodec(256, config.d_model).to(device)
     real_codec_parameters = trainable_parameter_count(real_codec)
     expected_real_codec_parameters = 256 * config.d_model
@@ -5826,7 +5826,7 @@ def self_test(device: torch.device) -> None:
     )
     if quadrant_cosine_error > 2e-6:
         raise AssertionError(
-            f"quadrant-bit cosine/Hamming law error {quadrant_cosine_error}"
+            f"quadrant-bit cosine/Hamming identity error {quadrant_cosine_error}"
         )
     split_quadrant_codec = QuadrantBitTokenCodec(
         256, 96, QuadrantBitTokenCodecSpec(layout=SplitReferencePhaseLayout())
@@ -5916,7 +5916,7 @@ def self_test(device: torch.device) -> None:
         (etf_typed_phase[..., 32:40] - expected_flag_phase).abs().max().detach()
     )
     if etf_flag_phase_error > 2e-6:
-        raise AssertionError(f"ETF flag phase law error {etf_flag_phase_error}")
+        raise AssertionError(f"ETF flag phase identity error {etf_flag_phase_error}")
     etf_reference_gauge_error = float(etf_typed_phase[..., 40:].abs().max().detach())
     if etf_reference_gauge_error != 0.0:
         raise AssertionError(
@@ -6062,7 +6062,7 @@ def self_test(device: torch.device) -> None:
     )
     if learned_gain_radius_error > 2e-6:
         raise AssertionError(
-            f"context radial gain law error {learned_gain_radius_error}"
+            f"context radial gain identity error {learned_gain_radius_error}"
         )
     learned_gain_phase_error = float(
         (
@@ -6437,8 +6437,8 @@ def self_test(device: torch.device) -> None:
                 "self_test": "passed",
                 "device": str(device),
                 "deterministic_runtime": deterministic_runtime_payload(),
-                **nested_coordinate_laws,
-                **prose_schedule_laws,
+                **nested_coordinate_properties,
+                **prose_schedule_properties,
                 "token_readout_apex_gradient_finite": True,
                 "projective_apex_gradient_finite": True,
                 "projective_apex_recovery_gradient_nonzero": True,
@@ -6961,22 +6961,22 @@ def run(
                 f"resolved {candidate_count}"
             )
         coordinate_contract: dict[str, object] | None = None
-        coordinate_law_preflight: dict[str, float | bool] | None = None
+        coordinate_property_preflight: dict[str, float | bool] | None = None
         if nested_context:
             coordinate_contract = verified_coordinate_contract_payload()
-            coordinate_law_preflight = self_test_nested_coordinate_laws(device)
+            coordinate_property_preflight = self_test_nested_coordinate_properties(device)
             progress.emit(
-                "coordinate_law_preflight",
+                "coordinate_property_preflight",
                 {
                     "contract": coordinate_contract,
                     "device": str(device),
                     "scope": {
-                        "kind": "synthetic_nested_coordinate_laws",
+                        "kind": "synthetic_nested_coordinate_properties",
                         "d_model": 96,
                         "heads": 4,
                         "layers": 2,
                     },
-                    "results": coordinate_law_preflight,
+                    "results": coordinate_property_preflight,
                 },
             )
         documents = load_prose_documents(
@@ -7133,9 +7133,9 @@ def run(
         attention_coordinate_plan: dict[str, object] | None = None
         rotary_plan: dict[str, object] | None = None
         provenance_parser: dict[str, object] | None = None
-        serialized_law_preflight: dict[str, object] | None = None
+        serialized_property_preflight: dict[str, object] | None = None
         if nested_context:
-            if coordinate_contract is None or coordinate_law_preflight is None:
+            if coordinate_contract is None or coordinate_property_preflight is None:
                 raise AssertionError("nested run omitted its contract preflight")
             coordinate_input_policy = {
                 "current_sequence_arrival": "visible_exact_window_local",
@@ -7195,15 +7195,15 @@ def run(
                     "byte_within_line": BYTE_LOCAL_MODULUS,
                 },
             }
-            serialized_law_preflight = {
+            serialized_property_preflight = {
                 "device": str(device),
                 "scope": {
-                    "kind": "synthetic_nested_coordinate_laws",
+                    "kind": "synthetic_nested_coordinate_properties",
                     "d_model": 96,
                     "heads": 4,
                     "layers": 2,
                 },
-                "results": coordinate_law_preflight,
+                "results": coordinate_property_preflight,
             }
         description = "phase_prose_transformer_results"
         payload = {
@@ -7219,7 +7219,7 @@ def run(
                 None if experiment_preset is None else dict(experiment_preset)
             ),
             "coordinate_contract": coordinate_contract,
-            "coordinate_law_preflight": serialized_law_preflight,
+            "coordinate_property_preflight": serialized_property_preflight,
             "coordinate_input_policy": coordinate_input_policy,
             "coordinate_schema_status": coordinate_schema_status,
             "attention_coordinate_plan": attention_coordinate_plan,

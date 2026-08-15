@@ -82,7 +82,7 @@ def projective_ray_distance(left: Tensor, right: Tensor) -> Tensor:
 def measure_orthogonal_ray_prediction(
     prediction: OrthogonalRayBitCoordinates, targets: Tensor
 ) -> ObjectiveMeasurement:
-    """Measure the intrinsic Bernoulli law induced by orthogonal ray projection."""
+    """Measure the intrinsic Bernoulli distribution induced by orthogonal ray projection."""
     predicted = prediction.radians.float()
     zero_ray = prediction.zero_ray_radians.float()
     one_ray = prediction.one_ray_radians.float()
@@ -127,7 +127,7 @@ def measure_orthogonal_ray_prediction(
 def measure_prediction(
     prediction: BytePrediction, targets: Tensor
 ) -> ObjectiveMeasurement:
-    """Apply the measurement law carried by the prediction's explicit type."""
+    """Apply the measurement function carried by the prediction's explicit type."""
     if isinstance(prediction, DecoderLogits):
         loss = F.cross_entropy(prediction.total.flatten(0, 1), targets.flatten())
         return ObjectiveMeasurement(
@@ -175,7 +175,7 @@ def measure_prediction(
 
 
 class ByteLanguageModel(nn.Module, ABC):
-    """Minimal model law required by the shared byte-LM trainer."""
+    """Minimal model interface required by the shared byte-LM trainer."""
 
     layout: ResidualLayout
 

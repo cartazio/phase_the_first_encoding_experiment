@@ -10,7 +10,7 @@ result.
 
 ## 2026-08-14 — Factored Fourier transforms as recurrence tests
 
-Train one shared lawful butterfly family on small transforms, then execute more
+Train one shared butterfly family on small transforms, then execute more
 factorization stages at unseen lengths. Compare it with a per-stage unshared
 memorization bank while keeping analytic versus learned twiddle schedules,
 complex versus paired-real storage, and shared versus stage-specific cells as
@@ -19,8 +19,8 @@ growth rather than only endpoint MSE.
 
 An exact radix-2 NTT over GF257 is the sharp companion: its multiplicative group
 has order 256, so transform lengths through 256 admit exact roots and exact
-factorization laws. This connects recurrence generalization to the later GF257
-CUDA screen without turning a graph-law result into a hardware claim.
+factorization identities. This connects recurrence generalization to the later GF257
+CUDA screen without turning a factorization-structure result into a hardware claim.
 
 ## 2026-08-09 00:35:10 NYC — Fast-scrambling router, not lane consensus
 
@@ -52,7 +52,7 @@ permutes, or couples named phase registers around the ordinary attention/MLP
 compute branch; the following layer receives both branches and blends the
 routed state back into computation. This is not the existing identity residual:
 the shortcut itself learns where information moves while preserving its group
-law, and it gives the final categorical loss a short gradient path into routing.
+computation, and it gives the final categorical loss a short gradient path into routing.
 
 For circular state, do not average raw wrapped angles. Either merge tangent
 increments at a shared base phase, use a guarded geodesic interpolation, or
@@ -61,7 +61,7 @@ them. The clean boundary treatment uses phase-coded byte bits in the first
 eight input lanes, a direct joint 256-way categorical decoder on the last eight
 output lanes, no learned global output observer, and a small routed register
 that bypasses each MLP. Fixed versus learned routing topology, continuous gate
-parameters, merge law, merge location, and whole-state versus register-only
+parameters, merge function, merge location, and whole-state versus register-only
 routing remain separate axes. This is future design work, not part of the live
 positive-mass run.
 
@@ -77,7 +77,7 @@ axes and must not be silently identified.
 Two meanings of "rank position" remain distinct. Candidate-rank roles mean
 first-choice, second-choice, and later categorical alternatives, but ordinary
 single-target cross-entropy directly labels only the winning byte; lower ranks
-need an explicit list/set or latent-assignment law. Future-position roles mean
+need an explicit list/set or latent-assignment mechanism. Future-position roles mean
 predicting bytes at `t+1`, `t+2`, and later offsets; those roles have direct
 training labels, the offset-one ballot decides the next byte, and deeper ballots
 can serve auxiliary or speculative prediction.
@@ -86,7 +86,7 @@ Clocking alone is a gauge/no-op if it only permutes identical voters and then
 undoes that permutation before summing. A real treatment must attach material
 role differences—role-specific learned observations, horizons, trust
 `alpha_r`, precision `beta_r`, or abstention—and prove that its schedule changes
-the executed gradient law. Candidate rank, future offset, context clock,
+the executed gradient computation. Candidate rank, future offset, context clock,
 depth clock, modulus, and role parameterization are independent axes. This is a
 future design, not part of the live positive-mass baseline.
 
@@ -97,7 +97,7 @@ semantics: fixed uniformly spaced byte roots, unit lane trust, one shared
 concentration initialized at one, and the same target-category objective. The
 network's emitted phases are not uniformly or identically initialized—Euclidean
 matrices use Xavier-normal weights and circular offsets are random uniform—but
-the output law remains permutation-symmetric across lanes. This makes a
+the output parameterization remains permutation-symmetric across lanes. This makes a
 coherent chorus an especially easy solution.
 
 The live baseline's early trajectory supports, but does not prove, that failure
@@ -127,7 +127,7 @@ combination: `q_j(x)=softmax_x(beta_j*cos(phi_j-theta_x))`, then
 `alpha_j` values survive final normalization, so parameterize or constrain them
 accordingly—for example, a softmax over lane trust or positive weights with
 mean one. Preserve shared versus per-lane concentration, fixed versus learned
-trust, and the final category-mass combination law as separate grid axes.
+trust, and the final category-mass combination function as separate grid axes.
 
 ## 2026-08-07 — Minibatch-level document-coordinate dropout
 
@@ -140,7 +140,7 @@ help, not mandatory substrate. This is not part of the first prime
 phase-coordinate run. The bundle can grow from the currently implemented
 word-in-sentence and sentence-in-paragraph facts to later paragraph,
 document-position, and document-identity coordinates without changing the
-dropout law.
+dropout distribution.
 
 ## 2026-08-07 — Intern idea: predicted coordinate readouts
 
@@ -205,7 +205,7 @@ each document as Unicode and attach soft open-interval hierarchy coordinates
 for character-within-word, word-within-sentence, and
 sentence-within-paragraph, then broadcast each character coordinate back onto
 its constituent UTF-8 bytes. Unavailable outer levels—chapter, part, and
-section—remain zero. This preserves the checkpoint's 256-way byte law while
+section—remain zero. This preserves the checkpoint's 256-way byte distribution while
 making the added coordinates describe writing structure rather than flattened
 byte offsets.
 

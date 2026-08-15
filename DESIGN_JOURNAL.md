@@ -2,18 +2,18 @@
 
 Author: Carter Schonwald
 
-Newest entries go first. Entries describe proposed or accepted design laws,
+Newest entries go first. Entries describe proposed or accepted design decisions,
 not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-15 — Exact GF257 NTT separates graph law from optimization and hardware
+## 2026-08-15 — Exact GF257 NTT separates factorization structure from optimization and hardware
 
 Item 3c uses the primitive generator `3` of `GF(257)` and exact roots of every
 power-of-two order through 256. Independent quadratic direct definitions check
 the radix-2 forward transform, inverse, and circular convolution. CPU residues
 use int64 only for safe exact products and reductions; compact storage and CUDA
-lowering remain item 5 and cannot inherit a graph-law conclusion.
+lowering remain item 5 and cannot inherit a factorization-structure conclusion.
 
 The reusable butterfly is identified by exact finite-field system
 identification from local stage observations at lengths 2–16, then executed at
@@ -60,8 +60,8 @@ OS-CSPRNG roots for initialization, training panels, and evaluation panels.
 
 Balanced exposure across every physical cell is an optimization diagnostic,
 not an extrapolation control: it can determine whether an unshared bank learns
-the local law when every cell is taught, but it cannot support a claim about
-new positions. A recurrence claim requires executing the learned finite law at
+the shared local computation when every cell is taught, but it cannot support a claim about
+new positions. A recurrence claim requires executing the learned finite computation at
 positions or factorization stages that were not instantiated or queried during
 training. Transporting one learned cell into fresh untied storage is a separate
 executable check of inference reuse.
@@ -82,7 +82,7 @@ matching.
 ## 2026-08-14 — Calculator, FFT factorization, and NTT are distinct tests
 
 The latent-carry calculator, factored complex Fourier transform, and exact
-GF257 NTT share a question about lawful local reuse at greater composition
+GF257 NTT share a question about reuse of the same local computation at greater composition
 depth, but they are different experimental entities. The calculator tests a
 full-adder cell reused across positions. The FFT test reuses radix-2 butterfly
 structure across additional stages and lengths, with twiddle provision as an
@@ -186,7 +186,7 @@ requires equal forward values and VJPs plus optimizer-step agreement within
 `atol=1e-19`, `rtol=2e-16`; the tolerance covers arithmetic ordering rather than
 a semantic approximation.
 
-## 2026-08-14 — Scalar CML preserves its coordinate-level population law
+## 2026-08-14 — Scalar CML preserves its coordinate-level population representation
 
 The scalar-coordinate control carries twelve live scalar keys, Adam moments,
 and a four-event newest-aligned Hamming history of mean-per-example task-gradient
@@ -212,7 +212,7 @@ before admission.
 
 The random birth/death control shares live allocation, optimization, probation,
 and acceptance mechanics but proposes uniformly. The scalar-coordinate lineage
-instead owns twelve individually addressable scalars; it may split a lawful
+instead owns twelve individually addressable scalars; it may split a valid
 block or select an illegal-signature sentinel, and those failures remain visible
 in support metrics. Its population lifecycle is still pending implementation.
 
@@ -240,7 +240,7 @@ other non-training randomness use separately elected roots; deterministic
 substream derivation happens only beneath the owning root.
 
 Recorded roots are replay inputs, not source defaults. Historical artifacts
-retain the seed law under which they actually ran. In particular, the completed
+retain the seed-selection procedure under which they actually ran. In particular, the completed
 shared-versus-positionwise result remains evidence from its recorded single-root
 execution, while future launches of that runner use separate fresh training and
 evaluation roots.
@@ -344,7 +344,7 @@ and informative radial L1 exclude it so terminal DC perturbations are exactly
 logit-null.  The `C514` oriented lift explains chart carries and the old
 full-circle perfect shuffle, but it is not an input embedding or model domain.
 The rejected dense controls remain ordinary-`S1` evidence; the candidate must
-keep the half-prime interpretation and doubled observation law through
+keep the half-prime interpretation and doubled observation map through
 attention, feed-forward transport, and readout.  A literal two-root guard band
 around a chosen chart seam is a separate noise arm: it sacrifices exact `C257`
 completeness and must rotate the seam across repeats to distinguish guard-band
@@ -363,7 +363,7 @@ isotropic proposal—never an invented fixed direction.
 
 Radial L1 is the phase-symmetric complex group penalty and uses the proximal
 map `z <- max(1 - tau/|z|, 0) z` after a proposed step.  Continuous Gaussian,
-clipped/truncated Gaussian, and lattice/discrete-Gaussian cone laws are distinct
+clipped/truncated Gaussian, and lattice/discrete-Gaussian cone distributions are distinct
 experiment arms.  The existing greedy best-of-k rollback is a capability-search
 heuristic; a small full-table calculator may separately use a
 Metropolis-Hastings forward/reverse proposal correction.  Clipping,
@@ -374,7 +374,7 @@ The first trainer arm therefore uses fixed-probe greedy rejection, not Hastings.
 It samples one global parameter-space cone around the exact AdamW displacement,
 keeps AdamW as candidate zero, and makes zero displacement absorbing rather than
 adding an unrecorded kick.  Clipped-Gaussian and centered-binomial marginals are
-separate seeded laws; the latter is only RLWE-like as a discrete noise marginal,
+separate seeded distributions; the latter is only RLWE-like as a discrete noise marginal,
 with no ring or cryptographic claim.  Probe-sampler and proposal RNG states are
 checkpointed so resume reproduces the proposal sequence exactly.
 
@@ -456,7 +456,7 @@ mod-97 learned-codebook prior.
 The support-matched control independently permutes roots 1 through 256 within
 each of the 256 full-spectrum lanes using a fixed recorded seed.  It exactly
 preserves every lane's root marginal, input support, parameter count, and decoder
-while breaking the character homomorphisms and regular-simplex Gram law.
+while breaking the character homomorphisms and regular-simplex Gram-matrix identity.
 Comparing these two dense arms distinguishes algebraic structure from merely
 filling the residual; a subsequent 129-bin arm tests removal of conjugate
 duplication without confusing that question with the dense-control result.
@@ -522,7 +522,7 @@ parameter/compute/loss dtype, so an explicit BF16 arm remains reconstitutable.
 ## 2026-08-11 — Dancing versus shuffling isolates wrapped optimizer coordinates
 
 The next matrix cell is FP32 `wrapped_linear_matched_effective_step`.  It keeps
-the executed wrapped coefficient law `w=theta/pi` and changes only how its
+the executed wrapped coefficient map `w=theta/pi` and changes only how its
 matrix angles enter AdamW: multiply their recovered pre-clip gradients by
 `pi`, and multiply only their learning rate by `pi`.  Ordinary phase offsets,
 compact amplitudes, biases, and readout parameters retain the historical base
@@ -553,8 +553,8 @@ measured byte-BPB panels remain directly comparable.
 
 The admitted input-isolation cell uses the ordered 256 byte points at roots 1
 through 256 of the order-257 circle, repeated across the 260 mutable input
-lanes, while retaining the historical basic Phase output law unchanged. That
-output law is the learned `526 -> 8` observer over sine/cosine of all 263 final
+lanes, while retaining the historical basic Phase output parameterization unchanged. That
+output parameterization is the learned `526 -> 8` observer over sine/cosine of all 263 final
 phases, followed by fixed centered orthogonal projective byte arrangements,
 the joint norm of eight projective-ray distances, and one 256-way categorical
 loss with logits `-4 * distance`.
@@ -568,7 +568,7 @@ SHA3-256
 
 ## 2026-08-08 23:34:55 NYC — Next cell isolates repeated root-257 input
 
-After both direct circular output laws converged toward the same exchangeable
+After both direct circular output parameterizations converged toward the same exchangeable
 one-harmonic chorus, the next information-gaining singleton cell keeps the
 repeated fixed root-257 input but restores the established learned
 `526 -> 8` projective-bit output head. This is the `I1×O0` input-isolation
@@ -614,7 +614,7 @@ distance kernel is too broad, which is a kernel-concentration effect.
 
 The implementation's centered `logmeanexp` logits are exactly the stable log of
 that normalized accumulated mass; division by the fixed voter count cancels.
-Direct normalization of `C` and `softmax(beta*C)` are distinct combination-law
+Direct normalization of `C` and `softmax(beta*C)` are distinct combination-function
 cells and must retain separate branches and runs. The later double-nested design
 remains outside this grid. Full equations, independent axes, and the preserved
 interrupted-preflight facts are in
@@ -691,7 +691,7 @@ exactly one branch under `carter/wip/productofmadnese/`. Grid sizes and update
 counts are planning values until an individual treatment record fixes them;
 causal-axis changes create new treatments rather than inheriting unnamed
 launcher defaults. The stamped governing correction is
-[Product-of-Madness Treatment Identity and Branch Law](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
+[Product-of-Madness Treatment Identity and Branch Computation](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md).
 
 ## 2026-08-08 — Root-257 byte circles and semantic-class-run product space
 
@@ -708,7 +708,7 @@ scaling, and residual use are independent axes. Their controlled panels, branch
 topology, verification gates, and unresolved choices are recorded in the fully
 stamped root design:
 [Wrapped-Byte and Semantic-Class-Run Product Space](notes/rotary_class_run_product_space_v1_20260808T202037NYC_cfad55eabd48.md).
-Summed circular logits, normalized accumulated positive votes, scale laws, and
+Summed circular logits, normalized accumulated positive votes, scale parameterizations, and
 singleton/run output units remain independent experimental cells rather than a
 single prematurely selected readout; the explicit matrix and per-cell branches
 are in the stamped
@@ -717,7 +717,7 @@ Input and output encodings are independent axes; fixed versus learned root
 locations, shared versus untied geometry, exact resultant computation, the
 bounded 16-to-32-cell factorial, 10,000-update admission rule, and coherence
 telemetry are specified in
-[Root-257 Input/Output Axes and Exact Resultant Law](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
+[Root-257 Input/Output Axes and Exact Resultant Computation](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md).
 
 ## 2026-08-08 — Experiment mechanics are one reusable runtime
 

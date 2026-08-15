@@ -2,7 +2,7 @@
 
 This module contains program mechanics, not a controller policy. Sparse CML,
 random birth/death, group shrinkage, and dense fitting all operate through the
-same family-slot composition law defined here.
+same family-slot composition operation defined here.
 
 Author: Carter Schonwald
 """

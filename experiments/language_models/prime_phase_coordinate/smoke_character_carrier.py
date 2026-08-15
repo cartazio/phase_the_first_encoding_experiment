@@ -1,4 +1,4 @@
-"""Executable structural laws for the direct character-convolution carrier.
+"""Executable structural checks for the direct character-convolution carrier.
 
 Author: Carter Schonwald
 """

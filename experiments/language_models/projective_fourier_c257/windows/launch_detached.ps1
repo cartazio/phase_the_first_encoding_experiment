@@ -16,7 +16,7 @@ param(
     [switch]$Eager,
 
     [ValidateSet('none', 'clipped_gaussian', 'centered_binomial')]
-    [string]$UpdateConeLaw = 'none',
+    [string]$UpdateConeDistribution = 'none',
 
     [ValidateRange(0, 1000000)]
     [int]$UpdateConeEvery = 0,
@@ -50,8 +50,8 @@ $ErrorActionPreference = 'Stop'
 if ($TwoBackSkip -and $BlockAttnRes) {
     throw 'Two-back skip and Block AttnRes are distinct experimental arms'
 }
-if (($UpdateConeLaw -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
-    throw 'Update-cone law and interval must be enabled together'
+if (($UpdateConeDistribution -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
+    throw 'Update-cone distribution and interval must be enabled together'
 }
 $repositoryRoot = [IO.Path]::GetFullPath(
     (Join-Path $PSScriptRoot '..\..\..\..')
@@ -96,9 +96,9 @@ if ($BlockAttnRes) {
 if ($Eager) {
     $workerArguments += '-Eager'
 }
-if ($UpdateConeLaw -ne 'none') {
+if ($UpdateConeDistribution -ne 'none') {
     $workerArguments += @(
-        '-UpdateConeLaw', $UpdateConeLaw,
+        '-UpdateConeDistribution', $UpdateConeDistribution,
         '-UpdateConeEvery', [string]$UpdateConeEvery,
         '-UpdateConeRadialSigma', [string]$UpdateConeRadialSigma,
         '-UpdateConeAngularSigma', [string]$UpdateConeAngularSigma,
@@ -128,7 +128,7 @@ $status = @{
     two_back_skip = [bool]$TwoBackSkip
     block_attn_res = [bool]$BlockAttnRes
     compile_model = -not [bool]$Eager
-    update_cone_law = $UpdateConeLaw
+    update_cone_distribution = $UpdateConeDistribution
     update_cone_interval = $UpdateConeEvery
     launched_at = (Get-Date).ToString('o')
     output_path = $outputPath

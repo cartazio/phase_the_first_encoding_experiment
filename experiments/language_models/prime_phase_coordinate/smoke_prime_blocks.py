@@ -1,4 +1,4 @@
-"""Executable forward/backward laws for the fresh prime phase block stack.
+"""Executable forward/backward checks for the fresh prime phase block stack.
 
 Author: Carter Schonwald
 """

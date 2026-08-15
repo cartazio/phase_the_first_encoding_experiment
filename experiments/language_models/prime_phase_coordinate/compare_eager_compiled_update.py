@@ -21,7 +21,7 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
     PrimePhaseProjectiveReadoutInitialization,
-    PrimePhaseRoot257ScaleLaw,
+    PrimePhaseRoot257ScaleParameterization,
 )
 from phase_the_first.semantic_coordinates import (
     LayerSequencePosition,
@@ -213,9 +213,9 @@ def main() -> None:
         default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
     )
     parser.add_argument(
-        "--root257-scale-law",
-        choices=tuple(treatment.value for treatment in PrimePhaseRoot257ScaleLaw),
-        default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
+        "--root257-scale-parameterization",
+        choices=tuple(treatment.value for treatment in PrimePhaseRoot257ScaleParameterization),
+        default=PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL.value,
     )
     parser.add_argument(
         "--projective-readout-initialization",
@@ -245,20 +245,20 @@ def main() -> None:
 
     byte_input = PrimePhaseByteInput(args.byte_input)
     byte_output = PrimePhaseByteOutput(args.byte_output)
-    root257_scale_law = PrimePhaseRoot257ScaleLaw(args.root257_scale_law)
+    root257_scale_parameterization = PrimePhaseRoot257ScaleParameterization(args.root257_scale_parameterization)
     projective_readout_initialization = PrimePhaseProjectiveReadoutInitialization(
         args.projective_readout_initialization
     )
     eager_model = PrimePhaseLanguageModel(
         byte_input=byte_input,
         byte_output=byte_output,
-        root257_scale_law=root257_scale_law,
+        root257_scale_parameterization=root257_scale_parameterization,
         projective_readout_initialization=projective_readout_initialization,
     ).to(device)
     compiled_model = PrimePhaseLanguageModel(
         byte_input=byte_input,
         byte_output=byte_output,
-        root257_scale_law=root257_scale_law,
+        root257_scale_parameterization=root257_scale_parameterization,
         projective_readout_initialization=projective_readout_initialization,
     ).to(device)
     compiled_model.load_state_dict(eager_model.state_dict())
@@ -321,7 +321,7 @@ def main() -> None:
                 "chunks": selected_chunks,
                 "byte_input": byte_input.value,
                 "byte_output": byte_output.value,
-                "root257_scale_law": root257_scale_law.value,
+                "root257_scale_parameterization": root257_scale_parameterization.value,
                 "compile_backend": args.backend,
                 "compiled_losses": compiled.losses,
                 "deterministic_algorithms": args.deterministic,

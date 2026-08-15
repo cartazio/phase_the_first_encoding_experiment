@@ -1,4 +1,4 @@
-"""Executable identity, resume, and round-trip laws for the semantic index.
+"""Executable identity, resume, and round-trip checks for the semantic index.
 
 Author: Carter Schonwald
 """

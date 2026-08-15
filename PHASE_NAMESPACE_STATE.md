@@ -112,7 +112,7 @@ fixed integer attention modes, circular phase offsets, and compact amplitudes.
 Its older dense linear maps remain Euclidean parameters; this treatment must
 not be described as an all-compact model.
 
-`geometry.apply_integer_character_map` implements the intrinsic torus law
+`geometry.apply_integer_character_map` implements the intrinsic torus operation
 
 ```text
 theta' = A theta + phi mod 2 pi,  A integer.
@@ -252,7 +252,7 @@ legal access there; it must not fabricate linear contribution attribution.
 
 ## Typed attention
 
-Mutable content and immutable relation facts need not share one similarity law.
+Mutable content and immutable relation facts need not share one similarity function.
 A head may compute:
 
 ```text

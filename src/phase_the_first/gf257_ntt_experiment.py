@@ -1,8 +1,9 @@
 """Exact GF(257) treatment and controls for radix-2 recurrence.
 
-The reusable transform laws live in :mod:`phase_the_first.gf257_ntt`. This
-module owns only the experiment's seed domains, exposure policies, exact local
-system identification, and evaluation measurements.
+The exact NTT, inverse, and circular-convolution operations live in
+:mod:`phase_the_first.gf257_ntt`. This module owns only the experiment's seed
+domains, exposure policies, exact local system identification, and evaluation
+measurements.
 
 Author: Carter Schonwald
 """
@@ -386,7 +387,7 @@ def evaluate_gf257_ntt(
     evaluations: dict[str, JsonObject] = {}
     for model_name, model in outcome.models().items():
         lengths: dict[str, JsonObject] = {}
-        all_laws_exact = True
+        all_exact_checks_pass = True
         for length in config.evaluation_lengths:
             left = field_panel(
                 config.evaluation_root_seed_hex,
@@ -438,7 +439,7 @@ def evaluate_gf257_ntt(
                     *stagewise,
                 )
             )
-            all_laws_exact = all_laws_exact and length_exact
+            all_exact_checks_pass = all_exact_checks_pass and length_exact
             lengths[str(length)] = {
                 "forward_vs_direct": forward,
                 "inverse_of_direct": direct_inverse,
@@ -446,10 +447,10 @@ def evaluate_gf257_ntt(
                 "convolution": convolution,
                 "stagewise_forward": stagewise,
                 "analytic_factorization_vs_direct": factorization_oracle,
-                "all_laws_exact": length_exact,
+                "all_exact_checks_pass": length_exact,
             }
         evaluations[model_name] = {
-            "all_laws_exact": all_laws_exact,
+            "all_exact_checks_pass": all_exact_checks_pass,
             "lengths": lengths,
             "coefficients": _coefficient_measurements(
                 model, config.maximum_stage_count

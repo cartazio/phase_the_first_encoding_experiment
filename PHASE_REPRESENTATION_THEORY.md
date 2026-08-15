@@ -30,7 +30,7 @@ This thesis contains three distinct claims which must not be conflated:
 2. **Relational routing.** Relative phase provides useful addresses, roles, or
    attention affinities.
 3. **Transformation representation.** Learned phase-state transformations
-   approximately respect the composition law of a symbolic algebra.
+   approximately respect the composition operation of a symbolic algebra.
 
 Success at an earlier level does not establish a later one.
 
@@ -339,7 +339,7 @@ thesis. Its result neither supports nor refutes phase representation learning.
 
 ## Experiment ladder
 
-### 0. Algebraic implementation laws
+### 0. Algebraic implementation identities
 
 Before training, implement exact reference actions and property-test their
 relations:

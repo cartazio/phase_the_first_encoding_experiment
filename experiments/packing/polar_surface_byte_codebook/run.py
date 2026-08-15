@@ -588,7 +588,7 @@ def main() -> None:
         > 2e-5
     ):
         raise ValueError(
-            "known 16x256 ETF does not satisfy its 1/17 squared-affinity law"
+            "known 16x256 ETF does not satisfy its 1/17 squared-squared-affinity identity"
         )
     packings = tuple(
         optimize_packing(

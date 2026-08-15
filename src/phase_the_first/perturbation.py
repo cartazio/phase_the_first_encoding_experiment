@@ -13,7 +13,7 @@ from typing import Literal
 import torch
 from torch import Tensor, nn
 
-UpdateConeLaw = Literal["clipped_gaussian", "centered_binomial"]
+UpdateConeDistribution = Literal["clipped_gaussian", "centered_binomial"]
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ class PerturbationResult:
 class UpdateConeResult(PerturbationResult):
     """Outcome of greedy selection over Adam-connected cone proposals."""
 
-    law: UpdateConeLaw
+    distribution: UpdateConeDistribution
     candidate_radial_multipliers: tuple[float, ...]
     candidate_angular_offsets: tuple[float, ...]
 
@@ -83,21 +83,21 @@ def _sample_centered_binomial(
 def _sample_cone_noise(
     shape: torch.Size,
     *,
-    law: UpdateConeLaw,
+    distribution: UpdateConeDistribution,
     generator: torch.Generator,
     device: torch.device,
     dtype: torch.dtype,
     gaussian_clip: float,
     binomial_trials: int,
 ) -> Tensor:
-    if law == "clipped_gaussian":
+    if distribution == "clipped_gaussian":
         return torch.randn(
             shape,
             generator=generator,
             device=device,
             dtype=dtype,
         ).clamp(-gaussian_clip, gaussian_clip)
-    if law == "centered_binomial":
+    if distribution == "centered_binomial":
         return _sample_centered_binomial(
             shape,
             trials=binomial_trials,
@@ -105,7 +105,7 @@ def _sample_cone_noise(
             device=device,
             dtype=dtype,
         )
-    raise ValueError(f"unknown update-cone law {law!r}")
+    raise ValueError(f"unknown update-cone distribution {distribution!r}")
 
 
 @torch.no_grad()
@@ -114,7 +114,7 @@ def select_update_cone_candidate(
     pre_update_snapshots: Sequence[Tensor],
     objective: Callable[[], Tensor],
     *,
-    law: UpdateConeLaw,
+    distribution: UpdateConeDistribution,
     radial_sigma: float,
     angular_sigma: float,
     angular_aperture: float,
@@ -195,7 +195,7 @@ def select_update_cone_candidate(
         return float(
             _sample_cone_noise(
                 torch.Size([]),
-                law=law,
+                distribution=distribution,
                 generator=generator,
                 device=device,
                 dtype=calculation_dtype,
@@ -217,7 +217,7 @@ def select_update_cone_candidate(
         directions = [
             _sample_cone_noise(
                 update.shape,
-                law=law,
+                distribution=distribution,
                 generator=generator,
                 device=device,
                 dtype=calculation_dtype,
@@ -310,7 +310,7 @@ def select_update_cone_candidate(
         candidate_losses=tuple(candidate_losses),
         update_rms=update_rms,
         candidate_noise_rms=tuple(candidate_noise_rms),
-        law=law,
+        distribution=distribution,
         candidate_radial_multipliers=tuple(candidate_radial_multipliers),
         candidate_angular_offsets=tuple(candidate_angular_offsets),
     )

@@ -18,7 +18,7 @@ param(
     [switch]$Eager,
 
     [ValidateSet('none', 'clipped_gaussian', 'centered_binomial')]
-    [string]$UpdateConeLaw = 'none',
+    [string]$UpdateConeDistribution = 'none',
 
     [ValidateRange(0, 1000000)]
     [int]$UpdateConeEvery = 0,
@@ -52,8 +52,8 @@ $ErrorActionPreference = 'Stop'
 if ($TwoBackSkip -and $BlockAttnRes) {
     throw 'Two-back skip and Block AttnRes are distinct experimental arms'
 }
-if (($UpdateConeLaw -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
-    throw 'Update-cone law and interval must be enabled together'
+if (($UpdateConeDistribution -eq 'none') -ne ($UpdateConeEvery -eq 0)) {
+    throw 'Update-cone distribution and interval must be enabled together'
 }
 $env:OMP_NUM_THREADS = '1'
 $env:MKL_NUM_THREADS = '1'
@@ -120,9 +120,9 @@ try {
     if ($Eager) {
         $arguments += '--eager'
     }
-    if ($UpdateConeLaw -ne 'none') {
+    if ($UpdateConeDistribution -ne 'none') {
         $arguments += @(
-            '--update-cone-law', $UpdateConeLaw,
+            '--update-cone-distribution', $UpdateConeDistribution,
             '--update-cone-every', [string]$UpdateConeEvery,
             '--update-cone-radial-sigma', [string]$UpdateConeRadialSigma,
             '--update-cone-angular-sigma', [string]$UpdateConeAngularSigma,
@@ -150,7 +150,7 @@ finally {
         two_back_skip = [bool]$TwoBackSkip
         block_attn_res = [bool]$BlockAttnRes
         compile_model = -not [bool]$Eager
-        update_cone_law = $UpdateConeLaw
+        update_cone_distribution = $UpdateConeDistribution
         update_cone_interval = $UpdateConeEvery
         started_at = $started.ToString('o')
         finished_at = (Get-Date).ToString('o')
