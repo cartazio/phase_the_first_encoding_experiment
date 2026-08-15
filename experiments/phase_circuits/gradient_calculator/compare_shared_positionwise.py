@@ -6,72 +6,52 @@ Author: Carter Schonwald
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
 import os
 import subprocess
+import time
 import zipfile
-from dataclasses import asdict, dataclass
+from collections.abc import Callable
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import cast
 from zoneinfo import ZoneInfo
 
 import torch
-from torch import Tensor
 
 from phase_the_first.phase_calculator import (
     EndToEndPhaseAdderTrainingConfig,
     PhaseFullAdderCircuit,
     PositionwisePhaseFullAdderCircuit,
-    add_unsigned,
-    add_unsigned_positionwise,
-    exact_full_adder_coefficients,
-    full_adder_truth_table,
+    cyclic_role_exposure_counts,
+    train_balanced_positionwise_phase_adder_end_to_end,
     train_phase_adder_end_to_end,
     train_positionwise_phase_adder_end_to_end,
+    transport_shared_cell_to_positionwise,
 )
-from phase_the_first.randomness import (
-    SEED_PROVENANCE,
-    fresh_named_seed_roots,
-    validate_seed_root_hex,
+from phase_the_first.phase_calculator_recurrence import (
+    CalculatorCircuit,
+    CalculatorRecurrenceConfig,
+    coefficient_metrics,
+    evaluate_circuit,
+    load_or_elect_roots,
+    restricted_load_model_states,
+    sampled_operand_pairs,
+    teacher_input_triple_counts,
 )
 
 AUTHOR = "Carter Schonwald"
 ROOT = Path(__file__).resolve().parents[3]
 MODULE_SOURCE = ROOT / "src/phase_the_first/phase_calculator.py"
+RECURRENCE_SOURCE = ROOT / "src/phase_the_first/phase_calculator_recurrence.py"
+RANDOMNESS_SOURCE = ROOT / "src/phase_the_first/randomness.py"
 README_SOURCE = Path(__file__).resolve().with_name("README.md")
+VERIFIER_SOURCE = Path(__file__).resolve().with_name("verify_balanced_recurrence.py")
 DEFAULT_OUTPUT_ROOT = ROOT / "runs/phase_circuit_calculator"
-
-
-@dataclass(frozen=True)
-class ComparisonConfig:
-    training_root_seed_hex: str
-    evaluation_root_seed_hex: str
-    steps: int = 5_000
-    learning_rate: float = 0.01
-    training_widths: tuple[int, ...] = (2, 3, 4)
-    exhaustive_width: int = 8
-    sampled_widths: tuple[int, ...] = (9, 16, 30)
-    sampled_pairs: int = 4_096
-
-    @property
-    def maximum_width(self) -> int:
-        return max(self.exhaustive_width, *self.sampled_widths)
-
-    @property
-    def initialization_seed(self) -> int:
-        return derive_seed(
-            self.training_root_seed_hex, "matched-model-initialization"
-        )
-
-    @property
-    def evaluation_seed(self) -> int:
-        return derive_seed(self.evaluation_root_seed_hex, "evaluation-operand-pairs")
-
-
-Circuit = PhaseFullAdderCircuit | PositionwisePhaseFullAdderCircuit
 
 
 def sha3_bytes(payload: bytes) -> str:
@@ -86,22 +66,8 @@ def sha3_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def derive_seed(root_hex: str, domain: str) -> int:
-    validate_seed_root_hex(root_hex)
-    root = bytes.fromhex(root_hex)
-    digest = hashlib.sha3_256(
-        b"phase-fourier-shared-positionwise/v1\0"
-        + domain.encode("utf-8")
-        + b"\0"
-        + root
-    ).digest()
-    return int.from_bytes(digest[:8], "little") & ((1 << 63) - 1)
-
-
 def timestamp() -> str:
-    return datetime.now(ZoneInfo("America/New_York")).strftime(
-        "%Y%m%dT%H%M%SNYC"
-    )
+    return datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
 
 
 def artifact_path(
@@ -139,125 +105,31 @@ def require_clean_tracked_worktree() -> str:
 
 
 def source_hashes() -> dict[str, str]:
-    sources = (Path(__file__).resolve(), MODULE_SOURCE, README_SOURCE)
-    return {
-        str(source.relative_to(ROOT)): sha3_file(source)
-        for source in sources
-    }
-
-
-def prediction(
-    circuit: Circuit,
-    left: Tensor,
-    right: Tensor,
-    *,
-    width: int,
-) -> Tensor:
-    if isinstance(circuit, PositionwisePhaseFullAdderCircuit):
-        return add_unsigned_positionwise(circuit, left, right, width=width)
-    return add_unsigned(circuit, left, right, width=width)
-
-
-@torch.no_grad()
-def local_cell_metrics(circuit: Circuit) -> dict[str, object]:
-    inputs, targets = full_adder_truth_table()
-    exact = exact_full_adder_coefficients()
-    if isinstance(circuit, PositionwisePhaseFullAdderCircuit):
-        outputs = torch.stack(
-            tuple(
-                circuit(inputs, position=position)
-                for position in range(circuit.maximum_width)
-            )
-        )
-        correct = (
-            (outputs >= 0.0) == (targets[None, ...] >= 0.0)
-        ).all(dim=-1).sum(dim=-1)
-        coefficient_error = (circuit.coefficients - exact[None, ...]).abs().amax(
-            dim=(-2, -1)
-        )
-        return {
-            "correct_cases_by_position": correct.tolist(),
-            "coefficient_max_abs_error_by_position": coefficient_error.tolist(),
-        }
-    outputs = circuit(inputs)
-    return {
-        "correct_cases": int(
-            ((outputs >= 0.0) == (targets >= 0.0)).all(dim=-1).sum()
-        ),
-        "coefficient_max_abs_error": float(
-            (circuit.coefficients - exact).abs().max()
-        ),
-    }
-
-
-def exhaustive_width_metrics(circuit: Circuit, width: int) -> dict[str, int]:
-    values = torch.arange(1 << width, dtype=torch.int64)
-    left, right = torch.meshgrid(values, values, indexing="ij")
-    flat_left = left.flatten()
-    flat_right = right.flatten()
-    predicted = prediction(circuit, flat_left, flat_right, width=width)
-    return {
-        "correct": int((predicted == flat_left + flat_right).sum()),
-        "pairs": flat_left.numel(),
-    }
-
-
-def sampled_pairs(config: ComparisonConfig) -> dict[int, tuple[Tensor, Tensor]]:
-    generator = torch.Generator(device="cpu").manual_seed(config.evaluation_seed)
-    result: dict[int, tuple[Tensor, Tensor]] = {}
-    for width in config.sampled_widths:
-        limit = 1 << width
-        result[width] = (
-            torch.randint(
-                limit,
-                (config.sampled_pairs,),
-                generator=generator,
-                dtype=torch.int64,
-            ),
-            torch.randint(
-                limit,
-                (config.sampled_pairs,),
-                generator=generator,
-                dtype=torch.int64,
-            ),
-        )
-    return result
-
-
-def evaluate(
-    circuit: Circuit,
-    config: ComparisonConfig,
-    samples: dict[int, tuple[Tensor, Tensor]],
-) -> dict[str, object]:
-    in_range = {
-        str(width): exhaustive_width_metrics(circuit, width)
-        for width in config.training_widths
-    }
-    extrapolation: dict[str, dict[str, int]] = {}
-    for width, (left, right) in samples.items():
-        predicted = prediction(circuit, left, right, width=width)
-        extrapolation[str(width)] = {
-            "correct": int((predicted == left + right).sum()),
-            "pairs": left.numel(),
-        }
-    return {
-        "local_cells": local_cell_metrics(circuit),
-        "training_widths": in_range,
-        "exhaustive_unseen_width": {
-            "width": config.exhaustive_width,
-            **exhaustive_width_metrics(circuit, config.exhaustive_width),
-        },
-        "sampled_unseen_widths": extrapolation,
-    }
+    sources = (
+        Path(__file__).resolve(),
+        MODULE_SOURCE,
+        RECURRENCE_SOURCE,
+        RANDOMNESS_SOURCE,
+        README_SOURCE,
+        VERIFIER_SOURCE,
+    )
+    return {str(source.relative_to(ROOT)): sha3_file(source) for source in sources}
 
 
 def snapshot_sources(output_root: Path, stamp: str) -> list[Path]:
     snapshots: list[Path] = []
-    for source in (Path(__file__).resolve(), MODULE_SOURCE, README_SOURCE):
+    for source in (
+        Path(__file__).resolve(),
+        MODULE_SOURCE,
+        RECURRENCE_SOURCE,
+        RANDOMNESS_SOURCE,
+        README_SOURCE,
+        VERIFIER_SOURCE,
+    ):
         payload = source.read_bytes()
         target = artifact_path(
             output_root,
-            f"phase_calculator_comparison_source_{source.stem}",
+            f"phase_calculator_balanced_recurrence_source_{source.stem}",
             stamp,
             sha3_bytes(payload),
             source.suffix,
@@ -268,17 +140,23 @@ def snapshot_sources(output_root: Path, stamp: str) -> list[Path]:
 
 
 def write_start_record(
-    config: ComparisonConfig,
+    config: CalculatorRecurrenceConfig,
     output_root: Path,
     stamp: str,
     commit: str,
     hashes: dict[str, str],
+    seed_provenance: str,
 ) -> Path:
     record = {
-        "format": "phase_fourier_shared_positionwise_start.v1",
+        "format": "phase_calculator_balanced_recurrence_start.v1",
         "author": AUTHOR,
+        "status": "started",
         "experiment_config": asdict(config),
-        "seed_provenance": SEED_PROVENANCE,
+        "seed_roots": {
+            "training_initialization": config.training_root_seed_hex,
+            "evaluation_pairs": config.evaluation_root_seed_hex,
+        },
+        "seed_provenance": seed_provenance,
         "derived_seeds": {
             "matched_model_initialization": config.initialization_seed,
             "evaluation_operand_pairs": config.evaluation_seed,
@@ -289,7 +167,7 @@ def write_start_record(
     payload = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
     target = artifact_path(
         output_root,
-        "phase_fourier_shared_positionwise_start",
+        "phase_calculator_balanced_recurrence_start",
         stamp,
         sha3_bytes(payload),
         ".json",
@@ -299,30 +177,29 @@ def write_start_record(
 
 
 def write_checkpoint(
-    shared: PhaseFullAdderCircuit,
-    positionwise: PositionwisePhaseFullAdderCircuit,
-    config: ComparisonConfig,
+    models: dict[str, CalculatorCircuit],
+    config: CalculatorRecurrenceConfig,
     output_root: Path,
     stamp: str,
     commit: str,
     hashes: dict[str, str],
+    seed_provenance: str,
 ) -> Path:
     payload = {
-        "format": "phase_fourier_shared_positionwise_comparison.v1",
+        "format": "phase_calculator_balanced_recurrence_checkpoint.v1",
         "author": AUTHOR,
         "experiment_config": asdict(config),
-        "seed_provenance": SEED_PROVENANCE,
+        "seed_provenance": seed_provenance,
         "git_commit": commit,
         "source_hashes": hashes,
-        "shared_model_state": shared.state_dict(),
-        "positionwise_model_state": positionwise.state_dict(),
+        "model_states": {name: model.state_dict() for name, model in models.items()},
     }
     buffer = io.BytesIO()
     torch.save(payload, buffer)
     encoded = buffer.getvalue()
     target = artifact_path(
         output_root,
-        "phase_fourier_shared_positionwise_checkpoint",
+        "phase_calculator_balanced_recurrence_checkpoint",
         stamp,
         sha3_bytes(encoded),
         ".pt",
@@ -333,44 +210,34 @@ def write_checkpoint(
 
 def verify_checkpoint(
     path: Path,
-    config: ComparisonConfig,
+    config: CalculatorRecurrenceConfig,
     commit: str,
     hashes: dict[str, str],
+    seed_provenance: str,
 ) -> dict[str, object]:
     raw_payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(raw_payload, dict):
         raise TypeError("comparison checkpoint must contain a mapping")
     payload = cast(dict[str, object], raw_payload)
-    if payload.get("format") != "phase_fourier_shared_positionwise_comparison.v1":
+    if payload.get("format") != "phase_calculator_balanced_recurrence_checkpoint.v1":
         raise ValueError("comparison checkpoint format differs")
     if payload.get("author") != AUTHOR:
         raise ValueError("comparison checkpoint author differs")
     if payload.get("experiment_config") != asdict(config):
         raise ValueError("comparison checkpoint config differs")
-    if payload.get("seed_provenance") != SEED_PROVENANCE:
+    if payload.get("seed_provenance") != seed_provenance:
         raise ValueError("comparison checkpoint seed provenance differs")
     if payload.get("git_commit") != commit:
         raise ValueError("comparison checkpoint commit differs")
     if payload.get("source_hashes") != hashes:
         raise ValueError("comparison checkpoint source hashes differ")
-    shared_state = payload.get("shared_model_state")
-    positionwise_state = payload.get("positionwise_model_state")
-    if not isinstance(shared_state, dict) or not isinstance(positionwise_state, dict):
-        raise TypeError("comparison checkpoint model state is missing")
-    typed_shared_state = cast(dict[str, Tensor], shared_state)
-    typed_positionwise_state = cast(dict[str, Tensor], positionwise_state)
-    shared = PhaseFullAdderCircuit()
-    positionwise = PositionwisePhaseFullAdderCircuit(config.maximum_width)
-    shared.load_state_dict(typed_shared_state)
-    positionwise.load_state_dict(typed_positionwise_state)
+    loaded_counts = restricted_load_model_states(
+        payload.get("model_states"),
+        maximum_width=config.maximum_width,
+    )
     return {
         "restricted_load": "passed",
-        "shared_parameters": sum(
-            parameter.numel() for parameter in shared.parameters()
-        ),
-        "positionwise_parameters": sum(
-            parameter.numel() for parameter in positionwise.parameters()
-        ),
+        "parameter_counts": loaded_counts,
     }
 
 
@@ -379,13 +246,13 @@ def write_bundle(
     stamp: str,
     members: list[Path],
 ) -> Path:
-    temporary = output_root / ".phase_calculator_comparison_bundle.partial"
+    temporary = output_root / ".phase_calculator_balanced_bundle.partial"
     with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
         for member in members:
             archive.write(member, arcname=member.name)
     target = artifact_path(
         output_root,
-        "phase_fourier_shared_positionwise_bundle",
+        "phase_calculator_balanced_recurrence_bundle",
         stamp,
         sha3_file(temporary),
         ".zip",
@@ -394,25 +261,56 @@ def write_bundle(
     return target
 
 
+def timed_arm[T](name: str, operation: Callable[[], T]) -> tuple[T, float]:
+    print(json.dumps({"event": "arm_start", "arm": name}), flush=True)
+    start = time.perf_counter()
+    value = operation()
+    elapsed = time.perf_counter() - start
+    print(
+        json.dumps({"event": "arm_complete", "arm": name, "seconds": elapsed}),
+        flush=True,
+    )
+    return value, elapsed
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
+    parser.add_argument("--replay-roots", type=Path)
+    parser.add_argument("--steps", type=int, default=5_000)
+    parser.add_argument("--sampled-pairs", type=int, default=4_096)
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    output_root = DEFAULT_OUTPUT_ROOT.resolve()
+    output_root = cast(Path, args.output_root).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     commit = require_clean_tracked_worktree()
-    roots = fresh_named_seed_roots(("training", "evaluation"))
-    config = ComparisonConfig(
-        training_root_seed_hex=roots["training"],
-        evaluation_root_seed_hex=roots["evaluation"],
+    roots, seed_provenance = load_or_elect_roots(cast(Path | None, args.replay_roots))
+    config = CalculatorRecurrenceConfig(
+        training_root_seed_hex=roots["training_initialization"],
+        evaluation_root_seed_hex=roots["evaluation_pairs"],
+        steps=cast(int, args.steps),
+        sampled_pairs=cast(int, args.sampled_pairs),
     )
     hashes = source_hashes()
     stamp = timestamp()
-    start_record = write_start_record(config, output_root, stamp, commit, hashes)
+    start_record = write_start_record(
+        config,
+        output_root,
+        stamp,
+        commit,
+        hashes,
+        seed_provenance,
+    )
     print(
         json.dumps(
             {
                 "event": "start",
-                "seed_provenance": SEED_PROVENANCE,
+                "seed_provenance": seed_provenance,
                 "start_record": str(start_record),
             },
             sort_keys=True,
@@ -425,36 +323,109 @@ def main() -> None:
         seed=config.initialization_seed,
         training_widths=config.training_widths,
     )
-    shared, shared_losses = train_phase_adder_end_to_end(training)
-    positionwise, positionwise_losses = train_positionwise_phase_adder_end_to_end(
-        training,
+    initial_shared = PhaseFullAdderCircuit(seed=config.initialization_seed)
+    initial_prefix = PositionwisePhaseFullAdderCircuit(
+        config.maximum_width, seed=config.initialization_seed
+    )
+    initial_balanced_independent = PositionwisePhaseFullAdderCircuit(
+        config.maximum_width, seed=config.initialization_seed
+    )
+    initial_balanced_cloned = transport_shared_cell_to_positionwise(
+        initial_shared,
         maximum_width=config.maximum_width,
     )
-    samples = sampled_pairs(config)
+    (shared, shared_losses), shared_seconds = timed_arm(
+        "shared",
+        lambda: train_phase_adder_end_to_end(training),
+    )
+    (prefix, prefix_losses), prefix_seconds = timed_arm(
+        "prefix_unshared",
+        lambda: train_positionwise_phase_adder_end_to_end(
+            training,
+            maximum_width=config.maximum_width,
+        ),
+    )
+    (
+        (balanced_independent, balanced_independent_losses),
+        balanced_independent_seconds,
+    ) = timed_arm(
+        "balanced_independent",
+        lambda: train_balanced_positionwise_phase_adder_end_to_end(
+            training,
+            maximum_width=config.maximum_width,
+            clone_shared_initialization=False,
+        ),
+    )
+    (balanced_cloned, balanced_cloned_losses), balanced_cloned_seconds = timed_arm(
+        "balanced_cloned",
+        lambda: train_balanced_positionwise_phase_adder_end_to_end(
+            training,
+            maximum_width=config.maximum_width,
+            clone_shared_initialization=True,
+        ),
+    )
+    transported = transport_shared_cell_to_positionwise(
+        shared,
+        maximum_width=config.maximum_width,
+    )
+    models: dict[str, CalculatorCircuit] = {
+        "shared": shared,
+        "prefix_unshared": prefix,
+        "balanced_independent": balanced_independent,
+        "balanced_cloned": balanced_cloned,
+        "transported_shared": transported,
+    }
+    initials: dict[str, CalculatorCircuit | None] = {
+        "shared": initial_shared,
+        "prefix_unshared": initial_prefix,
+        "balanced_independent": initial_balanced_independent,
+        "balanced_cloned": initial_balanced_cloned,
+        "transported_shared": None,
+    }
+    samples = sampled_operand_pairs(config)
     evaluation = {
-        "shared": evaluate(shared, config, samples),
-        "positionwise": evaluate(positionwise, config, samples),
+        name: {
+            **evaluate_circuit(model, config, samples),
+            "coefficients": coefficient_metrics(model, initials[name]),
+        }
+        for name, model in models.items()
     }
     checkpoint = write_checkpoint(
-        shared,
-        positionwise,
+        models,
         config,
         output_root,
         stamp,
         commit,
         hashes,
+        seed_provenance,
     )
     checkpoint_verification = verify_checkpoint(
         checkpoint,
         config,
         commit,
         hashes,
+        seed_provenance,
     )
-    result = {
-        "format": "phase_fourier_shared_positionwise_result.v1",
+    panel_pairs = {str(width): (1 << width) ** 2 for width in config.training_widths}
+    unique_targets_per_step = sum(panel_pairs.values())
+    shared_local_applications = sum(
+        width * panel_pairs[str(width)] for width in config.training_widths
+    )
+    prefix_local_applications = [
+        sum(
+            panel_pairs[str(width)]
+            for width in config.training_widths
+            if width > position
+        )
+        for position in range(config.maximum_width)
+    ]
+    result: dict[str, object] = {
+        "format": "phase_calculator_balanced_recurrence_result.v1",
         "author": AUTHOR,
+        "status": "complete",
         "experiment_config": asdict(config),
-        "seed_provenance": SEED_PROVENANCE,
+        "seed_provenance": seed_provenance,
+        "seed_roots": roots,
         "derived_seeds": {
             "matched_model_initialization": config.initialization_seed,
             "evaluation_operand_pairs": config.evaluation_seed,
@@ -464,46 +435,108 @@ def main() -> None:
         "source_hashes": hashes,
         "comparison_law": {
             "shared": "one 2x8 Walsh coefficient cell reused at every bit",
-            "positionwise": "one independent 2x8 Walsh coefficient cell per bit",
-            "matched": [
-                "whole-addition training panels",
-                "latent scalar carry and two outputs per bit",
-                "Adam optimizer, learning rate, steps, and initialization seed",
-                "evaluation operand pairs and threshold decoder",
+            "prefix_unshared": (
+                "old independent bank with only prefix positions exposed"
+            ),
+            "balanced_independent": (
+                "independent cells cyclically rotated through every logical role"
+            ),
+            "balanced_cloned": (
+                "same cyclic exposure with every cell cloned from shared initialization"
+            ),
+            "transported_shared": (
+                "learned shared coefficients copied into untied inference storage"
+            ),
+            "fixed_across_trained_arms": [
+                "complete whole-addition panels at widths 2, 3, and 4",
+                "latent scalar carry and two outputs per logical bit",
+                "Adam optimizer, learning rate, steps, and initialization root",
+                "evaluation operands and threshold decoder",
             ],
-            "intentional_difference": "coefficient tying and resulting parameter count",
         },
         "parameter_counts": {
-            "shared": sum(parameter.numel() for parameter in shared.parameters()),
-            "positionwise": sum(
-                parameter.numel() for parameter in positionwise.parameters()
-            ),
+            name: sum(parameter.numel() for parameter in model.parameters())
+            for name, model in models.items()
         },
         "training_exposure": {
-            "panels_per_step": {
-                str(width): (1 << width) ** 2 for width in config.training_widths
-            },
-            "bit_positions_per_step": sum(config.training_widths),
-            "positionwise_panel_uses_per_step": [
+            "unique_whole_addition_targets_per_step": unique_targets_per_step,
+            "panels_per_step": panel_pairs,
+            "shared_local_cell_applications_per_step": shared_local_applications,
+            "prefix_local_cell_applications_by_position_per_step": (
+                prefix_local_applications
+            ),
+            "prefix_logical_role_uses_by_position_per_step": [
                 sum(width > position for width in config.training_widths)
                 for position in range(config.maximum_width)
             ],
+            "cyclic_logical_role_counts_by_position_per_step": (
+                cyclic_role_exposure_counts(
+                    config.training_widths,
+                    maximum_width=config.maximum_width,
+                ).tolist()
+            ),
+            "cyclic_local_cell_applications_per_position_per_step": (
+                shared_local_applications
+            ),
+            "whole_target_queries_per_step": {
+                "shared": unique_targets_per_step,
+                "prefix_unshared": unique_targets_per_step,
+                "balanced_independent": (
+                    unique_targets_per_step * config.maximum_width
+                ),
+                "balanced_cloned": (unique_targets_per_step * config.maximum_width),
+            },
+            "teacher_input_triples": teacher_input_triple_counts(
+                config.training_widths,
+                maximum_width=config.maximum_width,
+            ),
         },
         "training": {
             "shared_loss": shared_losses,
-            "positionwise_loss": positionwise_losses,
+            "prefix_unshared_loss": prefix_losses,
+            "balanced_independent_loss": balanced_independent_losses,
+            "balanced_cloned_loss": balanced_cloned_losses,
+            "optimizer_steps_per_trained_arm": config.steps,
+            "wall_seconds": {
+                "shared": shared_seconds,
+                "prefix_unshared": prefix_seconds,
+                "balanced_independent": balanced_independent_seconds,
+                "balanced_cloned": balanced_cloned_seconds,
+            },
+        },
+        "executable_law_checks": {
+            "balanced_cloned_to_shared_coefficient_max_abs": float(
+                torch.max(
+                    torch.abs(
+                        balanced_cloned.coefficients
+                        - shared.coefficients.expand(config.maximum_width, -1, -1)
+                    )
+                )
+            ),
+            "transported_to_shared_coefficient_max_abs": float(
+                torch.max(
+                    torch.abs(
+                        transported.coefficients
+                        - shared.coefficients.expand(config.maximum_width, -1, -1)
+                    )
+                )
+            ),
         },
         "evaluation": evaluation,
-        "checkpoint": str(checkpoint),
-        "checkpoint_sha3_256": sha3_file(checkpoint),
-        "checkpoint_verification": checkpoint_verification,
-        "start_record": str(start_record),
-        "start_record_sha3_256": sha3_file(start_record),
+        "checkpoint": {
+            "filename": checkpoint.name,
+            "sha3_256": sha3_file(checkpoint),
+            **checkpoint_verification,
+        },
+        "start_record": {
+            "filename": start_record.name,
+            "sha3_256": sha3_file(start_record),
+        },
     }
     result_payload = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
     result_path = artifact_path(
         output_root,
-        "phase_fourier_shared_positionwise_result",
+        "phase_calculator_balanced_recurrence_result",
         stamp,
         sha3_bytes(result_payload),
         ".json",
@@ -520,7 +553,6 @@ def main() -> None:
             {
                 "bundle": str(bundle),
                 "checkpoint": str(checkpoint),
-                "evaluation": evaluation,
                 "result": str(result_path),
             },
             sort_keys=True,

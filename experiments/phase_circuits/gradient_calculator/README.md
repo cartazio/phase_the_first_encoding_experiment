@@ -41,21 +41,32 @@ the complete local truth table, exhaustive eight-bit addition, and sampled
 width extrapolation.  The ZIP contains content-addressed source snapshots,
 checkpoint, and result JSON.
 
-Run the matched topology control from a clean committed worktree:
+Run the corrected recurrence controls from a clean committed worktree:
 
 ```powershell
 uv run --active --no-sync python experiments\phase_circuits\gradient_calculator\compare_shared_positionwise.py
 ```
 
-This trains the shared recurrent cell and an independent cell per bit position
-on identical whole-addition panels at widths two through four. Both arms use
-the same latent scalar carry, two outputs per bit, optimizer configuration,
-initialization seed, and evaluation pairs. Their intentional difference is
-coefficient tying and therefore parameter count; results report trained-width
-fit separately from unseen-position generalization.
+The runner preserves the old prefix-only independent bank as a missing-exposure
+diagnostic. Its main control cyclically places every width-two, -three, and
+-four logical ripple at every physical offset. Consequently every independent
+cell receives the same `[3, 3, 2, 1]` logical-role exposure and the same local
+input-triple distribution that the shared cell pools. The cyclic loss is scaled
+so cloned independent cells receive the same per-cell gradient as the shared
+table. Independent initialization tests separate convergence; cloned
+initialization is an executable gradient-law check; copying the learned shared
+table into untied storage separates inference reuse from training-time tying.
+
+Results report hard sums and continuous signed-output error, margins and error
+by output position, complete local truth tables, coefficient error and movement,
+cell dispersion, target queries, local cell applications, mutable parameters,
+optimizer steps, and wall time. Fixed-depth evaluation uses common operands for
+every arm.
 
 Every new comparison execution elects separate fresh 256-bit OS-CSPRNG roots
-for matched training/initialization and evaluation operands. Both roots, their
+for matched training initialization and evaluation operands. Both roots, their
 named derived seeds, and entropy provenance are written to a durable start
 record before training and repeated in the result and checkpoint; source
-contains no default experiment root.
+contains no default experiment root. `--replay-roots RESULT.json` explicitly
+replays either the historical single-root artifact or a corrected two-root run;
+replay is never the default.
