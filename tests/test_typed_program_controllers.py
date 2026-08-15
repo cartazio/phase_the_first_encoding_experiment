@@ -116,9 +116,135 @@ def test_random_controller_preserves_sparse_allocation_and_event_accounting() ->
     assert len(result.model.support) == 6
     assert len(result.events) == 2
     assert result.optimizer_steps == 4
+    assert result.attempted_optimizer_steps == 6
+    assert result.branch_optimizer_steps == 4
+    assert result.candidate_branch_trials == 2
+    assert result.training_target_exposures == 30
+    assert result.retained_training_target_exposures == 20
+    assert result.admission_target_queries == 30
     assert result.selector_probes == 0
+    assert result.birth_vjp_evaluations == 0
+    assert result.deletion_interventions == 0
+    assert result.probe_target_queries == 0
     assert all(event.birth_score is None for event in result.events)
     assert all(event.deletion_loss_delta is None for event in result.events)
+
+
+def test_rejected_swap_retains_equally_trained_incumbent_branch() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=5),
+    )
+    rejected = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=1,
+            probation_steps=1,
+            final_steps=1,
+            event_count=1,
+            minimum_improvement=1.0e9,
+        ),
+        policy="random_birth_death",
+    )
+    uninterrupted = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=2,
+            probation_steps=0,
+            final_steps=1,
+            event_count=0,
+        ),
+        policy="random_birth_death",
+    )
+
+    assert rejected.events[0].accepted is False
+    assert rejected.model.support == uninterrupted.model.support
+    torch.testing.assert_close(
+        rejected.model.atom_parameters,
+        uninterrupted.model.atom_parameters,
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_random_controller_does_not_repeat_rejected_swap() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
+    )
+    result = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=1,
+            probation_steps=1,
+            final_steps=1,
+            event_count=12,
+            minimum_improvement=1.0e9,
+        ),
+        policy="random_birth_death",
+    )
+    pairs = tuple(
+        (event.retired_atom_id, event.proposed_atom_id)
+        for event in result.events
+    )
+
+    assert len(set(pairs)) == len(pairs)
+
+
+def test_exhaustive_swap_diagnostic_ranks_selector_against_every_one_swap() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=2),
+    )
+    result = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=1,
+            probation_steps=1,
+            final_steps=1,
+            event_count=1,
+            exhaustive_swap_diagnostics=True,
+        ),
+        policy="typed_cml",
+    )
+    event = result.events[0]
+    legal_one_swaps = len(dictionary.legal_atoms) - len(dictionary.family_names)
+
+    assert result.candidate_branch_trials == legal_one_swaps
+    assert event.diagnostic_candidate_trials == legal_one_swaps - 1
+    assert event.selected_candidate_rank is not None
+    assert 1 <= event.selected_candidate_rank <= legal_one_swaps
+    assert event.oracle_retired_atom_id is not None
+    assert event.oracle_proposed_atom_id is not None
+    assert event.oracle_paired_improvement is not None
+    assert event.oracle_paired_improvement >= event.paired_improvement
 
 
 def test_typed_controller_records_separate_finite_retirement_and_birth_evidence() -> None:
@@ -150,6 +276,12 @@ def test_typed_controller_records_separate_finite_retirement_and_birth_evidence(
     assert math.isfinite(event.birth_score)
     assert math.isfinite(event.deletion_loss_delta)
     assert 1 <= event.selector_probes <= 15
+    assert event.paired_improvement == (
+        event.incumbent_validation_loss_after - event.validation_loss_after
+    )
+    assert result.birth_vjp_evaluations == event.selector_probes * 3
+    assert result.deletion_interventions == 6
+    assert result.probe_target_queries == result.birth_vjp_evaluations + 18
 
 
 def test_dense_group_shrinkage_and_mlp_fit_share_endpoint_contract() -> None:

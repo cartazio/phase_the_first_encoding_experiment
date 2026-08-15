@@ -104,6 +104,7 @@ class ExploratoryConfig:
     sparse_probation_steps: int = 40
     sparse_final_steps: int = 80
     sparse_events: int = 8
+    exhaustive_swap_diagnostics: bool = True
     scalar_collection_steps: int = 20
     learning_rate: float = 2.0e-2
     group_shrinkage: float = 1.0e-3
@@ -298,7 +299,7 @@ def checkpoint_bytes(
     mlp: MatchedRecurrentMLP,
 ) -> bytes:
     payload = {
-        "format": "typed_six_of_64_checkpoint.v1",
+        "format": "typed_six_of_64_corrected_checkpoint.v1",
         "author": AUTHOR,
         "config": asdict(config),
         "seed_roots": roots,
@@ -327,7 +328,7 @@ def verify_checkpoint(path: Path, commit: str) -> dict[str, object]:
     if not isinstance(loaded, dict):
         raise TypeError("restricted checkpoint root must be a dictionary")
     typed = cast(dict[str, object], loaded)
-    if typed.get("format") != "typed_six_of_64_checkpoint.v1":
+    if typed.get("format") != "typed_six_of_64_corrected_checkpoint.v1":
         raise ValueError("restricted checkpoint format mismatch")
     if typed.get("git_commit") != commit:
         raise ValueError("restricted checkpoint commit mismatch")
@@ -363,7 +364,7 @@ def write_bundle(
             archive.write(member, arcname=arcname)
     target = artifact_path(
         output_root,
-        "typed_six_of_64_exploratory_bundle",
+        "typed_six_of_64_corrected_bundle",
         stamp,
         sha3_file(temporary),
         ".zip",
@@ -403,7 +404,7 @@ def main() -> None:
     hashes = source_hashes()
     stamp = timestamp()
     start_record_value = {
-        "format": "typed_six_of_64_start.v1",
+        "format": "typed_six_of_64_corrected_start.v1",
         "author": AUTHOR,
         "status": "started",
         "timestamp_nyc": stamp,
@@ -416,7 +417,7 @@ def main() -> None:
         "runtime": runtime_record(),
     }
     start_record = write_json_artifact(
-        output_root, "typed_six_of_64_start", stamp, start_record_value
+        output_root, "typed_six_of_64_corrected_start", stamp, start_record_value
     )
     print(
         json.dumps(
@@ -436,7 +437,7 @@ def main() -> None:
             noise_standard_deviation=config.training_noise_standard_deviation,
         ),
     )
-    validation = generate_recovery_dataset(
+    admission = generate_recovery_dataset(
         dictionary,
         RecoveryDatasetConfig(
             roots["validation_data"],
@@ -452,6 +453,14 @@ def main() -> None:
             maximum_depth=config.training_maximum_depth,
         ),
     )
+    untouched_test = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(
+            roots["diagnostics"],
+            sample_count=config.validation_samples,
+            maximum_depth=config.training_maximum_depth,
+        ),
+    )
     depth_64 = fixed_depth_dataset(
         dictionary,
         dataset_root_seed_hex=roots["evaluation_data"],
@@ -460,7 +469,7 @@ def main() -> None:
     )
     depth_128 = fixed_depth_dataset(
         dictionary,
-        dataset_root_seed_hex=roots["diagnostics"],
+        dataset_root_seed_hex=roots["evaluation_data"],
         sample_count=config.evaluation_samples,
         depth=128,
     )
@@ -479,6 +488,7 @@ def main() -> None:
         final_steps=config.sparse_final_steps,
         event_count=config.sparse_events,
         learning_rate=config.learning_rate,
+        exhaustive_swap_diagnostics=config.exhaustive_swap_diagnostics,
     )
     scalar_config = ScalarCMLConfig(
         initial_steps=config.sparse_initial_steps,
@@ -508,7 +518,7 @@ def main() -> None:
         return run_typed_controller(
             dictionary,
             training,
-            validation,
+            admission,
             probe,
             training_root_seed_hex=roots["training_initialization"],
             support_root_seed_hex=roots["initial_support"],
@@ -521,7 +531,7 @@ def main() -> None:
         return run_typed_controller(
             dictionary,
             training,
-            validation,
+            admission,
             probe,
             training_root_seed_hex=roots["training_initialization"],
             support_root_seed_hex=roots["initial_support"],
@@ -581,7 +591,9 @@ def main() -> None:
     }
     evaluations: dict[str, object] = {
         name: {
-            "validation_depth_1_to_8": endpoint_metrics(model, validation),
+            "untouched_test_depth_1_to_8": endpoint_metrics(
+                model, untouched_test
+            ),
             "fixed_depth_64": endpoint_metrics(model, depth_64),
             "fixed_depth_128": endpoint_metrics(model, depth_128),
         }
@@ -620,7 +632,7 @@ def main() -> None:
     )
     checkpoint = artifact_path(
         output_root,
-        "typed_six_of_64_exploratory_checkpoint",
+        "typed_six_of_64_corrected_checkpoint",
         stamp,
         sha3_bytes(checkpoint_payload),
         ".pt",
@@ -628,7 +640,7 @@ def main() -> None:
     atomic_write(checkpoint, checkpoint_payload)
     checkpoint_verification = verify_checkpoint(checkpoint, commit)
     result_value: dict[str, object] = {
-        "format": "typed_six_of_64_exploratory_result.v1",
+        "format": "typed_six_of_64_corrected_result.v1",
         "author": AUTHOR,
         "status": "complete",
         "timestamp_nyc": stamp,
@@ -655,7 +667,18 @@ def main() -> None:
                 "initial_support": typed_result.initial_support,
                 "final_support": typed_result.model.support,
                 "optimizer_steps": typed_result.optimizer_steps,
+                "attempted_optimizer_steps": typed_result.attempted_optimizer_steps,
+                "branch_optimizer_steps": typed_result.branch_optimizer_steps,
+                "candidate_branch_trials": typed_result.candidate_branch_trials,
                 "selector_probes": typed_result.selector_probes,
+                "birth_vjp_evaluations": typed_result.birth_vjp_evaluations,
+                "deletion_interventions": typed_result.deletion_interventions,
+                "probe_target_queries": typed_result.probe_target_queries,
+                "admission_target_queries": typed_result.admission_target_queries,
+                "training_target_exposures": typed_result.training_target_exposures,
+                "retained_training_target_exposures": (
+                    typed_result.retained_training_target_exposures
+                ),
                 "accepted_events": typed_result.accepted_events,
                 "events": [asdict(event) for event in typed_result.events],
             },
@@ -663,7 +686,18 @@ def main() -> None:
                 "initial_support": random_result.initial_support,
                 "final_support": random_result.model.support,
                 "optimizer_steps": random_result.optimizer_steps,
+                "attempted_optimizer_steps": random_result.attempted_optimizer_steps,
+                "branch_optimizer_steps": random_result.branch_optimizer_steps,
+                "candidate_branch_trials": random_result.candidate_branch_trials,
                 "selector_probes": random_result.selector_probes,
+                "birth_vjp_evaluations": random_result.birth_vjp_evaluations,
+                "deletion_interventions": random_result.deletion_interventions,
+                "probe_target_queries": random_result.probe_target_queries,
+                "admission_target_queries": random_result.admission_target_queries,
+                "training_target_exposures": random_result.training_target_exposures,
+                "retained_training_target_exposures": (
+                    random_result.retained_training_target_exposures
+                ),
                 "accepted_events": random_result.accepted_events,
                 "events": [asdict(event) for event in random_result.events],
             },
@@ -696,7 +730,7 @@ def main() -> None:
     }
     result_path = write_json_artifact(
         output_root,
-        "typed_six_of_64_exploratory_result",
+        "typed_six_of_64_corrected_result",
         stamp,
         result_value,
     )

@@ -138,7 +138,11 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
         start_members = tuple(
             name
             for name in names
-            if "typed_six_of_64_start_v1_" in name and name.endswith(".json")
+            if (
+                "typed_six_of_64_start_v1_" in name
+                or "typed_six_of_64_corrected_start_v1_" in name
+            )
+            and name.endswith(".json")
         )
         if len(start_members) != 1:
             raise ValueError("bundle must contain exactly one start record")

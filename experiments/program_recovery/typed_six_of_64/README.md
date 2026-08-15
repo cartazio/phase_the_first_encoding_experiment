@@ -10,11 +10,21 @@ signature sentinels remain outside the legal dictionary and diagnose untyped
 scalar selection.
 
 The physical typed implementation is paired-real float64. A same-budget native
-complex parameter view separately proves representation parity. The exploratory
-runner trains only on noisy endpoints at depths one through eight and evaluates
-clean endpoints through fixed depths 64 and 128. It reports normalized error as
-well as raw MSE because a contractive teacher makes raw long-depth errors alone
-misleading.
+complex parameter view separately proves representation parity. The corrected
+runner trains only on noisy endpoints at depths one through eight. Sparse swap
+admission uses a separate clean panel; reported depth-one-through-eight results
+use an untouched test panel. Fixed-depth 64 and 128 evaluations reuse the same
+initial-state panel so depth growth is paired. Normalized error accompanies raw
+MSE because a contractive teacher makes raw long-depth errors alone misleading.
+
+Every sparse event forks identical model and Adam state into incumbent and
+candidate branches. Both branches receive the same training dataset and number
+of updates. A rejected swap retains the trained incumbent branch; an accepted
+swap retains the trained candidate branch. Birth gradients are evaluated in
+the one-for-one replacement context, and typed and random controllers both
+remember rejected swaps. Results distinguish retained updates from total
+branch updates and count candidate blocks, per-example birth VJPs, deletion
+interventions, target queries, and target exposures.
 
 Every new execution elects and logs distinct 256-bit OS-CSPRNG roots for the
 dictionary, training/validation/probe/evaluation data, model initialization,

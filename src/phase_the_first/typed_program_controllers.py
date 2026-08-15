@@ -42,6 +42,7 @@ class SparseFitConfig:
     event_count: int = 12
     learning_rate: float = 2.0e-2
     minimum_improvement: float = 0.0
+    exhaustive_swap_diagnostics: bool = False
 
     def __post_init__(self) -> None:
         if min(
@@ -66,7 +67,14 @@ class ControllerEvent:
     deletion_loss_delta: float | None
     selector_probes: int
     validation_loss_before: float
+    incumbent_validation_loss_after: float
     validation_loss_after: float
+    paired_improvement: float
+    diagnostic_candidate_trials: int
+    selected_candidate_rank: int | None
+    oracle_retired_atom_id: int | None
+    oracle_proposed_atom_id: int | None
+    oracle_paired_improvement: float | None
     accepted: bool
 
 
@@ -78,6 +86,15 @@ class TypedControllerResult:
     events: tuple[ControllerEvent, ...]
     optimizer_steps: int
     selector_probes: int
+    attempted_optimizer_steps: int
+    branch_optimizer_steps: int
+    candidate_branch_trials: int
+    birth_vjp_evaluations: int
+    deletion_interventions: int
+    probe_target_queries: int
+    admission_target_queries: int
+    training_target_exposures: int
+    retained_training_target_exposures: int
 
     @property
     def accepted_events(self) -> int:
@@ -256,7 +273,7 @@ def _slots_with_candidate(
     for index, atom_id in enumerate(model.support):
         active = (atom_id, model.atom_parameters[index].detach())
         if index == family_index:
-            slots.append((active, (candidate_atom_id, candidate_block)))
+            slots.append(((candidate_atom_id, candidate_block),))
         else:
             slots.append((active,))
     return tuple(slots)
@@ -269,7 +286,7 @@ def zero_gate_birth_score(
     family_index: int,
     candidate_atom_id: int,
 ) -> float:
-    """RMS per-example gradient norm for one dormant coherent atom block."""
+    """RMS candidate-block gradient in the actual one-for-one swap context."""
     squared_norms: list[Tensor] = []
     for sample_index in range(dataset.initial.shape[0]):
         candidate_block = torch.zeros(2, dtype=torch.float64, requires_grad=True)
@@ -368,16 +385,38 @@ def _evidence_proposal(
 def _random_proposal(
     model: HardTypedWord,
     generator: torch.Generator,
+    rejected: set[tuple[int, int]],
 ) -> tuple[int, int]:
-    family_index = int(torch.randint(len(model.support), (), generator=generator))
-    family = model.dictionary.family_names[family_index]
     candidates = tuple(
-        atom.atom_id
+        (family_index, atom.atom_id)
+        for family_index, family in enumerate(model.dictionary.family_names)
+        for atom in model.dictionary.legal_atoms_in_family(family)
+        if atom.atom_id != model.support[family_index]
+        and (model.support[family_index], atom.atom_id) not in rejected
+    )
+    if not candidates:
+        raise RuntimeError("random controller exhausted all legal replacement proposals")
+    candidate_index = int(torch.randint(len(candidates), (), generator=generator))
+    return candidates[candidate_index]
+
+
+def _clone_training_branch(
+    model: HardTypedWord,
+    optimizer: torch.optim.Adam,
+) -> tuple[HardTypedWord, torch.optim.Adam]:
+    branch_model = copy.deepcopy(model)
+    branch_optimizer = torch.optim.Adam(branch_model.parameters())
+    branch_optimizer.load_state_dict(copy.deepcopy(optimizer.state_dict()))
+    return branch_model, branch_optimizer
+
+
+def _one_swap_candidates(model: HardTypedWord) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        (family_index, atom.atom_id)
+        for family_index, family in enumerate(model.dictionary.family_names)
         for atom in model.dictionary.legal_atoms_in_family(family)
         if atom.atom_id != model.support[family_index]
     )
-    candidate_index = int(torch.randint(len(candidates), (), generator=generator))
-    return family_index, candidates[candidate_index]
 
 
 def run_typed_controller(
@@ -410,6 +449,7 @@ def run_typed_controller(
     events: list[ControllerEvent] = []
     rejected: set[tuple[int, int]] = set()
     selector_probes = 0
+    candidate_branch_trials = 0
     random_generator = torch.Generator(device="cpu").manual_seed(
         derive_seed(controller_root_seed_hex, "random-controller-proposals")
     )
@@ -419,35 +459,83 @@ def run_typed_controller(
                 model, probe_dataset, rejected
             )
         else:
-            family_index, candidate = _random_proposal(model, random_generator)
+            family_index, candidate = _random_proposal(
+                model, random_generator, rejected
+            )
             birth = None
             deletion_delta = None
             probes = 0
         selector_probes += probes
         retired = model.support[family_index]
+        support_before_event = model.support
         before = _loss_value(model, validation_dataset)
-        parameter_snapshot = model.atom_parameters.detach().clone()
-        support_snapshot = model.support
-        optimizer_snapshot = copy.deepcopy(optimizer.state_dict())
-        _replace_atom(
-            model,
-            optimizer,
-            family_index=family_index,
-            atom_id=candidate,
+        incumbent_model, incumbent_optimizer = _clone_training_branch(
+            model, optimizer
         )
         _fit_steps(
-            model,
+            incumbent_model,
             training_dataset,
-            optimizer,
+            incumbent_optimizer,
             steps=config.probation_steps,
         )
-        after = _loss_value(model, validation_dataset)
-        accepted = after + config.minimum_improvement < before
-        if not accepted:
-            model.support = support_snapshot
-            with torch.no_grad():
-                model.atom_parameters.copy_(parameter_snapshot)
-            optimizer.load_state_dict(optimizer_snapshot)
+        incumbent_after = _loss_value(incumbent_model, validation_dataset)
+        trial_candidates = (
+            _one_swap_candidates(model)
+            if config.exhaustive_swap_diagnostics
+            else ((family_index, candidate),)
+        )
+        candidate_branch_trials += len(trial_candidates)
+        trials: list[
+            tuple[
+                float,
+                int,
+                int,
+                HardTypedWord,
+                torch.optim.Adam,
+            ]
+        ] = []
+        for trial_family_index, trial_candidate in trial_candidates:
+            trial_model, trial_optimizer = _clone_training_branch(
+                model, optimizer
+            )
+            _replace_atom(
+                trial_model,
+                trial_optimizer,
+                family_index=trial_family_index,
+                atom_id=trial_candidate,
+            )
+            _fit_steps(
+                trial_model,
+                training_dataset,
+                trial_optimizer,
+                steps=config.probation_steps,
+            )
+            trials.append(
+                (
+                    _loss_value(trial_model, validation_dataset),
+                    trial_family_index,
+                    trial_candidate,
+                    trial_model,
+                    trial_optimizer,
+                )
+            )
+        ordered_trials = sorted(
+            trials, key=lambda trial: (trial[0], trial[1], trial[2])
+        )
+        selected_rank, selected_trial = next(
+            (rank, trial)
+            for rank, trial in enumerate(ordered_trials, start=1)
+            if trial[1:3] == (family_index, candidate)
+        )
+        candidate_after = selected_trial[0]
+        candidate_model = selected_trial[3]
+        candidate_optimizer = selected_trial[4]
+        paired_improvement = incumbent_after - candidate_after
+        accepted = paired_improvement > config.minimum_improvement
+        if accepted:
+            model, optimizer = candidate_model, candidate_optimizer
+        else:
+            model, optimizer = incumbent_model, incumbent_optimizer
             rejected.add((retired, candidate))
         events.append(
             ControllerEvent(
@@ -458,23 +546,77 @@ def run_typed_controller(
                 deletion_loss_delta=deletion_delta,
                 selector_probes=probes,
                 validation_loss_before=before,
-                validation_loss_after=after,
+                incumbent_validation_loss_after=incumbent_after,
+                validation_loss_after=candidate_after,
+                paired_improvement=paired_improvement,
+                diagnostic_candidate_trials=(
+                    len(trial_candidates) - 1
+                    if config.exhaustive_swap_diagnostics
+                    else 0
+                ),
+                selected_candidate_rank=(
+                    selected_rank if config.exhaustive_swap_diagnostics else None
+                ),
+                oracle_retired_atom_id=(
+                    support_before_event[ordered_trials[0][1]]
+                    if config.exhaustive_swap_diagnostics
+                    else None
+                ),
+                oracle_proposed_atom_id=(
+                    ordered_trials[0][2]
+                    if config.exhaustive_swap_diagnostics
+                    else None
+                ),
+                oracle_paired_improvement=(
+                    incumbent_after - ordered_trials[0][0]
+                    if config.exhaustive_swap_diagnostics
+                    else None
+                ),
                 accepted=accepted,
             )
         )
     _fit_steps(model, training_dataset, optimizer, steps=config.final_steps)
-    optimizer_steps = (
+    retained_optimizer_steps = (
         config.initial_steps
         + config.event_count * config.probation_steps
         + config.final_steps
     )
+    branch_optimizer_steps = (
+        config.event_count + candidate_branch_trials
+    ) * config.probation_steps
+    attempted_optimizer_steps = (
+        config.initial_steps + branch_optimizer_steps + config.final_steps
+    )
+    probe_samples = int(probe_dataset.initial.shape[0])
+    admission_samples = int(validation_dataset.initial.shape[0])
+    training_samples = int(training_dataset.initial.shape[0])
+    deletion_interventions = (
+        len(model.support) * config.event_count if policy == "typed_cml" else 0
+    )
+    birth_vjp_evaluations = selector_probes * probe_samples
     return TypedControllerResult(
         policy=policy,
         model=model,
         initial_support=initial_support,
         events=tuple(events),
-        optimizer_steps=optimizer_steps,
+        optimizer_steps=retained_optimizer_steps,
         selector_probes=selector_probes,
+        attempted_optimizer_steps=attempted_optimizer_steps,
+        branch_optimizer_steps=branch_optimizer_steps,
+        candidate_branch_trials=candidate_branch_trials,
+        birth_vjp_evaluations=birth_vjp_evaluations,
+        deletion_interventions=deletion_interventions,
+        probe_target_queries=(
+            birth_vjp_evaluations + deletion_interventions * probe_samples
+        ),
+        admission_target_queries=(
+            (2 * config.event_count + candidate_branch_trials)
+            * admission_samples
+        ),
+        training_target_exposures=attempted_optimizer_steps * training_samples,
+        retained_training_target_exposures=(
+            retained_optimizer_steps * training_samples
+        ),
     )
 
 
