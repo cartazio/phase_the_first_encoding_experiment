@@ -15,7 +15,10 @@ This file adapts the general hygiene and reboot protocol from Carter's
 Before doing substantive work in this repository, an automated agent must:
 
 1. Read this file completely.
-2. Load and apply the environment-provided critical-reading discipline.
+2. Read [`writing_requirements.md`](writing_requirements.md) completely and use
+   its document-level meaning requirements for prose, identifiers, schemas,
+   tests, logs, and result summaries.
+3. Load and apply the environment-provided critical-reading discipline.
 
 If the critical-reading discipline cannot be loaded, the agent must stop before
 analyzing or modifying repository state and report the missing capability to
