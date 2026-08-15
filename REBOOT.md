@@ -8,6 +8,15 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Carter moved item 3 ahead of item 4
+
+Start with the latent-carry calculator redo and get its mechanism attribution
+right, then run the distinct factored complex Fourier and exact GF257 NTT
+recurrence tests. The tested item-4 equal-training branch instrument is dormant
+implementation work: preserve it in Git, but do not execute or tune it until
+item 3 has been redesigned, run on recorded and fresh roots, and explained to
+Carter.
+
 ## 2026-08-14 — Item 3 interpretation reopened for new instances
 
 The shared-positionwise calculator artifact remains byte-valid and its outputs

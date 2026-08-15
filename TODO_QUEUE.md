@@ -44,7 +44,9 @@ packet law.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Shared-versus-unshared Fourier calculator — ACTIVE
+## 3. Recurrence and factorization tests — ACTIVE
+
+### 3a. Shared-versus-unshared latent-carry calculator
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
@@ -55,7 +57,33 @@ packet law.
 - [ ] Run multiple new root instances.
 - [ ] Explain mechanisms and mismatches to Carter before revising conclusions.
 
-## 4. Typed six-of-64 program recovery — ACTIVE
+### 3b. Factored complex Fourier transform
+
+- [ ] Specify a radix-2 butterfly recurrence independently of the calculator.
+- [ ] Keep analytic versus learned twiddle schedules, complex versus paired-real
+      storage, and shared versus stage-specific cells as separate axes.
+- [ ] Train on declared small transform lengths and execute additional stages at
+      unseen lengths.
+- [ ] Add exposure-balanced, transported-cell, and unshared-stage controls.
+- [ ] Check direct-transform agreement, inverse, Parseval, convolution, and
+      stagewise error growth.
+- [ ] Run recorded-root comparisons when available and multiple fresh roots.
+
+### 3c. Exact radix-2 GF257 NTT
+
+- [ ] Implement an exact CPU reference through length 256 before any CUDA work.
+- [ ] Verify primitive-root, stage-factorization, exact inverse, and convolution
+      laws externally against direct definitions.
+- [ ] Mirror the shared, transported, and stage-specific recurrence controls
+      without importing floating-point error into the conclusion.
+- [ ] Run multiple fresh-root learned instances when learning is present.
+- [ ] Keep graph-law evidence separate from item 5 hardware feasibility.
+
+Current execution order is item 3 through Carter review, then item 4. The
+corrected item-4 instrument may be preserved in Git but must not be executed or
+tuned while item 3 is active.
+
+## 4. Typed six-of-64 program recovery — PAUSED AFTER INSTRUMENTATION
 
 - [x] Specify 64 legal typed atoms and a six-atom teacher word.
 - [x] Include nuisance atoms, gauge-equivalent duplicates, and illegal-signature
@@ -65,6 +93,18 @@ packet law.
 - [x] Train through depth 8 and evaluate composition through depth 64 or beyond.
 - [ ] Define arm-correct support/reconstruction metrics and remeasure physical
       sparsity, identity, illegal selection, and extrapolation.
+- [x] Replace stale-incumbent admission with equal-training paired branches.
+- [x] Score birth probes in the actual one-for-one replacement context.
+- [x] Give typed and random proposals the same rejected-swap memory.
+- [x] Add an exhaustive event-local one-swap attribution diagnostic.
+- [x] Separate adaptive admission data from untouched final evaluation and pair
+      fixed-depth panels by initial state.
+- [x] Count branch updates, retained updates, candidate trials, birth VJPs,
+      deletion interventions, target queries, and target exposures.
+- [x] Commit the corrected experiment implementation; keep it dormant.
+- [ ] Replay each preserved suspicious root set with the corrected treatment.
+- [ ] Run multiple fresh-root corrected instances.
+- [ ] Explain mechanisms and mismatches to Carter before changing conclusions.
 - [ ] Measure sample efficiency.
 - [x] Run exploratory calibration.
 - [ ] Freeze and run a confirmatory multi-seed follow-up.
@@ -101,7 +141,7 @@ packet law.
 
 ## 8. Later promotions — PENDING
 
-- [ ] Shared FFT butterfly and exact GF257 NTT factorizations as recurrence tests.
+- [x] Move shared FFT butterfly and exact GF257 NTT recurrence tests into item 3.
 - [ ] Transported spectral flow after prerequisite mechanism gates.
 - [ ] Static learned exact-operator bank.
 - [ ] Token-dependent routing only after static selection succeeds.
@@ -286,3 +326,7 @@ packet law.
   focused typed-program tests and the runner CLI smoke pass. The correction
   commit records the third observation without treating cross-root outcomes as
   mechanism attribution and reopens item 3's interpretation.
+- 2026-08-14: Carter explicitly moved item 3 ahead of item 4. Preserve the
+  already-tested item-4 paired-branch instrument as dormant code, but run no
+  item-4 executions until the shared-versus-unshared Fourier recurrence redo is
+  implemented, run across recorded and fresh roots, and explained in chat.

@@ -7,6 +7,20 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Calculator, FFT factorization, and NTT are distinct tests
+
+The latent-carry calculator, factored complex Fourier transform, and exact
+GF257 NTT share a question about lawful local reuse at greater composition
+depth, but they are different experimental entities. The calculator tests a
+full-adder cell reused across positions. The FFT test reuses radix-2 butterfly
+structure across additional stages and lengths, with twiddle provision as an
+explicit axis. The NTT mirrors factorization in exact arithmetic through length
+256 and must not be treated as CUDA evidence.
+
+Each produces separate artifacts and conclusions. A result from one may
+motivate another but cannot stand in for it. Item 3 runs in that order before
+typed program recovery resumes.
+
 ## 2026-08-14 — Exploratory engineering outcomes are not biological failures
 
 An exploratory execution produces an observation. A declared gate may be met
@@ -19,6 +33,22 @@ instance with one variable changed, followed by multiple fresh-root
 replications. Independent cross-examiners attack attribution and test match
 before any interpretation changes. Cross-seed differences alone are not causal
 evidence.
+
+## 2026-08-14 — Typed recovery requires a new paired experiment
+
+Item 4 is a protocol redo, not another replication of the old treatment. A
+sparse event is a paired counterfactual: clone identical model and optimizer
+state, train the unchanged incumbent and one-swap candidate on identical data
+for identical steps, then compare them on an admission panel. Rejection retains
+the trained incumbent, not the stale pre-event state. Birth evidence is scored
+in the replacement context, not beside the atom it proposes to replace.
+
+An exhaustive one-swap pass is a non-interventional diagnostic: it ranks the
+controller's chosen swap against every legal swap from the same state but does
+not choose the retained branch. Admission data are adaptive and cannot be
+reported as final evaluation. Final short-depth evaluation uses an untouched
+panel; depths 64 and 128 reuse the same initial states. All diagnostic branches,
+target queries, and retained versus discarded training work are counted.
 
 ## 2026-08-14 — RETRACTED: family cooldown is not program evidence
 
