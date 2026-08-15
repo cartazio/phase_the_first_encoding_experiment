@@ -8,6 +8,23 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — First typed-recovery calibration preserved; base gate fails
+
+The clean `81cf88c` exploratory run completed. Typed CML recovered five of six
+teacher classes with zero illegal atoms (`F1=0.8333`), beating equal-budget
+random birth/death (`0.3333`) and scalar CML (`0.5556`, one illegal sentinel,
+one redundant fragment). Dense typed and group shrinkage each reached `0.5` at
+128 versus 12 mutable scalars. No support was exact, so this is not a positive
+base-gate result. Typed depth-64 normalized MSE was `0.1047`; dense/group were
+about `2.5e-4`, and the matched MLP's nonzero fixed point gave `4.6010e7`.
+
+The committed verifier at `200e041` independently passed the result,
+checkpoint, start record, roots, sources, and bundle. Evidence report:
+`notes/typed_six_of_64_exploratory_result_v1_20260814T213700NYC_3c061de22b90.md`.
+Before another run, record birth and deletion evidence separately and replace
+the exploding zero-deletion proposal ratio; sweep group shrinkage because
+`lambda=1e-3` was indistinguishable from dense. Preserve all current artifacts.
+
 ## 2026-08-14 — Clean-commit exploratory runner ready
 
 `experiments/program_recovery/typed_six_of_64/run.py` now orchestrates all six

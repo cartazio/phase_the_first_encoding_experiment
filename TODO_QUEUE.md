@@ -61,7 +61,7 @@ packet law.
       sentinels.
 - [x] Install matched controls: typed dense, group shrinkage, random birth/death,
       scalar CML, paired-real realization, and matched MLP.
-- [ ] Train through depth 8 and evaluate composition through depth 64 or beyond.
+- [x] Train through depth 8 and evaluate composition through depth 64 or beyond.
 - [ ] Measure support F1, exact recovery, illegal selections, sample efficiency,
       and extrapolation.
 - [ ] Run exploratory calibration, then freeze a confirmatory follow-up.
@@ -220,3 +220,13 @@ packet law.
   writes a restricted-load checkpoint plus source-union-output bundle. Ruff,
   strict Pyright, and CLI help pass. This calibration cannot itself satisfy the
   frozen multi-seed confirmation gate.
+- 2026-08-14: Item 4 first calibration completed from clean pushed commit
+  `81cf88c` and independently verified with committed verifier `200e041`.
+  Typed CML recovered five of six classes (`F1=0.8333`, zero illegal), versus
+  random `0.3333`, scalar `0.5556` with one illegal and one redundant fragment,
+  and dense/group `0.5`. No arm recovered exact support; the base gate failed.
+  Typed depth-64 normalized MSE was `0.1047` versus `0.4154` random, `0.2907`
+  scalar, and about `2.5e-4` dense/group. Result/checkpoint/bundle hashes begin
+  `28c21e2a90f6`, `503f742c006c`, and `9dac8d89d81e`. Next repair the
+  zero-deletion proposal score and calibrate group shrinkage before freezing a
+  ten-seed follow-up; sample efficiency remains unmeasured.

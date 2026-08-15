@@ -9,6 +9,32 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-14 — Typed CML recovers five of six atoms in first calibration
+
+From clean pushed commit `81cf88cc5259c7f1c9ac81d1372d587111f32101`,
+the first moderate-noise typed six-of-64 wind tunnel completed all six arms.
+Typed CML recovered five of six equivalence classes (`F1=0.8333`) with twelve
+mutable scalars and zero illegal selections. Equal-live-budget random
+birth/death recovered two (`F1=0.3333`); scalar CML reached five-class recall
+but selected twelve fragments including one illegal sentinel and one redundant
+key (`F1=0.5556`). Dense typed and group shrinkage each reported `F1=0.5` with
+128 mutable scalars. No arm achieved exact support, so the base gate failed.
+
+Typed CML validation MSE was `9.5481e-5`, versus `3.7195e-4` random and
+`3.1602e-4` scalar. Fixed-depth-64 normalized MSE was `0.1047`, `0.4154`, and
+`0.2907` respectively; dense/group controls reached about `2.5e-4`. The matched
+MLP learned a nonzero fixed point and exploded to `4.6010e7` normalized MSE at
+depth 64. Scalar CML cost 18.45 seconds because it measured mean-per-example
+gradient energy, versus 2.02 seconds typed and 0.64 seconds random. This is a
+one-seed mechanism signal, not sample-efficiency or promotion evidence.
+
+Independent verification passed all eleven roots, start/result identity,
+restricted checkpoint loading, source hashes, and nine-member bundle integrity.
+Result/checkpoint/bundle SHA3 prefixes are `28c21e2a90f6`, `503f742c006c`, and
+`9dac8d89d81e`. Full configuration, measurements, limitations, and the next
+calibration repair are in the
+[typed six-of-64 exploratory report](notes/typed_six_of_64_exploratory_result_v1_20260814T213700NYC_3c061de22b90.md).
+
 ## 2026-08-14 — Shared Fourier recurrence defeats positionwise memorization
 
 From clean pushed commit `7a59aca067b9306840ad65d7a8d174ca03d968ec`,
