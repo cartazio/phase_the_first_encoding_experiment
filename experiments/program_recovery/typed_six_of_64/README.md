@@ -37,6 +37,12 @@ axes, for example `--sparse-events 12 --group-shrinkage 0.01`; every invocation
 still records its complete configuration and elects fresh roots unless replay
 is explicitly requested.
 
+The typed atom controller makes a family ineligible for a declared number of
+proposal events after one of its swaps fails probation. The six-slot
+calibration uses `--typed-rejection-cooldown-events 5`, giving all other slots
+an opportunity before retrying that family. This scheduling state does not
+change the uniformly random proposal control.
+
 Verify an individual result/checkpoint and its source-union-output bundle:
 
 ```powershell

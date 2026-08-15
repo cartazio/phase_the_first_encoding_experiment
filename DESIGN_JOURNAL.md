@@ -7,6 +7,20 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Rejected typed families yield one full opportunity window
+
+When a whole-atom swap fails held-out probation, that family becomes ineligible
+for the next five proposal events: the opportunity width of the other five
+ordered slots. Among eligible families, signed identity-deletion loss still
+ranks retirement; inside the selected family, exact zero-gate RMS still ranks
+birth. No combined score changes units, and validation remains the admission
+decision.
+
+The cooldown is a starvation bound, not a round-robin replacement law. Accepted
+swaps do not trigger it. Events record the family index and exact eligibility
+return event. The uniformly random proposal control does not inherit this
+evidence-guided scheduling state.
+
 ## 2026-08-14 — Typed CML separates retirement evidence from birth evidence
 
 Typed population events no longer divide birth RMS by a clipped deletion cost.

@@ -8,6 +8,21 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Typed family starvation bound implemented and law-tested
+
+The typed atom controller now gives a rejected family a five-event cooldown,
+leaving one full opportunity window for the other slots. Retirement and birth
+evidence remain separate; accepted swaps receive no cooldown. Controller events
+log family index and exact cooldown expiry. Random birth/death remains uniform.
+
+Ruff lint and strict Pyright pass. All 27 focused typed-program tests pass,
+including a forced-rejection law that visits each of six families exactly once
+before any retry; the runner CLI smoke passes. Targeted Ruff format-check still
+reports broad pre-existing layout drift under the current formatter, so no bulk
+format rewrite was admitted. Commit and push this repair from a clean tree,
+then run calibration three with 12 events, cooldown 5, and group shrinkage
+`0.01` using newly elected named entropy roots.
+
 ## 2026-08-14 — Second typed-recovery calibration exposes family scheduling stall
 
 The clean pushed `ef827eb` wind tunnel completed with twelve sparse events and

@@ -152,6 +152,39 @@ def test_typed_controller_records_separate_finite_retirement_and_birth_evidence(
     assert 1 <= event.selector_probes <= 15
 
 
+def test_rejected_typed_family_waits_one_full_other_family_window() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=2),
+    )
+    result = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=0,
+            probation_steps=0,
+            final_steps=0,
+            event_count=6,
+            minimum_improvement=1.0,
+            rejection_cooldown_events=5,
+        ),
+        policy="typed_cml",
+    )
+
+    assert not any(event.accepted for event in result.events)
+    assert {event.family_index for event in result.events} == set(range(6))
+    assert all(
+        event.rejection_cooldown_until_event == event.event_index + 6
+        for event in result.events
+    )
+
+
 def test_dense_group_shrinkage_and_mlp_fit_share_endpoint_contract() -> None:
     dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
     dataset = generate_recovery_dataset(

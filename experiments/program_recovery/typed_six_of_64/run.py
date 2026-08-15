@@ -107,6 +107,7 @@ class ExploratoryConfig:
     scalar_collection_steps: int = 20
     learning_rate: float = 2.0e-2
     group_shrinkage: float = 1.0e-3
+    typed_rejection_cooldown_events: int = 5
 
 
 def sha3_bytes(payload: bytes) -> str:
@@ -383,6 +384,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--continuous-steps", type=int, default=300)
     parser.add_argument("--sparse-events", type=int, default=8)
     parser.add_argument("--group-shrinkage", type=float, default=1.0e-3)
+    parser.add_argument(
+        "--typed-rejection-cooldown-events", type=int, default=5
+    )
     return parser.parse_args()
 
 
@@ -399,6 +403,9 @@ def main() -> None:
         continuous_steps=cast(int, args.continuous_steps),
         sparse_events=cast(int, args.sparse_events),
         group_shrinkage=cast(float, args.group_shrinkage),
+        typed_rejection_cooldown_events=cast(
+            int, args.typed_rejection_cooldown_events
+        ),
     )
     hashes = source_hashes()
     stamp = timestamp()
@@ -479,6 +486,7 @@ def main() -> None:
         final_steps=config.sparse_final_steps,
         event_count=config.sparse_events,
         learning_rate=config.learning_rate,
+        rejection_cooldown_events=config.typed_rejection_cooldown_events,
     )
     scalar_config = ScalarCMLConfig(
         initial_steps=config.sparse_initial_steps,

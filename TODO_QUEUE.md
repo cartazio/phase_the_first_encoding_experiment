@@ -248,3 +248,10 @@ packet law.
   while an incorrect family survived. Add and law-test post-rejection family
   cooldown before a third exploratory calibration; confirmation and sample
   efficiency remain pending.
+- 2026-08-14: Item 4 typed-family starvation repair implemented. A failed
+  probation makes that family ineligible for the next five proposal events,
+  while retirement delta, whole-atom birth RMS, and validation admission remain
+  separate. Events log family index and cooldown expiry; the random controller
+  remains uniform. Ruff and strict Pyright pass, all 27 focused tests pass, and
+  the no-training CLI smoke passes. Next commit/push and execute calibration
+  three from the clean commit with 12 events, cooldown 5, and `lambda=0.01`.
