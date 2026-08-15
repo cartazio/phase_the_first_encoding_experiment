@@ -7,6 +7,21 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Typed CML probes interventions; scalar CML may break atoms
+
+The typed controller keeps exactly six live two-coordinate blocks. Dormant
+atoms retain immutable recipes but no values, gradients, or optimizer moments.
+Retention is the measured loss change when a compositional slot is replaced by
+identity. Birth evidence is the RMS of exact per-example zero-gate gradients
+for a dormant whole block, followed by protected live probation and validation
+before admission.
+
+The random birth/death control shares live allocation, optimization, probation,
+and acceptance mechanics but proposes uniformly. The scalar-coordinate lineage
+instead owns twelve individually addressable scalars; it may split a lawful
+block or select an illegal-signature sentinel, and those failures remain visible
+in support metrics. Its population lifecycle is still pending implementation.
+
 ## 2026-08-14 — Typed recovery has six ordered family slots
 
 The common item-4 model composes exactly six family slots in declared order.

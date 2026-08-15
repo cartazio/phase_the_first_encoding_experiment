@@ -8,6 +8,22 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Typed intervention and matched-model primitives pass
+
+The item-4 controller library now supports a six-block physically sparse typed
+population. Evidence-guided proposals use actual slot-deletion loss and exact
+per-example zero-gate block gradients; candidate atoms receive protected live
+probation, with their value and Adam rows removed again on rejection. The
+random arm shares this live layout and probation machinery but proposes
+uniformly. Dormant recipes never allocate model or optimizer tensors.
+
+The scalar-coordinate model separately carries twelve live scalar keys, may
+split coherent atoms, and deliberately exposes illegal sentinel execution for
+diagnosis. The generic recurrent MLP has exactly 128 mutable scalars, matching
+the dense typed supernet. Ruff and strict Pyright pass; 21 focused tests pass.
+Static group shrinkage and the scalar population lifecycle remain unimplemented;
+no recovery experiment has run.
+
 ## 2026-08-14 — Typed word execution boundary implemented
 
 Queue item 4 now has a controller-neutral executable model boundary in

@@ -190,3 +190,11 @@ packet law.
   blocks without pretending its top-six report is sparse allocation. The model
   library contains no controller policy. Ruff and strict Pyright pass; 15
   focused tests pass. No recovery run has started.
+- 2026-08-14: Item 4 typed intervention primitives implemented. The typed
+  controller physically carries six two-coordinate blocks, scans dormant
+  recipes with exact per-example zero-gate gradients, measures retirement by
+  actual identity replacement, and gives births protected probation. Its random
+  control changes proposal selection only. A separate twelve-scalar model can
+  split atoms and expose illegal sentinels; the matched recurrent MLP has the
+  dense arm's exact 128-scalar budget. Ruff and strict Pyright pass; 21 focused
+  tests pass. Scalar population evolution and group shrinkage remain pending.

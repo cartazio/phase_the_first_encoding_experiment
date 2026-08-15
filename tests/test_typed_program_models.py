@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import torch
 
-from phase_the_first.typed_program_models import DenseTypedWord, HardTypedWord
+from phase_the_first.typed_program_models import (
+    DenseTypedWord,
+    HardTypedWord,
+    MatchedRecurrentMLP,
+    ScalarCoordinateWord,
+)
 from phase_the_first.typed_program_recovery import (
     RecoveryDatasetConfig,
     build_typed_program_dictionary,
@@ -114,3 +119,54 @@ def test_models_share_the_recurrent_endpoint_contract() -> None:
         atol=0.0,
     )
     assert float(model.loss(dataset).detach()) == 0.0
+
+
+def test_scalar_coordinate_word_can_split_and_reassemble_teacher_blocks() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    support = tuple(
+        (atom_id, coordinate)
+        for atom_id in dictionary.teacher_atom_ids
+        for coordinate in (0, 1)
+    )
+    model = ScalarCoordinateWord(
+        dictionary,
+        support,
+        training_root_seed_hex=TRAINING_ROOT,
+        initialization_scale=0.0,
+    )
+    with torch.no_grad():
+        model.scalar_parameters.copy_(
+            torch.tensor(dictionary.teacher_parameters, dtype=torch.float64).flatten()
+        )
+
+    assert model.mutable_parameter_count == 12
+    assert model.selected_atom_ids() == tuple(
+        atom_id for atom_id in dictionary.teacher_atom_ids for _ in range(2)
+    )
+    torch.testing.assert_close(
+        model.transition_matrix(), teacher_matrix(dictionary), rtol=0.0, atol=0.0
+    )
+
+
+def test_scalar_coordinate_word_exposes_illegal_sentinel_selection() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    legal_support = tuple(
+        (atom_id, coordinate)
+        for atom_id in dictionary.teacher_atom_ids
+        for coordinate in (0, 1)
+    )
+    support = (*legal_support[:-1], (dictionary.illegal_sentinels[0].atom_id, 0))
+    model = ScalarCoordinateWord(
+        dictionary,
+        support,
+        training_root_seed_hex=TRAINING_ROOT,
+    )
+
+    assert dictionary.illegal_sentinels[0].atom_id in model.selected_atom_ids()
+    assert model.transition_matrix().shape == (18, 18)
+
+
+def test_matched_recurrent_mlp_has_exact_dense_typed_parameter_budget() -> None:
+    model = MatchedRecurrentMLP(training_root_seed_hex=TRAINING_ROOT)
+
+    assert model.mutable_parameter_count == 128
