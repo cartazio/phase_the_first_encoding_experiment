@@ -1,6 +1,6 @@
 """Exact GF(257) treatment and controls for radix-2 recurrence.
 
-The reusable transform laws live in :mod:`phase_the_first.gf257_ntt`. This
+The reusable transform implementation lives in :mod:`phase_the_first.gf257_ntt`. This
 module owns only the experiment's seed domains, exposure policies, exact local
 system identification, and evaluation measurements.
 

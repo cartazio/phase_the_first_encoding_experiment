@@ -1,4 +1,4 @@
-"""Experiment laws for learned radix-2 Fourier recurrence.
+"""Experiment definitions and checks for learned radix-2 Fourier recurrence.
 
 The transform mechanisms live in ``fourier_recurrence``. This module owns the
 declared treatment configuration, deterministic panels, training objectives,

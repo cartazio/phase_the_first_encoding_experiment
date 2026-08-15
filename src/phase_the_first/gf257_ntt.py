@@ -1,6 +1,6 @@
 """Exact radix-2 number-theoretic transforms over GF(257).
 
-This module owns reusable finite-field transform laws and exact butterfly
+This module owns reusable finite-field transforms and exact butterfly
 components. Experiment panels, exposure policy, artifacts, and conclusions live
 elsewhere.
 
@@ -76,7 +76,7 @@ def _coefficient_tensor(core: GF257ButterflyCore, *, device: torch.device) -> Te
 
 @dataclass(frozen=True)
 class GF257ButterflyCore:
-    """One exact two-input/two-output linear law over GF(257)."""
+    """One exact two-input/two-output linear map over GF(257)."""
 
     coefficients: CoefficientRows
 

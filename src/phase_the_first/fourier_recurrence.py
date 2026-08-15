@@ -1,6 +1,6 @@
 """Radix-2 complex Fourier recurrence mechanisms.
 
-This module owns transform laws and reusable model components. Experiment data,
+This module owns transform components and reusable model components. Experiment data,
 training policy, artifact publication, and conclusions live elsewhere.
 
 Author: Carter Schonwald
@@ -68,7 +68,7 @@ def exact_butterfly_coefficients(
 
 
 class ComplexButterflyCore(nn.Module):
-    """One learned complex two-input/two-output butterfly law."""
+    """One learned complex two-input/two-output butterfly circuit."""
 
     coefficients: nn.Parameter
 
