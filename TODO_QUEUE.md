@@ -9,6 +9,13 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
+## Active Carter-directed screen: exponential-permutation cycles
+
+- [ ] Enumerate cycle decompositions of `x -> g**x mod p` on the multiplicative
+  group for every primitive root at 13, 37, 257, 263, and 577.
+- [ ] Preserve the result and exact source bundle, then record only the cycle
+  predicates actually computed in `EXPERIMENT_JOURNAL.md`.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
