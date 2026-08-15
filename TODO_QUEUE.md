@@ -50,12 +50,12 @@ packet law.
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
-- [ ] Match or explicitly separate train exposure, mutable state, and reuse law.
+- [x] Match or explicitly separate train exposure, mutable state, and reuse law.
 - [x] Train on the declared width range and evaluate unseen widths.
 - [x] Report in-range fit and out-of-range generalization separately.
-- [ ] Add balanced local-exposure and transported/reused-cell controls.
-- [ ] Run multiple new root instances.
-- [ ] Explain mechanisms and mismatches to Carter before revising conclusions.
+- [x] Add balanced local-exposure and transported/reused-cell controls.
+- [x] Run multiple new root instances.
+- [x] Explain mechanisms and mismatches to Carter before revising conclusions.
 
 ### 3b. Factored complex Fourier transform
 
@@ -156,6 +156,19 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-14: Item 3a redo completed through Carter review from pushed commit
+  `90b0d69`. The historical-root replay and three fresh-root executions all
+  passed independent bundle/checkpoint/source verification. Shared,
+  balanced-independent, balanced-cloned, and transported arms were exact on all
+  65,536 width-8 pairs and all 4,096 sampled width-30 pairs in every run. The
+  prefix-only bank reached 816–1,912 width-8 pairs and zero width-30 pairs.
+  Balanced exposure trained every one of 30 physical cells, so it diagnoses the
+  old missing-exposure attribution but is not unseen-position extrapolation.
+  Sharing earned a finite-description/reuse claim: 16 versus 480 parameters,
+  336 versus 10,080 whole-target queries per step, and direct application to
+  newly instantiated positions. Item 3b is next; held-out stages must remain
+  physically unexposed.
 
 - 2026-08-14: Queue recovered verbatim from pre-compaction Codex task history.
 - 2026-08-14: Item 1 is complete as a library operation. A mandatory generated

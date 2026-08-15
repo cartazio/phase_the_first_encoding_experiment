@@ -8,6 +8,23 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Item 3a corrected executions complete; item 3b is next
+
+Pushed commit `90b0d69` contains the balanced calculator recurrence library,
+thin runner, independent verifier, and tests; `8212e80` adds the compact result
+summarizer. The historical-root replay and three fresh-root full runs completed
+and independently verified. Shared, balanced-independent, balanced-cloned, and
+transported arms were hard-exact through width 30 in every run. Prefix-only
+unshared remained broken beyond its exposed cells.
+
+The repaired conclusion has been explained to Carter: the original result was
+missing-exposure versus pooled reuse, not recurrence versus memorization.
+Balanced training proves all 30 untied cells can learn when all 30 are exposed,
+but it consumes 30 times the whole-target queries and pre-exposes the nominal
+width-30 positions. Sharing's supported claim is compact finite description and
+reuse onto genuinely new positions. Continue with the separate item-3b radix-2
+Fourier factorization test; do not expose held-out stages. Item 4 stays dormant.
+
 ## 2026-08-14 — Carter moved item 3 ahead of item 4
 
 Start with the latent-carry calculator redo and get its mechanism attribution

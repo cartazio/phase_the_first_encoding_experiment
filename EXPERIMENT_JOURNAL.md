@@ -9,6 +9,28 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-14 — Balanced calculator controls repair the mechanism attribution
+
+The corrected calculator instrument at pushed commit `90b0d69` ran once with
+the preserved historical root and three times with fresh, separately logged
+training/initialization and evaluation roots. All four shared,
+balanced-independent, balanced-cloned, and transported arms solved every local
+truth-table cell, all 65,536 width-8 pairs, and all 4,096 sampled width-30
+pairs. The prefix-only independent bank solved only 816, 1,656, 1,024, and
+1,912 width-8 pairs and zero sampled width-30 pairs. Independent verification
+passed each nine-member bundle, six source snapshots, checkpoint restricted
+load, content hashes, and start/result identity. Result hashes begin
+`8ad2dc6dbaae`, `b809bb7f5cee`, `2e0bdf82311a`, and `c9dfa1e4da96`.
+
+The balanced arm cyclically exposed all 30 physical cells to every logical role
+and all eight local input triples, using 480 parameters and 10,080 whole-target
+queries per step versus the shared arm's 16 parameters and 336 queries. It
+therefore shows that the old collapse came from absent exposure, not that an
+untied cell cannot learn the local law. Because width-30 physical positions
+were themselves exposed, this is not unseen-position extrapolation. Transport
+copied the learned shared cell into untied storage with zero coefficient or
+output difference. The compact summarizer is committed at `8212e80`.
+
 ## 2026-08-14 — Calculator control audit narrows the preserved result
 
 The verified shared-positionwise artifact used 16 shared coefficients and a

@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Recurrence tests hold out instantiated positions or stages
+
+Balanced exposure across every physical cell is an optimization diagnostic,
+not an extrapolation control: it can determine whether an unshared bank learns
+the local law when every cell is taught, but it cannot support a claim about
+new positions. A recurrence claim requires executing the learned finite law at
+positions or factorization stages that were not instantiated or queried during
+training. Transporting one learned cell into fresh untied storage is a separate
+executable check of inference reuse.
+
+Apply the same boundary to factored Fourier and NTT tests. Seen-stage balanced
+controls may diagnose optimization, but held-out radix-2 stages remain
+physically unexposed. Parameter count, target queries, local applications, and
+wall time are reported separately; exposure matching is not mislabeled compute
+matching.
+
 ## 2026-08-14 — Calculator, FFT factorization, and NTT are distinct tests
 
 The latent-carry calculator, factored complex Fourier transform, and exact
