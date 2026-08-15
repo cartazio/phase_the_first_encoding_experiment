@@ -11,13 +11,18 @@ from phase_the_first.phase_calculator import (
     add_unsigned,
     add_unsigned_positionwise,
     boolean_phase_characters,
+    cyclic_role_exposure_counts,
     differentiable_add_unsigned,
+    differentiable_add_unsigned_positionwise_offsets,
     exact_full_adder_coefficients,
     full_adder_truth_table,
     signed_sum_bits,
     snap_full_adder_to_half_grid_,
+    train_balanced_positionwise_phase_adder_end_to_end,
+    train_phase_adder_end_to_end,
     train_phase_full_adder,
     train_positionwise_phase_adder_end_to_end,
+    transport_shared_cell_to_positionwise,
 )
 
 
@@ -144,6 +149,90 @@ def test_positionwise_cells_are_not_shared_across_bit_positions() -> None:
     torch.testing.assert_close(
         predicted,
         left.flatten() + right.flatten(),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_cyclic_offsets_give_every_cell_the_same_logical_role_exposure() -> None:
+    counts = cyclic_role_exposure_counts((2, 3, 4), maximum_width=8)
+
+    assert counts.shape == (8, 4)
+    torch.testing.assert_close(
+        counts,
+        torch.tensor([[3, 3, 2, 1]] * 8, dtype=torch.int64),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_exact_positionwise_cells_work_at_every_cyclic_offset() -> None:
+    circuit = PositionwisePhaseFullAdderCircuit(maximum_width=8)
+    with torch.no_grad():
+        circuit.coefficients.copy_(
+            exact_full_adder_coefficients().expand(8, -1, -1)
+        )
+    width = 4
+    values = torch.arange(1 << width, dtype=torch.int64)
+    left, right = torch.meshgrid(values, values, indexing="ij")
+    flat_left = left.flatten()
+    flat_right = right.flatten()
+    prediction = differentiable_add_unsigned_positionwise_offsets(
+        circuit,
+        flat_left,
+        flat_right,
+        width=width,
+        offsets=torch.arange(8, dtype=torch.int64),
+    )
+    target = signed_sum_bits(flat_left, flat_right, width=width)
+
+    torch.testing.assert_close(
+        prediction,
+        target.unsqueeze(0).expand(8, -1, -1),
+        rtol=0.0,
+        atol=1.0e-5,
+    )
+
+
+def test_cloned_balanced_bank_matches_one_shared_adam_step() -> None:
+    config = EndToEndPhaseAdderTrainingConfig(
+        steps=1,
+        learning_rate=0.01,
+        training_widths=(2, 3, 4),
+    )
+    shared, shared_losses = train_phase_adder_end_to_end(config)
+    balanced, balanced_losses = train_balanced_positionwise_phase_adder_end_to_end(
+        config,
+        maximum_width=8,
+        clone_shared_initialization=True,
+    )
+
+    torch.testing.assert_close(
+        balanced.coefficients,
+        shared.coefficients.expand(8, -1, -1),
+        rtol=1.0e-6,
+        atol=1.0e-7,
+    )
+    assert balanced_losses[0] == pytest.approx(shared_losses[0], rel=1.0e-6)
+
+
+def test_transported_shared_cell_uses_untied_storage_without_output_change() -> None:
+    shared = PhaseFullAdderCircuit()
+    with torch.no_grad():
+        shared.coefficients.copy_(exact_full_adder_coefficients())
+    transported = transport_shared_cell_to_positionwise(shared, maximum_width=8)
+    assert transported.coefficients.data_ptr() != shared.coefficients.data_ptr()
+    values = torch.arange(256, dtype=torch.int64)
+    left, right = torch.meshgrid(values, values, indexing="ij")
+
+    torch.testing.assert_close(
+        add_unsigned_positionwise(
+            transported,
+            left.flatten(),
+            right.flatten(),
+            width=8,
+        ),
+        add_unsigned(shared, left.flatten(), right.flatten(), width=8),
         rtol=0.0,
         atol=0.0,
     )

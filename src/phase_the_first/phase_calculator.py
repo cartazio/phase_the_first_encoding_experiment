@@ -110,6 +110,22 @@ class PositionwisePhaseFullAdderCircuit(nn.Module):
             raise ValueError("bit position lies outside the positionwise calculator")
         return boolean_phase_characters(bits) @ self.coefficients[position].T
 
+    def forward_at_positions(self, bits: Tensor, positions: Tensor) -> Tensor:
+        """Evaluate independently parameterized cells at broadcast positions."""
+        if bits.ndim < 1 or bits.shape[-1] != 3:
+            raise ValueError("positionwise inputs must end in three bit lanes")
+        if positions.shape != bits.shape[:-1]:
+            raise ValueError("physical positions must match the input batch shape")
+        if positions.dtype != torch.int64:
+            raise ValueError("physical positions must use int64 indices")
+        if bool(torch.any(positions < 0)) or bool(
+            torch.any(positions >= self.maximum_width)
+        ):
+            raise ValueError("physical position lies outside the cell bank")
+        characters = boolean_phase_characters(bits)
+        coefficients = self.coefficients[positions]
+        return torch.einsum("...k,...ok->...o", characters, coefficients)
+
 
 @torch.no_grad()
 def snap_full_adder_to_half_grid_(
@@ -251,6 +267,93 @@ def differentiable_add_unsigned_positionwise(
     return torch.stack((*sum_outputs, carry_signed), dim=-1)
 
 
+def differentiable_add_unsigned_positionwise_offsets(
+    circuit: PositionwisePhaseFullAdderCircuit,
+    left: Tensor,
+    right: Tensor,
+    *,
+    width: int,
+    offsets: Tensor,
+) -> Tensor:
+    """Roll out every declared cyclic placement of a logical ripple."""
+    if width < 1:
+        raise ValueError("calculator width must be positive")
+    if width > circuit.maximum_width:
+        raise ValueError("logical width exceeds the positionwise cell bank")
+    if left.shape != right.shape or left.ndim != 1:
+        raise ValueError("offset calculator operands must be matching vectors")
+    if offsets.ndim != 1 or offsets.dtype != torch.int64:
+        raise ValueError("offsets must be an int64 vector")
+    device = circuit.coefficients.device
+    left_work = left.to(device=device, dtype=torch.int64)
+    right_work = right.to(device=device, dtype=torch.int64)
+    offsets_work = offsets.to(device=device)
+    operand_shape = (offsets_work.numel(), left_work.numel())
+    carry_bit = torch.zeros(operand_shape, device=device, dtype=torch.float32)
+    sum_outputs: list[Tensor] = []
+    carry_signed = torch.full_like(carry_bit, -1.0)
+    for bit_index in range(width):
+        left_bit = (
+            left_work.bitwise_right_shift(bit_index)
+            .bitwise_and(1)
+            .to(dtype=torch.float32)
+            .expand(operand_shape)
+        )
+        right_bit = (
+            right_work.bitwise_right_shift(bit_index)
+            .bitwise_and(1)
+            .to(dtype=torch.float32)
+            .expand(operand_shape)
+        )
+        inputs = torch.stack((left_bit, right_bit, carry_bit), dim=-1)
+        positions = (
+            offsets_work[:, None] + bit_index
+        ).remainder(circuit.maximum_width).expand(operand_shape)
+        signed_outputs = circuit.forward_at_positions(inputs, positions)
+        sum_outputs.append(signed_outputs[..., 0])
+        carry_signed = signed_outputs[..., 1]
+        carry_bit = 0.5 * (carry_signed + 1.0)
+    return torch.stack((*sum_outputs, carry_signed), dim=-1)
+
+
+def cyclic_role_exposure_counts(
+    training_widths: tuple[int, ...],
+    *,
+    maximum_width: int,
+) -> Tensor:
+    """Count logical ripple roles seen by every cyclic physical cell."""
+    if maximum_width < 1:
+        raise ValueError("maximum width must be positive")
+    if not training_widths or min(training_widths) < 1:
+        raise ValueError("training widths must be positive")
+    if max(training_widths) > maximum_width:
+        raise ValueError("training width exceeds the physical cell bank")
+    maximum_role = max(training_widths)
+    counts = torch.zeros(maximum_width, maximum_role, dtype=torch.int64)
+    for width in training_widths:
+        for offset in range(maximum_width):
+            for logical_role in range(width):
+                physical = (offset + logical_role) % maximum_width
+                counts[physical, logical_role] += 1
+    return counts
+
+
+@torch.no_grad()
+def transport_shared_cell_to_positionwise(
+    shared: PhaseFullAdderCircuit,
+    *,
+    maximum_width: int,
+) -> PositionwisePhaseFullAdderCircuit:
+    """Copy one learned cell into untied physical storage for inference."""
+    bank = PositionwisePhaseFullAdderCircuit(maximum_width).to(
+        device=shared.coefficients.device
+    )
+    bank.coefficients.copy_(
+        shared.coefficients.detach().expand(maximum_width, -1, -1)
+    )
+    return bank
+
+
 def train_phase_adder_end_to_end(
     config: EndToEndPhaseAdderTrainingConfig,
     *,
@@ -343,6 +446,75 @@ def train_positionwise_phase_adder_end_to_end(
         loss.backward()
         optimizer.step()
         losses.append(float(loss.detach()))
+    return circuit, tuple(losses)
+
+
+def train_balanced_positionwise_phase_adder_end_to_end(
+    config: EndToEndPhaseAdderTrainingConfig,
+    *,
+    maximum_width: int,
+    clone_shared_initialization: bool,
+    device: torch.device | None = None,
+) -> tuple[PositionwisePhaseFullAdderCircuit, tuple[float, ...]]:
+    """Train every untied cell under the same cyclic logical-role exposure."""
+    if config.steps < 1:
+        raise ValueError("training steps must be positive")
+    if config.learning_rate <= 0.0:
+        raise ValueError("learning rate must be positive")
+    if not config.training_widths or min(config.training_widths) < 2:
+        raise ValueError("end-to-end training widths must all be at least two")
+    if maximum_width < max(config.training_widths):
+        raise ValueError("training width exceeds the positionwise cell bank")
+    execution_device = torch.device("cpu") if device is None else device
+    circuit = PositionwisePhaseFullAdderCircuit(
+        maximum_width,
+        seed=config.seed,
+    ).to(device=execution_device)
+    if clone_shared_initialization:
+        shared_initial = PhaseFullAdderCircuit(seed=config.seed).to(
+            device=execution_device
+        )
+        with torch.no_grad():
+            circuit.coefficients.copy_(
+                shared_initial.coefficients.expand(maximum_width, -1, -1)
+            )
+    panels: list[tuple[Tensor, Tensor, Tensor, int]] = []
+    for width in config.training_widths:
+        values = torch.arange(1 << width, device=execution_device, dtype=torch.int64)
+        left, right = torch.meshgrid(values, values, indexing="ij")
+        flat_left = left.flatten()
+        flat_right = right.flatten()
+        panels.append(
+            (
+                flat_left,
+                flat_right,
+                signed_sum_bits(flat_left, flat_right, width=width),
+                width,
+            )
+        )
+    offsets = torch.arange(maximum_width, device=execution_device, dtype=torch.int64)
+    optimizer = torch.optim.Adam(circuit.parameters(), lr=config.learning_rate)
+    losses: list[float] = []
+    for _ in range(config.steps):
+        optimizer.zero_grad(set_to_none=True)
+        gradient_matched_loss = torch.zeros((), device=execution_device)
+        for left, right, targets, width in panels:
+            prediction = differentiable_add_unsigned_positionwise_offsets(
+                circuit,
+                left,
+                right,
+                width=width,
+                offsets=offsets,
+            )
+            expanded_targets = targets.unsqueeze(0).expand(maximum_width, -1, -1)
+            gradient_matched_loss = gradient_matched_loss + (
+                maximum_width
+                * F.mse_loss(prediction, expanded_targets)
+                / len(panels)
+            )
+        gradient_matched_loss.backward()
+        optimizer.step()
+        losses.append(float(gradient_matched_loss.detach()) / maximum_width)
     return circuit, tuple(losses)
 
 
