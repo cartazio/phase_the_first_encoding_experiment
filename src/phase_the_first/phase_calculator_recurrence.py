@@ -343,17 +343,17 @@ def evaluate_circuit(
     }
 
 
-def restricted_load_model_states(
+def restricted_restore_models(
     states_value: object,
     *,
     maximum_width: int,
-) -> dict[str, int]:
+) -> dict[str, CalculatorCircuit]:
     if not isinstance(states_value, dict):
         raise TypeError("comparison checkpoint model states are missing")
     states = cast(dict[object, object], states_value)
     if set(states) != set(MODEL_NAMES):
         raise ValueError("comparison checkpoint model set differs")
-    loaded_counts: dict[str, int] = {}
+    models: dict[str, CalculatorCircuit] = {}
     for name in MODEL_NAMES:
         raw_state = states[name]
         if not isinstance(raw_state, dict):
@@ -365,5 +365,20 @@ def restricted_load_model_states(
             else PositionwisePhaseFullAdderCircuit(maximum_width)
         )
         model.load_state_dict(state)
-        loaded_counts[name] = sum(parameter.numel() for parameter in model.parameters())
-    return loaded_counts
+        models[name] = model
+    return models
+
+
+def restricted_load_model_states(
+    states_value: object,
+    *,
+    maximum_width: int,
+) -> dict[str, int]:
+    models = restricted_restore_models(
+        states_value,
+        maximum_width=maximum_width,
+    )
+    return {
+        name: sum(parameter.numel() for parameter in model.parameters())
+        for name, model in models.items()
+    }

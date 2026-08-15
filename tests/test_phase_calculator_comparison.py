@@ -18,6 +18,7 @@ from phase_the_first.phase_calculator_recurrence import (
     coefficient_max_abs_difference,
     load_or_elect_roots,
     restricted_load_model_states,
+    restricted_restore_models,
     teacher_input_triple_counts,
 )
 
@@ -103,6 +104,7 @@ def test_restricted_checkpoint_loader_requires_the_complete_model_set() -> None:
     }
 
     counts = restricted_load_model_states(states, maximum_width=8)
+    restored = restricted_restore_models(states, maximum_width=8)
 
     assert counts == {
         "shared": 16,
@@ -111,6 +113,8 @@ def test_restricted_checkpoint_loader_requires_the_complete_model_set() -> None:
         "balanced_cloned": 128,
         "transported_shared": 128,
     }
+    assert set(restored) == set(MODEL_NAMES)
+    assert isinstance(restored["shared"], PhaseFullAdderCircuit)
     states.pop("transported_shared")
     with pytest.raises(ValueError, match="model set differs"):
         restricted_load_model_states(states, maximum_width=8)

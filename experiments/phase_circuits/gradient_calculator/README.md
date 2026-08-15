@@ -50,10 +50,11 @@ uv run --active --no-sync python experiments\phase_circuits\gradient_calculator\
 The runner preserves the old prefix-only independent bank as a missing-exposure
 diagnostic. Its main control cyclically places every width-two, -three, and
 -four logical ripple at every physical offset. Consequently every independent
-cell receives the same `[3, 3, 2, 1]` logical-role exposure and the same local
-input-triple distribution that the shared cell pools. The cyclic loss is scaled
-so cloned independent cells receive the same per-cell gradient as the shared
-table. Independent initialization tests separate convergence; cloned
+cell receives the same `[3, 3, 2, 1]` logical-role exposure. The recorded binary
+input-triple census follows the teacher carry path; actual learned carries remain
+continuous during optimization. The cyclic loss is scaled so cloned independent
+cells receive the same mathematical per-cell gradient as the shared table at the
+symmetric point. Independent initialization tests separate convergence; cloned
 initialization is an executable gradient-law check; copying the learned shared
 table into untied storage separates inference reuse from training-time tying.
 

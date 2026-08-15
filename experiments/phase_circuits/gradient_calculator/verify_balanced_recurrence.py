@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import zipfile
 from dataclasses import asdict
@@ -17,9 +18,20 @@ from typing import cast
 
 import torch
 
+from phase_the_first.phase_calculator import (
+    PhaseFullAdderCircuit,
+    PositionwisePhaseFullAdderCircuit,
+    transport_shared_cell_to_positionwise,
+)
 from phase_the_first.phase_calculator_recurrence import (
+    CalculatorCircuit,
     CalculatorRecurrenceConfig,
+    coefficient_max_abs_difference,
+    coefficient_metrics,
+    evaluate_circuit,
     restricted_load_model_states,
+    restricted_restore_models,
+    sampled_operand_pairs,
 )
 from phase_the_first.randomness import validate_seed_root_hex
 
@@ -106,10 +118,140 @@ def recurrence_config(value: object) -> CalculatorRecurrenceConfig:
     )
 
 
+def require_semantic_match(
+    expected: object,
+    actual: object,
+    *,
+    label: str,
+    relative_tolerance: float = 1.0e-6,
+    absolute_tolerance: float = 1.0e-8,
+) -> None:
+    """Recursively compare recomputed metrics with exact discrete structure."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            raise TypeError(f"{label} type differs")
+        expected_mapping = cast(dict[object, object], expected)
+        actual_mapping = cast(dict[object, object], actual)
+        if set(expected_mapping) != set(actual_mapping):
+            raise ValueError(f"{label} keys differ")
+        for key, expected_value in expected_mapping.items():
+            require_semantic_match(
+                expected_value,
+                actual_mapping[key],
+                label=f"{label}.{key}",
+                relative_tolerance=relative_tolerance,
+                absolute_tolerance=absolute_tolerance,
+            )
+        return
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            raise TypeError(f"{label} type differs")
+        expected_values = cast(list[object], expected)
+        actual_values = cast(list[object], actual)
+        if len(expected_values) != len(actual_values):
+            raise ValueError(f"{label} list shape differs")
+        for index, (expected_value, actual_value) in enumerate(
+            zip(expected_values, actual_values, strict=True)
+        ):
+            require_semantic_match(
+                expected_value,
+                actual_value,
+                label=f"{label}[{index}]",
+                relative_tolerance=relative_tolerance,
+                absolute_tolerance=absolute_tolerance,
+            )
+        return
+    if isinstance(expected, bool) or expected is None or isinstance(expected, str):
+        if actual != expected or type(actual) is not type(expected):
+            raise ValueError(f"{label} differs: {actual!r} != {expected!r}")
+        return
+    if isinstance(expected, int):
+        if (
+            not isinstance(actual, int)
+            or isinstance(actual, bool)
+            or actual != expected
+        ):
+            raise ValueError(f"{label} differs: {actual!r} != {expected!r}")
+        return
+    if isinstance(expected, float):
+        if not isinstance(actual, int | float) or isinstance(actual, bool):
+            raise TypeError(f"{label} numeric type differs")
+        if not math.isclose(
+            float(actual),
+            expected,
+            rel_tol=relative_tolerance,
+            abs_tol=absolute_tolerance,
+        ):
+            raise ValueError(f"{label} differs: {actual!r} != {expected!r}")
+        return
+    raise TypeError(f"{label} contains unsupported value {expected!r}")
+
+
+def recompute_semantic_metrics(
+    model_states: object,
+    config: CalculatorRecurrenceConfig,
+) -> tuple[dict[str, object], dict[str, float]]:
+    """Re-evaluate checkpoint states rather than trusting result metrics."""
+    models = restricted_restore_models(
+        model_states,
+        maximum_width=config.maximum_width,
+    )
+    initial_shared = PhaseFullAdderCircuit(seed=config.initialization_seed)
+    initials: dict[str, CalculatorCircuit | None] = {
+        "shared": initial_shared,
+        "prefix_unshared": PositionwisePhaseFullAdderCircuit(
+            config.maximum_width, seed=config.initialization_seed
+        ),
+        "balanced_independent": PositionwisePhaseFullAdderCircuit(
+            config.maximum_width, seed=config.initialization_seed
+        ),
+        "balanced_cloned": transport_shared_cell_to_positionwise(
+            initial_shared,
+            maximum_width=config.maximum_width,
+        ),
+        "transported_shared": None,
+    }
+    samples = sampled_operand_pairs(config)
+    evaluation: dict[str, object] = {
+        name: {
+            **evaluate_circuit(model, config, samples),
+            "coefficients": coefficient_metrics(model, initials[name]),
+        }
+        for name, model in models.items()
+    }
+    shared = models["shared"]
+    balanced_cloned = models["balanced_cloned"]
+    transported = models["transported_shared"]
+    if not isinstance(shared, PhaseFullAdderCircuit):
+        raise TypeError("restored shared model has the wrong type")
+    if not isinstance(balanced_cloned, PositionwisePhaseFullAdderCircuit):
+        raise TypeError("restored balanced-cloned model has the wrong type")
+    if not isinstance(transported, PositionwisePhaseFullAdderCircuit):
+        raise TypeError("restored transported model has the wrong type")
+    expanded_shared = shared.coefficients.expand(config.maximum_width, -1, -1)
+    law_checks = {
+        "balanced_cloned_to_shared_coefficient_max_abs": (
+            coefficient_max_abs_difference(
+                balanced_cloned.coefficients,
+                expanded_shared,
+            )
+        ),
+        "transported_to_shared_coefficient_max_abs": (
+            coefficient_max_abs_difference(
+                transported.coefficients,
+                expanded_shared,
+            )
+        ),
+    }
+    return evaluation, law_checks
+
+
 def verify(
     result_path: Path,
     bundle_path: Path,
 ) -> dict[str, object]:
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
     result_path = result_path.resolve()
     bundle_path = bundle_path.resolve()
     result_payload = result_path.read_bytes()
@@ -162,6 +304,20 @@ def verify(
     loaded_counts = restricted_load_model_states(
         checkpoint.get("model_states"),
         maximum_width=config.maximum_width,
+    )
+    recomputed_evaluation, recomputed_law_checks = recompute_semantic_metrics(
+        checkpoint.get("model_states"),
+        config,
+    )
+    require_semantic_match(
+        result.get("evaluation"),
+        recomputed_evaluation,
+        label="evaluation",
+    )
+    require_semantic_match(
+        result.get("executable_law_checks"),
+        recomputed_law_checks,
+        label="executable_law_checks",
     )
 
     start_value = result.get("start_record")
@@ -225,6 +381,7 @@ def verify(
         "source_members": len(source_hashes),
         "named_seed_roots": len(roots),
         "restricted_model_counts": loaded_counts,
+        "checkpoint_semantic_recomputation": "passed",
         "start_result_identity": "passed",
     }
 

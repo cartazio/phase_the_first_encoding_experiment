@@ -14,8 +14,9 @@ Pushed commit `90b0d69` contains the balanced calculator recurrence library,
 thin runner, independent verifier, and tests; `8212e80` adds the compact result
 summarizer. The historical-root replay and three fresh-root full runs completed
 and independently verified. Shared, balanced-independent, balanced-cloned, and
-transported arms were hard-exact through width 30 in every run. Prefix-only
-unshared remained broken beyond its exposed cells.
+transported arms were exhaustive-hard-correct through width 8 and correct on
+all 4,096 sampled width-30 pairs in every run. Prefix-only unshared remained
+broken beyond its exposed cells.
 
 The repaired conclusion has been explained to Carter: the original result was
 missing-exposure versus pooled reuse, not recurrence versus memorization.
