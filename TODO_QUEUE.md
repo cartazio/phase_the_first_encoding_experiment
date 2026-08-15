@@ -62,12 +62,12 @@ packet law.
 - [x] Specify a radix-2 butterfly recurrence independently of the calculator.
 - [x] Keep analytic versus learned twiddle schedules, complex versus paired-real
       storage, and shared versus stage-specific cells as separate axes.
-- [ ] Train on declared small transform lengths and execute additional stages at
+- [x] Train on declared small transform lengths and execute additional stages at
       unseen lengths.
 - [x] Add exposure-balanced, transported-cell, and unshared-stage controls.
-- [ ] Check direct-transform agreement, inverse, Parseval, convolution, and
+- [x] Check direct-transform agreement, inverse, Parseval, convolution, and
       stagewise error growth.
-- [ ] Run recorded-root comparisons when available and multiple fresh roots.
+- [x] Run recorded-root comparisons when available and multiple fresh roots.
 
 ### 3c. Exact radix-2 GF257 NTT
 
@@ -157,6 +157,21 @@ tuned while item 3 is active.
 
 ## Execution log
 
+- 2026-08-15: Item 3b completed through Carter review from clean pushed commit
+  `c4e1c55`. Three paired v2 replays of the motivating v1 roots and three fresh
+  v2 instances all passed independent selected/final checkpoint semantic
+  recomputation, bundle/source hashes, fresh-or-replayed root provenance, and
+  start/result identity. Selected shared cores executed four held-out stages
+  with length-256 complex128-reference error `1.47e-7` to `1.72e-7`; untied
+  banks remained accurate through trained stage three and jumped to `0.929` to
+  `1.003` exactly at untouched stage four. Paired stage-four errors reproduced
+  exactly. Complex128 direct and factored definitions agree around `4e-14`;
+  complex64 factorization sits near `1.9e-7`. Higher-precision training targets
+  explain most paired v1-to-v2 improvement; training-loss selection separately
+  protects new roots from fixed-rate Adam tail excursions. The supported claim
+  is reuse of one learned butterfly under an analytic twiddle/topology law, not
+  learned twiddles, topology, or a generic Fourier learner. Item 3c is next.
+
 - 2026-08-15: Item 3b v1 ran three fresh-root full instances from clean pushed
   commit `60e6f74`; every bundle and restored-checkpoint evaluation verified.
   Shared cores executed four held-out stages, while both untied banks jumped to
@@ -167,7 +182,8 @@ tuned while item 3 is active.
   and proposed repair before the plan changed. The v2 instrument now preserves
   training-loss-selected and final states/evaluations and uses a complex128
   external DFT; 23 focused laws, Ruff, strict Pyright, CLI preflights, and v1
-  summarizer compatibility pass. It has not executed yet.
+  summarizer compatibility pass. This pre-execution entry is superseded by the
+  completed v2 evidence above.
 
 - 2026-08-14: Item 3b instrument implemented. The model library supplies exact,
   shared, stagewise, cyclic-seen-stage, and transported radix-2 mechanisms; the

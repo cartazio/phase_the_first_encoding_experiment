@@ -8,6 +8,25 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-15 — Item 3b complete; exact GF257 NTT is active
+
+Item 3b completed through Carter review from clean pushed commit `c4e1c55`.
+Three paired v2 replays and three fresh v2 executions all passed dual-state
+semantic verification. One learned complex butterfly, under analytic twiddles
+and topology, executed four held-out stages at the complex64 arithmetic floor.
+Both untied banks broke exactly at their first untouched random core. The claim
+is deliberately narrow: reusable butterfly law, not learned twiddles,
+factorization topology, or generic Fourier learning.
+
+The six result hashes begin `ee9430caef72`, `a01875274e6e`, `e83dcdda97da`,
+`1ce5a09b708f`, `3d9d51c9b751`, and `a7715834d09f`. Complex128 external-oracle
+agreement is about `4e-14`; complex64 factorization error is about `1.9e-7`.
+Higher-precision targets explain most paired v1-to-v2 improvement, while
+training-loss selection independently protects fresh runs from Adam tail
+excursions. Next inspect existing exact GF257 sources and specify item 3c before
+implementation. Keep graph-law evidence separate from item-5 CUDA feasibility;
+item 4 remains dormant.
+
 ## 2026-08-15 — Item 3b v2 correction ready for clean-commit smoke
 
 Three verified v1 fresh-root runs established the narrow mechanism: a learned

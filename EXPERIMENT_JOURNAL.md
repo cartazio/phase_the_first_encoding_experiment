@@ -9,6 +9,31 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-15 — Fourier v2 recovers one reusable butterfly at arithmetic floor
+
+From clean pushed commit `c4e1c55`, three paired replays of the v1 root sets and
+three fresh-root v2 executions all passed independent verification of their
+ten-member bundles, seven source snapshots, selected and final restricted
+checkpoint states, regenerated training objectives, complete selected/final
+evaluations, and start/result root identity. Selected shared cores reached
+length-256 external-DFT relative error `1.47e-7` to `1.72e-7`. Prefix and
+balanced untied banks stayed near `1e-7` through trained stage three, then
+jumped to `0.929` to `1.003` exactly when stage four first applied an untouched
+random core. The paired replay jumps were exactly `1.00850`, `0.94224`, and
+`0.96271`, matching their v1 roots.
+
+Complex128 direct and factored definitions agree to `4.17e-14` to `4.22e-14`;
+the complex64 factorization differs from that reference by `1.90e-7` to
+`1.94e-7`. The tiny selected coefficient deviations reduce length-256 error by
+`10.5%` to `23.5%` versus the exact complex64 core on these six panels, while
+being worse at length two; this is implementation-rounding calibration, not a
+new mathematical butterfly. Paired final-state comparison shows the corrected
+training target explains most v1-to-v2 improvement. Selection still prevents
+large independent Adam tail excursions: fresh final length-256 errors ranged
+from `8.24e-7` to `1.64e-4`, versus selected `1.47e-7` to `1.72e-7`. Result
+hashes begin `ee9430caef72`, `a01875274e6e`, `e83dcdda97da`, `1ce5a09b708f`,
+`3d9d51c9b751`, and `a7715834d09f`.
+
 ## 2026-08-15 — Three Fourier runs expose endpoint drift and phase accumulation
 
 Three fresh-root item-3b executions from pushed commit `60e6f74` passed
