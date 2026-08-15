@@ -16,17 +16,19 @@ six typed families, an ordered noncommutative six-atom teacher word,
 equivalence-class aliases, nuisances, and eight extra illegal-signature
 sentinels. Seed root:
 `c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
-Ruff and strict Pyright pass; seven focused tests prove counts, signature
+Ruff and strict Pyright pass; ten focused tests prove counts, signature
 support, complex-linearity of phase blocks, exact declared alias spans with no
 undeclared duplicates, contraction through depth 64, and word-order
 sensitivity. The custom Torch build lacks LAPACK SVD, so recurrence contraction
 is certified by the induced infinity norm instead.
 
-No controller or recovery result exists yet. Next implement the common dataset,
-support/equivalence metrics, typed intervention search, and controls before any
-claim of CML recovery. Separately, Carter proposed shared FFT butterflies and
-exact GF257 NTT factorizations as later recurrence tests; this is recorded in
-`POSITIVE_IDEAS.md` and queue item 8, not merged into item 4.
+The common endpoint generator now gives initial states, depths, and target noise
+independent named RNG streams. Its support metric credits declared aliases while
+penalizing redundant aliases and illegal selections. No controller or recovery
+result exists yet. Next implement typed intervention search and the controls
+before any claim of CML recovery. Separately, Carter proposed shared FFT
+butterflies and exact GF257 NTT factorizations as later recurrence tests; this is
+recorded in `POSITIVE_IDEAS.md` and queue item 8, not merged into item 4.
 
 ## 2026-08-14 20:20 NYC — Fourier topology control complete; typed recovery next
 

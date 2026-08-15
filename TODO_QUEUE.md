@@ -167,6 +167,12 @@ packet law.
   is `c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
   Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence law tests
   pass. Controllers and recovery measurements have not run.
+- 2026-08-14: Item 4 common evaluation substrate added. Initial states, depths,
+  and target noise use independent named SHA3-derived streams; enabling noise
+  cannot shift examples or depth assignments. Equivalence-aware support metrics
+  credit one declared rotated-basis alias, but penalize redundant aliases and
+  illegal sentinels. Ruff, strict Pyright, and 10 focused tests pass. No
+  controller result exists yet.
 - 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
   Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
   256 as a later calculator family; do not fold them into typed CML recovery.

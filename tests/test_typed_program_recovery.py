@@ -10,10 +10,14 @@ from phase_the_first.typed_program_recovery import (
     ILLEGAL_SENTINEL_COUNT,
     LEGAL_ATOM_COUNT,
     STATE_WIDTH,
+    RecoveryDatasetConfig,
+    apply_transition_depths,
     build_typed_program_dictionary,
     equivalence_aware_support,
+    generate_recovery_dataset,
     program_word_matrix,
     recurrent_trajectory,
+    support_metrics,
     teacher_matrix,
     validate_legal_support,
 )
@@ -133,3 +137,77 @@ def test_teacher_program_is_an_ordered_noncommutative_word() -> None:
     reverse = program_word_matrix(dictionary, tuple(reversed(word)))
 
     assert not torch.equal(forward, reverse)
+
+
+def test_dataset_streams_are_reproducible_and_noise_independent() -> None:
+    dictionary = build_typed_program_dictionary(ROOT_SEED)
+    clean = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(ROOT_SEED, sample_count=37, maximum_depth=8),
+    )
+    repeated = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(ROOT_SEED, sample_count=37, maximum_depth=8),
+    )
+    noisy = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(
+            ROOT_SEED,
+            sample_count=37,
+            maximum_depth=8,
+            noise_standard_deviation=1.0e-3,
+        ),
+    )
+
+    torch.testing.assert_close(clean.initial, repeated.initial, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(clean.depths, repeated.depths, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(clean.targets, repeated.targets, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(clean.initial, noisy.initial, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(clean.depths, noisy.depths, rtol=0.0, atol=0.0)
+    assert not torch.equal(clean.targets, noisy.targets)
+
+
+def test_dataset_endpoints_use_only_depths_one_through_eight() -> None:
+    dictionary = build_typed_program_dictionary(ROOT_SEED)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(ROOT_SEED, sample_count=101, maximum_depth=8),
+    )
+
+    assert int(dataset.depths.min()) == 1
+    assert int(dataset.depths.max()) == 8
+    torch.testing.assert_close(
+        dataset.targets,
+        apply_transition_depths(
+            dataset.initial,
+            teacher_matrix(dictionary),
+            dataset.depths,
+        ),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_support_metrics_are_equivalence_aware_but_penalize_redundancy() -> None:
+    dictionary = build_typed_program_dictionary(ROOT_SEED)
+    aliases = tuple(atom_id + 1 for atom_id in dictionary.teacher_atom_ids)
+
+    teacher = support_metrics(dictionary, dictionary.teacher_atom_ids)
+    alias = support_metrics(dictionary, aliases)
+    redundant = support_metrics(
+        dictionary,
+        (*dictionary.teacher_atom_ids, dictionary.teacher_atom_ids[0] + 1),
+    )
+    illegal = support_metrics(
+        dictionary,
+        (*dictionary.teacher_atom_ids[:-1], dictionary.illegal_sentinels[0].atom_id),
+    )
+
+    assert teacher.equivalence_aware_exact_recovery
+    assert alias.equivalence_aware_exact_recovery
+    assert teacher.f1 == alias.f1 == 1.0
+    assert not redundant.equivalence_aware_exact_recovery
+    assert redundant.redundant_selections == 1
+    assert redundant.precision < 1.0
+    assert illegal.illegal_selections == 1
+    assert illegal.recall == 5.0 / 6.0

@@ -89,6 +89,59 @@ class TypedProgramDictionary:
             lookup[atom_id].equivalence_class for atom_id in self.teacher_atom_ids
         )
 
+    @property
+    def family_names(self) -> tuple[str, ...]:
+        return tuple(spec.name for spec in _FAMILY_SPECS)
+
+    def legal_atoms_in_family(self, family: str) -> tuple[TypedOperatorAtom, ...]:
+        if family not in self.family_names:
+            raise ValueError(f"unknown typed atom family: {family}")
+        return tuple(
+            atom for atom in self.legal_atoms if atom.family == family
+        )
+
+
+@dataclass(frozen=True)
+class RecoveryDatasetConfig:
+    root_seed_hex: str
+    sample_count: int
+    maximum_depth: int = 8
+    noise_standard_deviation: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.sample_count < 1:
+            raise ValueError("recovery dataset must contain at least one sample")
+        if self.maximum_depth < 1:
+            raise ValueError("recovery dataset depth must be positive")
+        if self.noise_standard_deviation < 0.0:
+            raise ValueError("recovery noise cannot be negative")
+
+
+@dataclass(frozen=True)
+class RecoveryDataset:
+    initial: Tensor
+    depths: Tensor
+    targets: Tensor
+
+    def __post_init__(self) -> None:
+        if self.initial.ndim != 2 or self.initial.shape[1] != STATE_WIDTH:
+            raise ValueError("recovery initial states have the wrong shape")
+        if self.depths.shape != (self.initial.shape[0],):
+            raise ValueError("recovery depth vector has the wrong shape")
+        if self.targets.shape != self.initial.shape:
+            raise ValueError("recovery targets have the wrong shape")
+
+
+@dataclass(frozen=True)
+class ProgramSupportMetrics:
+    precision: float
+    recall: float
+    f1: float
+    equivalence_aware_exact_recovery: bool
+    illegal_selections: int
+    redundant_selections: int
+    selected_atoms: int
+
 
 @dataclass(frozen=True)
 class _FamilySpec:
@@ -423,9 +476,114 @@ def recurrent_trajectory(initial: Tensor, transition: Tensor, *, depth: int) -> 
     return torch.stack(states, dim=0)
 
 
+def apply_transition_depths(
+    initial: Tensor,
+    transition: Tensor,
+    depths: Tensor,
+) -> Tensor:
+    """Apply one shared transition a different positive depth to each sample."""
+    if initial.ndim != 2 or initial.shape[1] != STATE_WIDTH:
+        raise ValueError("program state batch has the wrong shape")
+    if transition.shape != (STATE_WIDTH, STATE_WIDTH):
+        raise ValueError("program transition has the wrong shape")
+    if depths.shape != (initial.shape[0],) or depths.dtype != torch.int64:
+        raise ValueError("program depths must be one int64 value per sample")
+    if bool(torch.any(depths < 1)):
+        raise ValueError("program depths must be positive")
+    state = initial.to(dtype=torch.float64)
+    states: list[Tensor] = []
+    for _ in range(int(depths.max())):
+        state = state @ transition.T
+        states.append(state)
+    stacked = torch.stack(states, dim=1)
+    gather_indices = (depths - 1).view(-1, 1, 1).expand(-1, 1, STATE_WIDTH)
+    return stacked.gather(1, gather_indices).squeeze(1)
+
+
+def generate_recovery_dataset(
+    dictionary: TypedProgramDictionary,
+    config: RecoveryDatasetConfig,
+) -> RecoveryDataset:
+    """Generate matched teacher endpoints with independent named RNG streams."""
+    initial_generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(config.root_seed_hex, "dataset-initial-states")
+    )
+    depth_generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(config.root_seed_hex, "dataset-depths")
+    )
+    noise_generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(config.root_seed_hex, "dataset-target-noise")
+    )
+    initial = torch.randn(
+        config.sample_count,
+        STATE_WIDTH,
+        generator=initial_generator,
+        dtype=torch.float64,
+    )
+    depths = torch.randint(
+        1,
+        config.maximum_depth + 1,
+        (config.sample_count,),
+        generator=depth_generator,
+        dtype=torch.int64,
+    )
+    targets = apply_transition_depths(initial, teacher_matrix(dictionary), depths)
+    if config.noise_standard_deviation > 0.0:
+        noise = torch.randn(
+            targets.shape,
+            generator=noise_generator,
+            dtype=torch.float64,
+        )
+        targets = targets + config.noise_standard_deviation * noise
+    return RecoveryDataset(initial=initial, depths=depths, targets=targets)
+
+
 def equivalence_aware_support(
     dictionary: TypedProgramDictionary,
     atom_ids: tuple[int, ...],
 ) -> frozenset[int]:
     lookup = dictionary.by_id
     return frozenset(lookup[atom_id].equivalence_class for atom_id in atom_ids)
+
+
+def support_metrics(
+    dictionary: TypedProgramDictionary,
+    selected_atom_ids: tuple[int, ...],
+) -> ProgramSupportMetrics:
+    lookup = dictionary.by_id
+    unknown = tuple(atom_id for atom_id in selected_atom_ids if atom_id not in lookup)
+    if unknown:
+        raise ValueError(f"unknown selected atom identities: {unknown}")
+    illegal = sum(not lookup[atom_id].legal for atom_id in selected_atom_ids)
+    legal_classes = tuple(
+        lookup[atom_id].equivalence_class
+        for atom_id in selected_atom_ids
+        if lookup[atom_id].legal
+    )
+    selected_classes = frozenset(legal_classes)
+    true_classes = dictionary.teacher_equivalence_classes
+    true_positive = len(selected_classes & true_classes)
+    selected_count = len(selected_atom_ids)
+    precision = 0.0 if selected_count == 0 else true_positive / selected_count
+    recall = true_positive / len(true_classes)
+    f1 = (
+        0.0
+        if precision + recall == 0.0
+        else 2.0 * precision * recall / (precision + recall)
+    )
+    redundant = len(legal_classes) - len(selected_classes)
+    exact = (
+        selected_classes == true_classes
+        and selected_count == len(true_classes)
+        and illegal == 0
+        and redundant == 0
+    )
+    return ProgramSupportMetrics(
+        precision=precision,
+        recall=recall,
+        f1=f1,
+        equivalence_aware_exact_recovery=exact,
+        illegal_selections=illegal,
+        redundant_selections=redundant,
+        selected_atoms=selected_count,
+    )
