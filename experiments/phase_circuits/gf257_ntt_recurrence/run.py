@@ -285,7 +285,7 @@ def main() -> None:
         "treatment": {
             "field": "GF(257) canonical int64 residues",
             "primitive_generator": 3,
-            "learned_object": "exact 2x2 local butterfly law",
+            "learned_object": "exact 2x2 local butterfly circuit",
             "twiddles_and_topology": "analytic radix-2 schedule",
             "identification": "exact finite-field linear solve",
             "held_out_physical_stages": list(

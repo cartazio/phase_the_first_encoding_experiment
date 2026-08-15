@@ -1,6 +1,6 @@
-"""Radix-2 complex Fourier recurrence mechanisms.
+"""Complex radix-2 butterfly execution and trainable butterfly modules.
 
-This module owns transform laws and reusable model components. Experiment data,
+This module defines shared and stage-specific trainable butterfly modules. Experiment data,
 training policy, artifact publication, and conclusions live elsewhere.
 
 Author: Carter Schonwald
@@ -68,7 +68,7 @@ def exact_butterfly_coefficients(
 
 
 class ComplexButterflyCore(nn.Module):
-    """One learned complex two-input/two-output butterfly law."""
+    """One learned complex two-input/two-output butterfly circuit."""
 
     coefficients: nn.Parameter
 

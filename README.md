@@ -16,6 +16,12 @@ After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.
 
+All technical prose, identifiers, schemas, tests, logs, and result summaries
+follow [`writing_requirements.md`](writing_requirements.md): define claim-bearing
+terms in the document or through exact external references, then state each
+computation, comparison, sample, state transition, and claim boundary without
+requiring readers to guess what a coined label means.
+
 The stable, newest-first project journals are:
 
 - [`POSITIVE_IDEAS.md`](POSITIVE_IDEAS.md) for promising mechanisms not yet
