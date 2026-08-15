@@ -44,15 +44,16 @@ packet law.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Shared-versus-unshared Fourier calculator — COMPLETE
+## 3. Shared-versus-unshared Fourier calculator — ACTIVE
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
-- [x] Match train examples, optimizer stream, exposure, state budget, and
-      evaluation protocol.
+- [ ] Match or explicitly separate train exposure, mutable state, and reuse law.
 - [x] Train on the declared width range and evaluate unseen widths.
 - [x] Report in-range fit and out-of-range generalization separately.
-- [x] Decide whether recurrence/shared structure earned promotion.
+- [ ] Add balanced local-exposure and transported/reused-cell controls.
+- [ ] Run multiple new root instances.
+- [ ] Explain mechanisms and mismatches to Carter before revising conclusions.
 
 ## 4. Typed six-of-64 program recovery — ACTIVE
 
@@ -62,8 +63,8 @@ packet law.
 - [x] Install matched controls: typed dense, group shrinkage, random birth/death,
       scalar CML, paired-real realization, and matched MLP.
 - [x] Train through depth 8 and evaluate composition through depth 64 or beyond.
-- [x] Measure support F1, exact recovery, illegal selections, and extrapolation
-      in exploratory runs.
+- [ ] Define arm-correct support/reconstruction metrics and remeasure physical
+      sparsity, identity, illegal selection, and extrapolation.
 - [ ] Measure sample efficiency.
 - [x] Run exploratory calibration.
 - [ ] Freeze and run a confirmatory multi-seed follow-up.
@@ -240,9 +241,10 @@ packet law.
   group shrinkage explicitly. Ruff and strict Pyright pass; 26 focused tests
   pass. Next clean wind tunnel: 12 sparse events and `lambda=0.01`.
 - 2026-08-14: Item 4 second calibration completed from clean pushed commit
-  `ef827eb` and independently verified. Group shrinkage `lambda=0.01` recovered
-  exact six-of-six support (`F1=1.0`) with lower validation and fixed-depth
-  error than dense Adam. Typed recovery remained at five of six (`F1=0.8333`)
+  `ef827eb` and independently verified. Group shrinkage `lambda=0.01` ranked
+  all six teacher classes first with lower validation and fixed-depth error than
+  dense Adam, but later inspection found 55 of 64 blocks remained nonzero.
+  Typed recovery remained at five of six (`F1=0.8333`)
   but its repaired evidence stayed finite and used 83 probes. The final six
   events repeatedly proposed replacements for a correct family after rejection
   while an incorrect family survived. Add and law-test post-rejection family
@@ -255,3 +257,32 @@ packet law.
   remains uniform. Ruff and strict Pyright pass, all 27 focused tests pass, and
   the no-training CLI smoke passes. Next commit/push and execute calibration
   three from the clean commit with 12 events, cooldown 5, and `lambda=0.01`.
+- 2026-08-14: Item 4 third calibration completed and verified from clean pushed
+  commit `6c0bc0c`. The starvation bound executed correctly, but typed recovery
+  reached three of six classes (`F1=0.5`), equal to random; group shrinkage
+  `0.01` ranked all teacher classes first but retained 49 of 64 nonzero blocks.
+  The three typed runs used different policies and are not replications.
+  Before any frozen comparison, repair work accounting: 110 recorded selector
+  probes are candidate blocks, not 440 per-example birth VJPs, and 72 deletion
+  interventions are currently omitted. No further typed tuning is admitted
+  from this seed without a separately declared mechanistic hypothesis.
+- 2026-08-14: Carter rejected the five-event cooldown as scheduling
+  choreography without a model or evidence law. Calibration three used fresh
+  roots rather than replaying the instances that motivated the change, so its
+  three-of-six outcome is not a causal comparison with prior five-of-six runs.
+  Remove the cooldown code and preserve its bundled execution. Every future
+  mechanism change must replay all motivating instance roots before fresh-root
+  replication. Next repair resource accounting without changing policy.
+- 2026-08-14: Carter authorized new instances of suspicious experiments with
+  better evaluation and interpretation. Item 3 is reopened: its old shared arm
+  used 16 parameters while the positionwise bank used 480; only cells 0–3
+  received gradients, cell 0 lacked carry-in-one exposure, and cells 4–29 were
+  untouched. Preserve the result but narrow it to pooled reuse versus absent
+  exposure. Add balanced-exposure and transported-cell controls, then run
+  multiple new root instances. Item 4 first receives transactional paired-swap
+  diagnostics and honest data/work/state accounting.
+- 2026-08-14: Live cooldown policy removed while preserving its verified
+  `6c0bc0c` execution and source bundle. Ruff and strict Pyright pass; all 26
+  focused typed-program tests and the runner CLI smoke pass. The correction
+  commit records the third observation without treating cross-root outcomes as
+  mechanism attribution and reopens item 3's interpretation.

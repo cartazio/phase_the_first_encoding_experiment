@@ -7,19 +7,46 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-14 — Rejected typed families yield one full opportunity window
+## 2026-08-14 — Exploratory engineering outcomes are not biological failures
 
-When a whole-atom swap fails held-out probation, that family becomes ineligible
-for the next five proposal events: the opportunity width of the other five
-ordered slots. Among eligible families, signed identity-deletion loss still
-ranks retirement; inside the selected family, exact zero-gate RMS still ranks
-birth. No combined score changes units, and validation remains the admission
-decision.
+An exploratory execution produces an observation. A declared gate may be met
+or unmet; the outcome may expose a bad test, a bad mechanism-task match, an
+accounting defect, or a useful mechanism. Do not collapse those entities into
+“the model failed” or treat one engineering probe like organismal fitness.
 
-The cooldown is a starvation bound, not a round-robin replacement law. Accepted
-swaps do not trigger it. Events record the family index and exact eligibility
-return event. The uniformly random proposal control does not inherit this
-evidence-guided scheduling state.
+Mechanism attribution requires multiple paired replays of every motivating
+instance with one variable changed, followed by multiple fresh-root
+replications. Independent cross-examiners attack attribution and test match
+before any interpretation changes. Cross-seed differences alone are not causal
+evidence.
+
+## 2026-08-14 — RETRACTED: family cooldown is not program evidence
+
+The five-event family cooldown introduced at `6c0bc0c` is retracted. Five came
+only from the number of other slots. It was event-order choreography fitted to
+one trace, not causal evidence about a live atom or dormant candidate. Carter
+rejected it in chat, and the live implementation is removed.
+
+Calibration three used fresh roots, not the earlier motivating roots, so its
+three-of-six recovery cannot measure the cooldown's effect. Any future policy
+change motivated by an unmet gate must first replay every motivating root with
+only that policy changed, then use fresh roots to test generalization.
+Cross-seed outcome differences are not mechanism attribution.
+
+## 2026-08-14 — Calculator sharing result requires exposure-matched controls
+
+The preserved shared-versus-positionwise calculator execution used 16 shared
+parameters versus 480 positionwise parameters. Only positionwise cells zero
+through three received gradients; cells four through twenty-nine were untouched.
+The least-significant cell also never observed carry-in one, while the shared
+cell pooled carry contexts across positions. Its unseen-width result therefore
+demonstrates reusable parameter tying under pooled exposure, not a matched
+recurrence-versus-memorization mechanism comparison.
+
+Revalidation needs multiple new instances and separates two mechanisms:
+balanced local input support at trained positions, and transport/reuse at new
+positions. Report coefficient movement and input-triple exposure per position.
+Preserve the old execution and narrow its interpretation; do not erase it.
 
 ## 2026-08-14 — Typed CML separates retirement evidence from birth evidence
 

@@ -9,13 +9,54 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
-## 2026-08-14 — Group shrinkage recovers six of six in second calibration
+## 2026-08-14 — Calculator control audit narrows the preserved result
+
+The verified shared-positionwise artifact used 16 shared coefficients and a
+480-coefficient positionwise bank. Training widths two through four touched
+positionwise cells `(0,1,2,3)` on `(3,3,2,1)` panels per step and touched cells
+4–29 zero times. Position zero saw only carry-in zero and solved five of eight
+local truth-table rows; positions one through three solved eight of eight. The
+shared cell pooled all nine position uses per step and solved eight of eight.
+
+Thus the observed exact long-width shared addition and positionwise collapse
+are real, but the old title “recurrence defeats memorization” over-attributes
+them. The execution shows pooled/shared exposure yields one reusable full-adder
+cell while untouched independent cells remain unusable. It does not isolate
+recurrence from exposure or match state budget. Item 3 is reopened for multiple
+balanced-exposure and explicit transport/reuse instances.
+
+## 2026-08-14 — Fresh-root cooldown run recovers three of six
+
+From clean pushed commit `6c0bc0c`, the third typed six-of-64 wind tunnel used
+twelve events, a five-event post-rejection family cooldown, and group shrinkage
+`0.01`. The cooldown executed as coded: after a family-five rejection, all five
+other families received an event before family five was retried. Typed recovery
+reached three of six classes (`F1=0.5`), equal to random birth/death. It began at
+zero correct classes and admitted three correct atoms plus one wrong atom that
+improved short-depth validation.
+
+Group shrinkage ranked the teacher class first in all six families for the
+second consecutive fresh-root run at `lambda=0.01`, but retained 49 of 64
+physical nonzero blocks; dense Adam ranked three classes first. The three typed
+executions used different policies and are not treatment replications. This
+run used fresh roots rather than replaying the instances that motivated the
+cooldown, so it
+cannot identify a cooldown effect. Carter rejected the heuristic in review.
+Verification passed all artifact, source, root, restricted-load, and
+start/result checks. The typed `selector_probes=110` counter counts candidate
+atoms, not its 440 per-example birth VJPs, and omits 72 deletion interventions.
+Full report:
+[third typed six-of-64 exploratory result](notes/typed_six_of_64_exploratory_result_v1_20260814T215807NYC_af83b6607a90.md).
+
+## 2026-08-14 — Group shrinkage ranks all six teacher classes first
 
 From clean pushed commit `ef827eb123cf62908f0ffa6caba6e98272756381`, the
 second typed six-of-64 wind tunnel increased population events from eight to
-twelve and radial group shrinkage from `0.001` to `0.01`. Group shrinkage
-recovered all six teacher classes exactly (`F1=1.0`) and reached validation MSE
-`1.6039e-7`; dense Adam recovered three classes. The twelve-scalar typed atom
+twelve and radial group shrinkage from `0.001` to `0.01`. Group shrinkage's
+largest-norm report ranked all six teacher classes first and reached validation
+MSE `1.6039e-7`; dense Adam ranked three classes first. Restricted checkpoint
+inspection later showed 55 of 64 group blocks remained nonzero, so this was not
+physical six-block recovery. The twelve-scalar typed atom
 controller again recovered five classes (`F1=0.8333`, zero illegal), random
 birth/death recovered three, and scalar selection had five-class recall but
 four redundant fragments. This exploratory seed promotes `0.01` only as the

@@ -42,7 +42,6 @@ class SparseFitConfig:
     event_count: int = 12
     learning_rate: float = 2.0e-2
     minimum_improvement: float = 0.0
-    rejection_cooldown_events: int = 5
 
     def __post_init__(self) -> None:
         if min(
@@ -50,7 +49,6 @@ class SparseFitConfig:
             self.probation_steps,
             self.final_steps,
             self.event_count,
-            self.rejection_cooldown_events,
         ) < 0:
             raise ValueError("sparse fit step and event counts cannot be negative")
         if self.learning_rate <= 0.0:
@@ -62,7 +60,6 @@ class SparseFitConfig:
 @dataclass(frozen=True)
 class ControllerEvent:
     event_index: int
-    family_index: int
     retired_atom_id: int
     proposed_atom_id: int
     birth_score: float | None
@@ -71,7 +68,6 @@ class ControllerEvent:
     validation_loss_before: float
     validation_loss_after: float
     accepted: bool
-    rejection_cooldown_until_event: int | None
 
 
 @dataclass(frozen=True)
@@ -332,21 +328,13 @@ def _evidence_proposal(
     model: HardTypedWord,
     probe_dataset: RecoveryDataset,
     rejected: set[tuple[int, int]],
-    *,
-    event_index: int,
-    cooldown_until_event: tuple[int, ...],
 ) -> tuple[int, int, float, float, int]:
     deletion_deltas = tuple(
         deletion_loss_delta(model, probe_dataset, family_index=index)
         for index in range(len(model.support))
     )
     family_order = sorted(
-        (
-            index
-            for index in range(len(model.support))
-            if event_index >= cooldown_until_event[index]
-        ),
-        key=lambda index: deletion_deltas[index],
+        range(len(model.support)), key=lambda index: deletion_deltas[index]
     )
     for family_index in family_order:
         family = model.dictionary.family_names[family_index]
@@ -374,9 +362,7 @@ def _evidence_proposal(
                 deletion_deltas[family_index],
                 probes,
             )
-    if not family_order:
-        raise RuntimeError("all typed families are inside rejection cooldown")
-    raise RuntimeError("typed controller exhausted all eligible replacement proposals")
+    raise RuntimeError("typed controller exhausted all legal replacement proposals")
 
 
 def _random_proposal(
@@ -417,20 +403,12 @@ def run_typed_controller(
         initial_support,
         training_root_seed_hex=training_root_seed_hex,
     )
-    if (
-        policy == "typed_cml"
-        and config.rejection_cooldown_events >= len(model.support)
-    ):
-        raise ValueError(
-            "typed rejection cooldown must leave at least one family eligible"
-        )
     optimizer = torch.optim.Adam(
         model.parameters(), lr=config.learning_rate
     )
     _fit_steps(model, training_dataset, optimizer, steps=config.initial_steps)
     events: list[ControllerEvent] = []
     rejected: set[tuple[int, int]] = set()
-    cooldown_until_event = [0 for _ in model.support]
     selector_probes = 0
     random_generator = torch.Generator(device="cpu").manual_seed(
         derive_seed(controller_root_seed_hex, "random-controller-proposals")
@@ -438,11 +416,7 @@ def run_typed_controller(
     for event_index in range(config.event_count):
         if policy == "typed_cml":
             family_index, candidate, birth, deletion_delta, probes = _evidence_proposal(
-                model,
-                probe_dataset,
-                rejected,
-                event_index=event_index,
-                cooldown_until_event=tuple(cooldown_until_event),
+                model, probe_dataset, rejected
             )
         else:
             family_index, candidate = _random_proposal(model, random_generator)
@@ -469,24 +443,15 @@ def run_typed_controller(
         )
         after = _loss_value(model, validation_dataset)
         accepted = after + config.minimum_improvement < before
-        rejection_cooldown_until_event: int | None = None
         if not accepted:
             model.support = support_snapshot
             with torch.no_grad():
                 model.atom_parameters.copy_(parameter_snapshot)
             optimizer.load_state_dict(optimizer_snapshot)
-            if policy == "typed_cml":
-                rejected.add((retired, candidate))
-                rejection_cooldown_until_event = (
-                    event_index + config.rejection_cooldown_events + 1
-                )
-                cooldown_until_event[family_index] = (
-                    rejection_cooldown_until_event
-                )
+            rejected.add((retired, candidate))
         events.append(
             ControllerEvent(
                 event_index=event_index,
-                family_index=family_index,
                 retired_atom_id=retired,
                 proposed_atom_id=candidate,
                 birth_score=birth,
@@ -495,9 +460,6 @@ def run_typed_controller(
                 validation_loss_before=before,
                 validation_loss_after=after,
                 accepted=accepted,
-                rejection_cooldown_until_event=(
-                    rejection_cooldown_until_event
-                ),
             )
         )
     _fit_steps(model, training_dataset, optimizer, steps=config.final_steps)

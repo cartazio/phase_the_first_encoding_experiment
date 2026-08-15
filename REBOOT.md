@@ -8,6 +8,53 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Item 3 interpretation reopened for new instances
+
+The shared-positionwise calculator artifact remains byte-valid and its outputs
+remain observations. Its control was not exposure- or state-budget-matched:
+shared used 16 parameters, positionwise used 480; only cells 0–3 trained, and
+cell 0 never observed carry-in one. Cells 4–29 were untouched, so their unseen-
+width behavior was constructed by absent exposure.
+
+Carter authorized new instances of suspicious experiments with better
+evaluation and interpretation. Before revising the calculator conclusion, add
+balanced local-exposure and explicit transported/reused-cell controls, run
+multiple new root panels, and report per-position input support, coefficient
+movement, and physical parameter use. Item 4 likewise proceeds through paired
+transactional swap diagnostics rather than scoreboards.
+
+## 2026-08-14 — Carter rejected cooldown; paired replay law restored
+
+The five-event cooldown at `6c0bc0c` was fitted to one trace and had no causal
+or statistical derivation. Carter rejected the scheduling choreography. Its
+implementation, CLI axis, event fields, and forced-visitation test are removed.
+Calibration three remains preserved with its bundled source. Ruff and strict
+Pyright pass; all 26 focused typed-program tests and the no-training runner CLI
+pass after removal.
+
+That run used fresh roots instead of replaying the instances that motivated the
+change. Its three-of-six result cannot be compared causally with the earlier
+five-of-six results. Future mechanism changes must first replay every motivating
+instance root with only the mechanism changed, then run fresh roots. Next repair
+resource accounting without changing proposal policy.
+
+## 2026-08-14 — Third calibration observation; accounting repair comes next
+
+The clean pushed `6c0bc0c` run completed and independently verified. Typed
+family cooldown behaved as coded and recovery was three of six, equal to random
+birth/death. Group shrinkage `0.01` ranked all six teacher classes first for
+the second consecutive fresh-root run but retained 49 of 64 nonzero blocks.
+Report:
+`notes/typed_six_of_64_exploratory_result_v1_20260814T215807NYC_af83b6607a90.md`.
+
+Do not tune typed selection again from this seed. First correct resource
+accounting: typed `selector_probes=110` means candidate blocks, representing
+440 per-example birth VJPs at four probe examples, and the result omits 72
+full-panel deletion interventions. Add explicit candidate-block, birth-VJP,
+and deletion-intervention fields while preserving the compatibility counter.
+Then freeze a comparison designed to distinguish mechanism, task mismatch, and
+test mismatch; do not presume a typed-controller promotion result.
+
 ## 2026-08-14 — Typed family starvation bound implemented and law-tested
 
 The typed atom controller now gives a rejected family a five-event cooldown,
@@ -31,9 +78,10 @@ hashes, restricted checkpoint loading, all eleven fresh roots, exact
 start/result identity, and bundled source integrity. Report:
 `notes/typed_six_of_64_exploratory_result_v1_20260814T214648NYC_5628185522d6.md`.
 
-Radial group shrinkage recovered exact six-of-six support with validation MSE
-`1.6039e-7`; it is now the strongest calibrated control. Typed recovery again
-stopped at five of six. Its separated evidence is finite and selector work fell
+Radial group shrinkage ranked all six teacher classes first with validation MSE
+`1.6039e-7`, but later checkpoint inspection found 55 of 64 blocks nonzero.
+Typed recovery again stopped at five of six. Its separated evidence is finite
+and selector work fell
 to 83 probes, but events six through eleven repeatedly attacked already-correct
 family-four alias 49 after rejected probations while wrong family-two atom 32
 survived. Before another run, add a declared post-rejection family cooldown,
