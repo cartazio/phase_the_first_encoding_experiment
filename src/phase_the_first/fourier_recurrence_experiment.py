@@ -1,0 +1,514 @@
+"""Experiment laws for learned radix-2 Fourier recurrence.
+
+The transform mechanisms live in ``fourier_recurrence``. This module owns the
+declared treatment configuration, deterministic panels, training objectives,
+resource accounting, and evaluation metrics.
+
+Author: Carter Schonwald
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+import torch
+from torch import Tensor
+
+from phase_the_first.fourier_recurrence import (
+    ComplexButterflyCore,
+    StagewiseComplexButterflyBank,
+    direct_circular_convolution,
+    direct_dft,
+    exact_butterfly_coefficients,
+    radix2_fft_exact_trace,
+    radix2_fft_shared,
+    radix2_fft_stagewise,
+    radix2_ifft_exact,
+    radix2_ifft_shared,
+    radix2_ifft_stagewise,
+    radix2_stage_count,
+    transport_shared_core,
+)
+from phase_the_first.randomness import validate_seed_root_hex
+
+ROOT_NAMES = (
+    "model_initialization",
+    "training_panels",
+    "evaluation_panels",
+)
+MODEL_NAMES = (
+    "exact_analytic",
+    "shared_learned",
+    "prefix_stagewise",
+    "balanced_seen_stagewise",
+    "transported_shared",
+)
+
+type LearnedFourierModel = ComplexButterflyCore | StagewiseComplexButterflyBank
+
+
+@dataclass(frozen=True)
+class FourierRecurrenceConfig:
+    initialization_root_seed_hex: str
+    training_root_seed_hex: str
+    evaluation_root_seed_hex: str
+    steps: int = 2_000
+    learning_rate: float = 0.01
+    training_lengths: tuple[int, ...] = (2, 4, 8, 16)
+    evaluation_lengths: tuple[int, ...] = (2, 4, 8, 16, 32, 64, 128, 256)
+    training_examples_per_length: int = 64
+    evaluation_examples_per_length: int = 32
+
+    def __post_init__(self) -> None:
+        for root in (
+            self.initialization_root_seed_hex,
+            self.training_root_seed_hex,
+            self.evaluation_root_seed_hex,
+        ):
+            validate_seed_root_hex(root)
+        if self.steps < 1 or self.learning_rate <= 0:
+            raise ValueError("training steps and learning rate must be positive")
+        if (
+            self.training_examples_per_length < 1
+            or self.evaluation_examples_per_length < 1
+        ):
+            raise ValueError("Fourier panel sizes must be positive")
+        if not self.training_lengths or tuple(sorted(self.training_lengths)) != (
+            self.training_lengths
+        ):
+            raise ValueError("training lengths must be nonempty and sorted")
+        if not self.evaluation_lengths or tuple(sorted(self.evaluation_lengths)) != (
+            self.evaluation_lengths
+        ):
+            raise ValueError("evaluation lengths must be nonempty and sorted")
+        for length in (*self.training_lengths, *self.evaluation_lengths):
+            radix2_stage_count(length)
+        if not set(self.training_lengths).issubset(self.evaluation_lengths):
+            raise ValueError("evaluation lengths must include every training length")
+        if max(self.training_lengths) >= max(self.evaluation_lengths):
+            raise ValueError("evaluation must include a held-out transform length")
+        expected_training = tuple(
+            1 << stage for stage in range(1, self.trained_stage_count + 1)
+        )
+        if self.training_lengths != expected_training:
+            raise ValueError("training lengths must cover a contiguous stage prefix")
+
+    @property
+    def trained_stage_count(self) -> int:
+        return radix2_stage_count(max(self.training_lengths))
+
+    @property
+    def maximum_stage_count(self) -> int:
+        return radix2_stage_count(max(self.evaluation_lengths))
+
+    @property
+    def shared_initialization_seed(self) -> int:
+        return derive_seed(self.initialization_root_seed_hex, "shared-core")
+
+    @property
+    def stagewise_initialization_seed(self) -> int:
+        return derive_seed(self.initialization_root_seed_hex, "stagewise-bank")
+
+
+@dataclass
+class FourierTrainingOutcome:
+    shared: ComplexButterflyCore
+    prefix: StagewiseComplexButterflyBank
+    balanced: StagewiseComplexButterflyBank
+    transported: StagewiseComplexButterflyBank
+    losses: dict[str, tuple[float, ...]]
+
+    def models(self) -> dict[str, LearnedFourierModel | None]:
+        return {
+            "exact_analytic": None,
+            "shared_learned": self.shared,
+            "prefix_stagewise": self.prefix,
+            "balanced_seen_stagewise": self.balanced,
+            "transported_shared": self.transported,
+        }
+
+
+def derive_seed(root_hex: str, domain: str) -> int:
+    validate_seed_root_hex(root_hex)
+    digest = hashlib.sha3_256(
+        b"factored-complex-fourier-recurrence/v1\0"
+        + domain.encode("utf-8")
+        + b"\0"
+        + bytes.fromhex(root_hex)
+    ).digest()
+    return int.from_bytes(digest[:8], "little") & ((1 << 63) - 1)
+
+
+def complex_panel(
+    root_hex: str,
+    *,
+    domain: str,
+    examples: int,
+    length: int,
+    dtype: torch.dtype = torch.complex64,
+) -> Tensor:
+    if examples < 1:
+        raise ValueError("complex panel must contain an example")
+    if dtype not in (torch.complex64, torch.complex128):
+        raise TypeError("complex panel requires a complex dtype")
+    radix2_stage_count(length)
+    real_dtype = torch.float32 if dtype == torch.complex64 else torch.float64
+    generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(root_hex, f"{domain}/length-{length}")
+    )
+    scale = 2.0**-0.5
+    return torch.complex(
+        torch.randn(examples, length, generator=generator, dtype=real_dtype) * scale,
+        torch.randn(examples, length, generator=generator, dtype=real_dtype) * scale,
+    )
+
+
+def panels(
+    root_hex: str,
+    *,
+    domain: str,
+    examples: int,
+    lengths: tuple[int, ...],
+) -> dict[int, Tensor]:
+    return {
+        length: complex_panel(
+            root_hex,
+            domain=domain,
+            examples=examples,
+            length=length,
+        )
+        for length in lengths
+    }
+
+
+def normalized_transform_loss(predicted: Tensor, target: Tensor) -> Tensor:
+    if predicted.shape != target.shape:
+        raise ValueError("Fourier prediction and target shapes must match")
+    return torch.mean(torch.abs(predicted - target).square()) / predicted.shape[-1]
+
+
+def cyclic_stage_mappings(
+    stage_count: int, *, physical_stages: int
+) -> tuple[tuple[int, ...], ...]:
+    if not 1 <= stage_count <= physical_stages:
+        raise ValueError("logical stages must fit inside cyclic physical stages")
+    return tuple(
+        tuple((stage + offset) % physical_stages for stage in range(stage_count))
+        for offset in range(physical_stages)
+    )
+
+
+def _shared_objective(
+    core: ComplexButterflyCore,
+    training_panels: dict[int, Tensor],
+    targets: dict[int, Tensor],
+) -> Tensor:
+    losses = tuple(
+        normalized_transform_loss(radix2_fft_shared(core, values)[0], targets[length])
+        for length, values in training_panels.items()
+    )
+    return torch.stack(losses).mean()
+
+
+def _prefix_objective(
+    bank: StagewiseComplexButterflyBank,
+    training_panels: dict[int, Tensor],
+    targets: dict[int, Tensor],
+) -> Tensor:
+    losses = tuple(
+        normalized_transform_loss(
+            radix2_fft_stagewise(bank, values)[0],
+            targets[length],
+        )
+        for length, values in training_panels.items()
+    )
+    return torch.stack(losses).mean()
+
+
+def _balanced_objective(
+    bank: StagewiseComplexButterflyBank,
+    training_panels: dict[int, Tensor],
+    targets: dict[int, Tensor],
+    *,
+    trained_stage_count: int,
+) -> Tensor:
+    losses: list[Tensor] = []
+    for length, values in training_panels.items():
+        for mapping in cyclic_stage_mappings(
+            radix2_stage_count(length),
+            physical_stages=trained_stage_count,
+        ):
+            losses.append(
+                normalized_transform_loss(
+                    radix2_fft_stagewise(
+                        bank,
+                        values,
+                        physical_stage_mapping=mapping,
+                    )[0],
+                    targets[length],
+                )
+            )
+    return torch.stack(losses).sum() / len(training_panels)
+
+
+def _optimizer_step(
+    optimizer: torch.optim.Optimizer,
+    objective: Tensor,
+) -> float:
+    optimizer.zero_grad(set_to_none=True)
+    objective.backward()
+    optimizer.step()
+    return float(objective.detach())
+
+
+def train_fourier_recurrence(
+    config: FourierRecurrenceConfig,
+) -> FourierTrainingOutcome:
+    training_panels = panels(
+        config.training_root_seed_hex,
+        domain="training-input",
+        examples=config.training_examples_per_length,
+        lengths=config.training_lengths,
+    )
+    targets = {length: direct_dft(values) for length, values in training_panels.items()}
+    shared = ComplexButterflyCore(seed=config.shared_initialization_seed)
+    prefix = StagewiseComplexButterflyBank(
+        config.maximum_stage_count,
+        seed=config.stagewise_initialization_seed,
+    )
+    balanced = StagewiseComplexButterflyBank(
+        config.maximum_stage_count,
+        seed=config.stagewise_initialization_seed,
+    )
+    optimizers = {
+        "shared_learned": torch.optim.Adam(
+            shared.parameters(), lr=config.learning_rate
+        ),
+        "prefix_stagewise": torch.optim.Adam(
+            prefix.parameters(), lr=config.learning_rate
+        ),
+        "balanced_seen_stagewise": torch.optim.Adam(
+            balanced.parameters(), lr=config.learning_rate
+        ),
+    }
+    loss_lists: dict[str, list[float]] = {name: [] for name in optimizers}
+    for _step in range(config.steps):
+        loss_lists["shared_learned"].append(
+            _optimizer_step(
+                optimizers["shared_learned"],
+                _shared_objective(shared, training_panels, targets),
+            )
+        )
+        loss_lists["prefix_stagewise"].append(
+            _optimizer_step(
+                optimizers["prefix_stagewise"],
+                _prefix_objective(prefix, training_panels, targets),
+            )
+        )
+        loss_lists["balanced_seen_stagewise"].append(
+            _optimizer_step(
+                optimizers["balanced_seen_stagewise"],
+                _balanced_objective(
+                    balanced,
+                    training_panels,
+                    targets,
+                    trained_stage_count=config.trained_stage_count,
+                ),
+            )
+        )
+    transported = transport_shared_core(
+        shared,
+        maximum_stages=config.maximum_stage_count,
+    )
+    return FourierTrainingOutcome(
+        shared=shared,
+        prefix=prefix,
+        balanced=balanced,
+        transported=transported,
+        losses={name: tuple(values) for name, values in loss_lists.items()},
+    )
+
+
+def _forward_trace(
+    model: LearnedFourierModel | None,
+    values: Tensor,
+) -> tuple[Tensor, tuple[Tensor, ...]]:
+    if model is None:
+        return radix2_fft_exact_trace(values)
+    if isinstance(model, ComplexButterflyCore):
+        return radix2_fft_shared(model, values)
+    return radix2_fft_stagewise(model, values)
+
+
+def _inverse(
+    model: LearnedFourierModel | None,
+    values: Tensor,
+) -> Tensor:
+    if model is None:
+        return radix2_ifft_exact(values)
+    if isinstance(model, ComplexButterflyCore):
+        return radix2_ifft_shared(model, values)
+    return radix2_ifft_stagewise(model, values)
+
+
+def _error_metrics(predicted: Tensor, target: Tensor) -> dict[str, float]:
+    error = predicted - target
+    target_energy = torch.sum(torch.abs(target).square())
+    return {
+        "mse": float(torch.mean(torch.abs(error).square())),
+        "maximum_absolute_error": float(torch.max(torch.abs(error))),
+        "relative_l2": float(
+            torch.sqrt(torch.sum(torch.abs(error).square()) / target_energy)
+        ),
+    }
+
+
+@torch.no_grad()
+def evaluate_fourier_model(
+    model: LearnedFourierModel | None,
+    left: Tensor,
+    right: Tensor,
+) -> dict[str, object]:
+    target, target_trace = radix2_fft_exact_trace(left)
+    direct_target = direct_dft(left)
+    predicted, predicted_trace = _forward_trace(model, left)
+    inverse_from_oracle = _inverse(model, direct_target)
+    roundtrip = _inverse(model, predicted)
+    predicted_convolution = _inverse(
+        model,
+        _forward_trace(model, left)[0] * _forward_trace(model, right)[0],
+    )
+    direct_convolution = direct_circular_convolution(left, right)
+    input_energy = torch.sum(torch.abs(left).square(), dim=-1)
+    transformed_energy = torch.sum(torch.abs(predicted).square(), dim=-1)
+    parseval_relative = torch.abs(
+        transformed_energy - left.shape[-1] * input_energy
+    ) / (left.shape[-1] * input_energy)
+    return {
+        "forward_vs_factored_oracle": _error_metrics(predicted, target),
+        "factored_oracle_vs_direct_dft": _error_metrics(target, direct_target),
+        "inverse_from_direct_dft": _error_metrics(inverse_from_oracle, left),
+        "forward_inverse_roundtrip": _error_metrics(roundtrip, left),
+        "parseval": {
+            "mean_relative_error": float(torch.mean(parseval_relative)),
+            "maximum_relative_error": float(torch.max(parseval_relative)),
+        },
+        "circular_convolution": _error_metrics(
+            predicted_convolution,
+            direct_convolution,
+        ),
+        "stagewise_forward_error": [
+            _error_metrics(predicted_stage, target_stage)
+            for predicted_stage, target_stage in zip(
+                predicted_trace,
+                target_trace,
+                strict=True,
+            )
+        ],
+    }
+
+
+@torch.no_grad()
+def coefficient_metrics(
+    model: LearnedFourierModel | None,
+    *,
+    trained_stage_count: int,
+) -> dict[str, object]:
+    exact = exact_butterfly_coefficients()
+    if model is None:
+        return {"maximum_absolute_error": 0.0, "mutable_real_scalars": 0}
+    if isinstance(model, ComplexButterflyCore):
+        return {
+            "maximum_absolute_error": float(
+                torch.max(torch.abs(model.coefficients - exact))
+            ),
+            "mutable_real_scalars": 2 * model.coefficients.numel(),
+        }
+    per_stage = torch.amax(
+        torch.abs(model.coefficients - exact[None, ...]),
+        dim=(-2, -1),
+    )
+    return {
+        "maximum_absolute_error_by_stage": per_stage.tolist(),
+        "seen_stage_maximum_absolute_error": float(
+            torch.max(per_stage[:trained_stage_count])
+        ),
+        "held_out_stage_maximum_absolute_error": float(
+            torch.max(per_stage[trained_stage_count:])
+        ),
+        "mutable_real_scalars": 2 * model.coefficients.numel(),
+    }
+
+
+def evaluate_fourier_recurrence(
+    outcome: FourierTrainingOutcome,
+    config: FourierRecurrenceConfig,
+) -> dict[str, object]:
+    left_panels = panels(
+        config.evaluation_root_seed_hex,
+        domain="evaluation-left",
+        examples=config.evaluation_examples_per_length,
+        lengths=config.evaluation_lengths,
+    )
+    right_panels = panels(
+        config.evaluation_root_seed_hex,
+        domain="evaluation-right",
+        examples=config.evaluation_examples_per_length,
+        lengths=config.evaluation_lengths,
+    )
+    return {
+        name: {
+            "coefficients": coefficient_metrics(
+                model,
+                trained_stage_count=config.trained_stage_count,
+            ),
+            "lengths": {
+                str(length): evaluate_fourier_model(
+                    model,
+                    left_panels[length],
+                    right_panels[length],
+                )
+                for length in config.evaluation_lengths
+            },
+        }
+        for name, model in outcome.models().items()
+    }
+
+
+def butterfly_applications_per_vector(length: int) -> int:
+    return length * radix2_stage_count(length) // 2
+
+
+def resource_accounting(config: FourierRecurrenceConfig) -> dict[str, object]:
+    vectors_per_step = config.training_examples_per_length * len(
+        config.training_lengths
+    )
+    applications_per_step = config.training_examples_per_length * sum(
+        butterfly_applications_per_vector(length) for length in config.training_lengths
+    )
+    return {
+        "whole_transform_targets_per_step": {
+            "shared_learned": vectors_per_step,
+            "prefix_stagewise": vectors_per_step,
+            "balanced_seen_stagewise": (vectors_per_step * config.trained_stage_count),
+        },
+        "butterfly_applications_per_step": {
+            "shared_learned": applications_per_step,
+            "prefix_stagewise": applications_per_step,
+            "balanced_seen_stagewise": (
+                applications_per_step * config.trained_stage_count
+            ),
+        },
+        "logical_stage_exposure_per_balanced_physical_stage": {
+            str(logical_stage): len(config.training_lengths) - logical_stage
+            for logical_stage in range(config.trained_stage_count)
+        },
+        "held_out_physical_stage_training_applications": [
+            0
+            for _stage in range(
+                config.trained_stage_count,
+                config.maximum_stage_count,
+            )
+        ],
+    }

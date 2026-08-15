@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — First Fourier recurrence treatment holds out entire stages
+
+The first item-3b treatment uses native complex storage and analytic radix-2
+twiddles while learning only the shared two-input/two-output butterfly core.
+Train complete transforms at lengths 2, 4, 8, and 16; lengths 32, 64, 128, and
+256 add genuinely uninstantiated logical stages. Learned twiddle schedules and
+paired-real storage are later orthogonal axes, not bundled into this result.
+
+Compare an exact analytic oracle, one learned shared core, an ordinary
+stage-specific prefix bank, a cyclically balanced bank over only the four seen
+stages, and the learned shared core copied into fresh untied stage storage.
+Stages four through seven remain untouched in both independent banks. Report
+parameter/query/application budgets and test direct DFT agreement, inverse,
+Parseval, circular convolution, and error after every stage. Use separate fresh
+OS-CSPRNG roots for initialization, training panels, and evaluation panels.
+
 ## 2026-08-14 — Recurrence tests hold out instantiated positions or stages
 
 Balanced exposure across every physical cell is an optimization diagnostic,

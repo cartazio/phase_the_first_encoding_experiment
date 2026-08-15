@@ -59,7 +59,7 @@ packet law.
 
 ### 3b. Factored complex Fourier transform
 
-- [ ] Specify a radix-2 butterfly recurrence independently of the calculator.
+- [x] Specify a radix-2 butterfly recurrence independently of the calculator.
 - [ ] Keep analytic versus learned twiddle schedules, complex versus paired-real
       storage, and shared versus stage-specific cells as separate axes.
 - [ ] Train on declared small transform lengths and execute additional stages at
@@ -156,6 +156,13 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-14: Item 3b treatment specified before implementation. Native-complex
+  storage and analytic twiddles are fixed for the first treatment; only the
+  two-by-two butterfly core is learned. Lengths 2–16 train four logical stages;
+  lengths 32–256 are held out. Exact, shared, prefix-stage, seen-stage-balanced,
+  and transported-storage arms remain distinct. No independent arm may expose
+  physical stages four through seven during training.
 
 - 2026-08-14: Item 3a redo completed through Carter review from pushed commit
   `90b0d69`. The historical-root replay and three fresh-root executions all
