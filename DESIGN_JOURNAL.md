@@ -7,6 +7,20 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Typed recovery has six ordered family slots
+
+The common item-4 model composes exactly six family slots in declared order.
+A hard sparse word owns one coherent two-coordinate atom in each slot; dense
+and group-shrinkage controls may superpose multiple whole legal atoms within a
+slot. No controller may reorder families or move an atom across its declared
+family boundary. Empty slots are representable for causal deletion probes.
+
+This model boundary contains no controller policy. Typed CML must earn changes
+through whole-block remove/birth interventions, the random control receives the
+same event budget, and scalar CML selects individual basis coordinates so its
+unit of selection remains visibly different. Reporting the largest dense block
+per family does not turn a 128-scalar dense allocation into a sparse controller.
+
 ## 2026-08-14 — Execution seeds are fresh, named, and domain-separated
 
 Every new program execution elects fresh 256-bit roots from the operating-system

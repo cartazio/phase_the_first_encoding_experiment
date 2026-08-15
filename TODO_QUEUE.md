@@ -184,3 +184,9 @@ packet law.
 - 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
   Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
   256 as a later calculator family; do not fold them into typed CML recovery.
+- 2026-08-14: Item 4 common execution boundary implemented. Six declared family
+  slots now enforce order and read/write ownership. The hard word has one
+  coherent two-scalar block per slot; the dense word exposes all 64 legal
+  blocks without pretending its top-six report is sparse allocation. The model
+  library contains no controller policy. Ruff and strict Pyright pass; 15
+  focused tests pass. No recovery run has started.

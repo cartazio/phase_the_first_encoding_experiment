@@ -8,6 +8,21 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Typed word execution boundary implemented
+
+Queue item 4 now has a controller-neutral executable model boundary in
+`src/phase_the_first/typed_program_models.py`. `HardTypedWord` owns twelve
+mutable scalars as six coherent atom blocks. `DenseTypedWord` exposes all 64
+legal blocks, 128 mutable scalars, while using the same six ordered family-slot
+composition and recurrent endpoint contract. A dense top-block report is only
+a recovery measurement; it does not change the model's allocation.
+
+The underlying recovery library now rejects missing, reordered, or cross-family
+hard words, while dense controls may superpose legal whole atoms inside their
+own slots. Ruff and strict Pyright pass; 15 focused recovery/model tests pass.
+No controller policy has been implemented and no recovery experiment has run.
+Next install typed intervention search and genuinely distinct matched controls.
+
 ## 2026-08-14 — Fresh execution entropy replaces source-fixed roots
 
 Carter corrected the RNG law: every new program execution elects fresh 256-bit

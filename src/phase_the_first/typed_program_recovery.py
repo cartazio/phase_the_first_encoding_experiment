@@ -440,14 +440,45 @@ def program_word_matrix(
     *,
     decay: float = TEACHER_DECAY,
 ) -> Tensor:
-    """Compose an ordered word of near-identity typed transformations."""
-    atom_ids = tuple(atom_id for atom_id, _ in word)
+    """Compose one whole legal atom in each ordered typed family slot."""
+    if len(word) != len(dictionary.family_names):
+        raise ValueError("typed word must contain exactly one atom per family slot")
+    slots = tuple(((atom_id, block),) for atom_id, block in word)
+    return program_slots_matrix(dictionary, slots, decay=decay)
+
+
+def program_slots_matrix(
+    dictionary: TypedProgramDictionary,
+    slots: tuple[tuple[tuple[int, Tensor], ...], ...],
+    *,
+    decay: float = TEACHER_DECAY,
+) -> Tensor:
+    """Compose ordered family slots, each holding zero or more whole atoms.
+
+    Sparse words place one coherent two-coordinate atom in each slot. Dense
+    controls may superpose several legal atoms inside a slot, but may not move
+    an atom across its declared family boundary.
+    """
+    family_names = dictionary.family_names
+    if len(slots) != len(family_names):
+        raise ValueError("typed program must contain one slot per atom family")
+    atom_ids = tuple(
+        atom_id for slot in slots for atom_id, _parameters in slot
+    )
     validate_legal_support(dictionary, atom_ids)
     identity = torch.eye(STATE_WIDTH, dtype=torch.float64)
     result = identity.clone()
     lookup = dictionary.by_id
-    for atom_id, block in word:
-        instruction = identity + operator_matrix(lookup[atom_id], block)
+    for expected_family, slot in zip(family_names, slots, strict=True):
+        instruction = identity.clone()
+        for atom_id, block in slot:
+            atom = lookup[atom_id]
+            if atom.family != expected_family:
+                raise ValueError(
+                    f"atom {atom_id} belongs to {atom.family}, not slot "
+                    f"{expected_family}"
+                )
+            instruction = instruction + operator_matrix(atom, block)
         result = instruction @ result
     return decay * result
 

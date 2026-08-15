@@ -10,11 +10,14 @@ from phase_the_first.typed_program_recovery import (
     ILLEGAL_SENTINEL_COUNT,
     LEGAL_ATOM_COUNT,
     STATE_WIDTH,
+    TEACHER_DECAY,
     RecoveryDatasetConfig,
     apply_transition_depths,
     build_typed_program_dictionary,
     equivalence_aware_support,
     generate_recovery_dataset,
+    operator_matrix,
+    program_slots_matrix,
     program_word_matrix,
     recurrent_trajectory,
     support_metrics,
@@ -122,7 +125,7 @@ def test_teacher_uses_six_distinct_equivalence_classes_and_is_depth_stable() -> 
     assert not math.isclose(float(trajectory[7].square().mean()), 0.0, abs_tol=1e-12)
 
 
-def test_teacher_program_is_an_ordered_noncommutative_word() -> None:
+def test_teacher_program_is_noncommutative_and_rejects_reordered_families() -> None:
     dictionary = build_typed_program_dictionary(ROOT_SEED)
     word = tuple(
         (atom_id, torch.tensor(block, dtype=torch.float64))
@@ -134,9 +137,52 @@ def test_teacher_program_is_an_ordered_noncommutative_word() -> None:
     )
 
     forward = program_word_matrix(dictionary, word)
-    reverse = program_word_matrix(dictionary, tuple(reversed(word)))
+    identity = torch.eye(STATE_WIDTH, dtype=torch.float64)
+    reverse = identity.clone()
+    for atom_id, block in reversed(word):
+        instruction = identity + operator_matrix(dictionary.by_id[atom_id], block)
+        reverse = instruction @ reverse
+    reverse = TEACHER_DECAY * reverse
 
     assert not torch.equal(forward, reverse)
+    with pytest.raises(ValueError, match="not slot"):
+        program_word_matrix(dictionary, tuple(reversed(word)))
+
+
+def test_typed_slots_preserve_family_order_and_allow_dense_superposition() -> None:
+    dictionary = build_typed_program_dictionary(ROOT_SEED)
+    blocks = tuple(
+        torch.tensor(block, dtype=torch.float64)
+        for block in dictionary.teacher_parameters
+    )
+    hard_slots = tuple(
+        ((atom_id, block),)
+        for atom_id, block in zip(
+            dictionary.teacher_atom_ids, blocks, strict=True
+        )
+    )
+    dense_slots = tuple(
+        (*slot, (dictionary.teacher_atom_ids[index] + 2, torch.zeros(2)))
+        for index, slot in enumerate(hard_slots)
+    )
+
+    torch.testing.assert_close(
+        program_slots_matrix(dictionary, hard_slots),
+        teacher_matrix(dictionary),
+        rtol=0.0,
+        atol=0.0,
+    )
+    torch.testing.assert_close(
+        program_slots_matrix(dictionary, dense_slots),
+        teacher_matrix(dictionary),
+        rtol=0.0,
+        atol=0.0,
+    )
+    with pytest.raises(ValueError, match="not slot"):
+        program_slots_matrix(
+            dictionary,
+            (hard_slots[1], hard_slots[0], *hard_slots[2:]),
+        )
 
 
 def test_dataset_streams_are_reproducible_and_noise_independent() -> None:
