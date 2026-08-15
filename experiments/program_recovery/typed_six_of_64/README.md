@@ -31,3 +31,13 @@ uv run --active --no-sync python experiments/program_recovery/typed_six_of_64/ru
 The default is exploratory calibration, not confirmatory evidence. Results,
 restricted-load checkpoints, and source-union-output bundles are written under
 `runs/typed_program_recovery/` with content-addressed names.
+
+Verify an individual result/checkpoint and its source-union-output bundle:
+
+```powershell
+uv run --active --no-sync python experiments/program_recovery/typed_six_of_64/verify.py RESULT.json BUNDLE.zip
+```
+
+The verifier independently rehashes every artifact, restricted-loads the
+checkpoint, checks ZIP integrity and member bytes, validates all named roots,
+and proves that the pre-training start record agrees with the terminal result.
