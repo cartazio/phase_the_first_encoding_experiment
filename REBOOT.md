@@ -18,6 +18,11 @@ transported arms were exhaustive-hard-correct through width 8 and correct on
 all 4,096 sampled width-30 pairs in every run. Prefix-only unshared remained
 broken beyond its exposed cells.
 
+Verifier commit `44b4a03` additionally restricted-loaded every checkpoint and
+recomputed all evaluation and coefficient-law metrics for all four runs; each
+matched its result artifact. It also corrects teacher-path census and sampled
+width-30 wording.
+
 The repaired conclusion has been explained to Carter: the original result was
 missing-exposure versus pooled reuse, not recurrence versus memorization.
 Balanced training proves all 30 untied cells can learn when all 30 are exposed,

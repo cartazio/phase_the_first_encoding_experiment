@@ -17,6 +17,13 @@ positions or factorization stages that were not instantiated or queried during
 training. Transporting one learned cell into fresh untied storage is a separate
 executable check of inference reuse.
 
+Cyclic placement bundles two mechanisms: balanced teacher-role exposure and
+interface pressure. Every physical cell must communicate with many neighboring
+cells and occupy the output-anchored final-carry role, suppressing the
+position-specific latent carry gauges that a prefix-only bank may co-adapt.
+Describe this as translation augmentation inducing an interoperable local
+protocol, not as marginal exposure matching alone.
+
 Apply the same boundary to factored Fourier and NTT tests. Seen-stage balanced
 controls may diagnose optimization, but held-out radix-2 stages remain
 physically unexposed. Parameter count, target queries, local applications, and

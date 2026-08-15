@@ -29,7 +29,9 @@ therefore shows that the old collapse came from absent exposure, not that an
 untied cell cannot learn the local law. Because width-30 physical positions
 were themselves exposed, this is not unseen-position extrapolation. Transport
 copied the learned shared cell into untied storage with zero coefficient or
-output difference. The compact summarizer is committed at `8212e80`.
+output difference. Post-hoc verifier commit `44b4a03` restricted-loaded each
+checkpoint and recomputed every reported evaluation and coefficient-law metric;
+all four matched. The compact summarizer is committed at `8212e80`.
 
 ## 2026-08-14 — Calculator control audit narrows the preserved result
 
