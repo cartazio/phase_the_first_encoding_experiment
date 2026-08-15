@@ -11,7 +11,7 @@ Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
 ## Active Carter-directed screen: exponential-permutation cycles
 
-- [ ] Enumerate cycle decompositions of `x -> g**x mod p` on the multiplicative
+- [x] Enumerate cycle decompositions of `x -> g**x mod p` on the multiplicative
   group for every primitive root at 13, 37, 257, 263, and 577.
 - [ ] Preserve the result and exact source bundle, then record only the cycle
   predicates actually computed in `EXPERIMENT_JOURNAL.md`.
