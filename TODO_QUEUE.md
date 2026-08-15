@@ -198,3 +198,11 @@ packet law.
   split atoms and expose illegal sentinels; the matched recurrent MLP has the
   dense arm's exact 128-scalar budget. Ruff and strict Pyright pass; 21 focused
   tests pass. Scalar population evolution and group shrinkage remain pending.
+- 2026-08-14: Item 4 scalar population and continuous controls implemented.
+  Scalar CML carries twelve physical coordinate keys, four-event
+  mean-per-example contribution histories, Adam rows, bounded exact birth
+  probes, newborn protection, and explicit churn/work counters. Dense Adam,
+  dense radial block shrinkage, and the generic recurrent MLP use the common
+  endpoint task; dense typed and MLP allocations are exactly 128 scalars. Ruff
+  and strict Pyright pass; 24 focused tests pass. The alternate paired-real/view
+  control and clean-commit runner remain; no recovery measurement exists yet.

@@ -8,6 +8,22 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Scalar population and continuous controls implemented
+
+The item-4 scalar CML control now physically carries twelve scalar coordinate
+keys with matching Adam rows and a four-event contribution ring. Its keep score
+matches the Sparsest-Ninja lineage: magnitude times the square root of
+mean-per-example task-gradient energy, not the square of an aggregate batch
+gradient. Bounded dormant samples receive exact zero-gate probes; accepted
+births start at zero with fresh moments/history and protected event age. Probe,
+churn, and optimizer-step counts are explicit.
+
+Dense typed Adam, dense radial group shrinkage, and the exactly 128-scalar
+generic recurrent MLP now fit through the common endpoint contract. Ruff and
+strict Pyright pass; 24 focused tests pass. The exact alternate paired-real/view
+control and experiment runner remain before the controls checkbox can close.
+No recovery experiment has run.
+
 ## 2026-08-14 — Typed intervention and matched-model primitives pass
 
 The item-4 controller library now supports a six-block physically sparse typed

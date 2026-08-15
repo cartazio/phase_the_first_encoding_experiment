@@ -7,6 +7,21 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Scalar CML preserves its coordinate-level population law
+
+The scalar-coordinate control carries twelve live scalar keys, Adam moments,
+and a four-event newest-aligned Hamming history of mean-per-example task-gradient
+energy. Retirement ranks `|w| * (sqrt(v_hat) + epsilon)`. Each collection
+samples a bounded dormant candidate set, scores those candidates with exact
+zero-gate probes, protects newborn coordinates for a declared event count, and
+charges every probe and optimizer step.
+
+This arm may split the two coordinates of a typed atom and may admit an illegal
+sentinel. That is the intended scalar-selection failure mode, not a bug to filter
+away. Dense Adam, dense radial block shrinkage, and the generic recurrent MLP
+share the endpoint task; the MLP and dense typed model each own exactly 128
+mutable scalars.
+
 ## 2026-08-14 — Typed CML probes interventions; scalar CML may break atoms
 
 The typed controller keeps exactly six live two-coordinate blocks. Dormant

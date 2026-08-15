@@ -3,13 +3,25 @@ from __future__ import annotations
 import torch
 
 from phase_the_first.typed_program_controllers import (
+    ContinuousFitConfig,
+    ScalarCMLConfig,
     SparseFitConfig,
     deletion_loss_increase,
+    fit_dense_typed,
+    fit_matched_mlp,
+    initial_scalar_support,
     initial_typed_support,
+    run_scalar_cml,
     run_typed_controller,
+    scalar_per_example_gradient_energy,
     zero_gate_birth_score,
 )
-from phase_the_first.typed_program_models import HardTypedWord
+from phase_the_first.typed_program_models import (
+    DenseTypedWord,
+    HardTypedWord,
+    MatchedRecurrentMLP,
+    ScalarCoordinateWord,
+)
 from phase_the_first.typed_program_recovery import (
     RecoveryDatasetConfig,
     build_typed_program_dictionary,
@@ -100,3 +112,99 @@ def test_random_controller_preserves_sparse_allocation_and_event_accounting() ->
     assert len(result.events) == 2
     assert result.optimizer_steps == 4
     assert result.selector_probes == 0
+
+
+def test_dense_group_shrinkage_and_mlp_fit_share_endpoint_contract() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=5),
+    )
+    dense = DenseTypedWord(
+        dictionary, training_root_seed_hex=TRAINING_ROOT
+    )
+    shrinkage = DenseTypedWord(
+        dictionary, training_root_seed_hex=TRAINING_ROOT
+    )
+    mlp = MatchedRecurrentMLP(training_root_seed_hex=TRAINING_ROOT)
+
+    fit_dense_typed(dense, dataset, config=ContinuousFitConfig(steps=1))
+    fit_dense_typed(
+        shrinkage,
+        dataset,
+        config=ContinuousFitConfig(steps=1, group_shrinkage=0.1),
+    )
+    fit_matched_mlp(mlp, dataset, config=ContinuousFitConfig(steps=1))
+
+    assert dense.mutable_parameter_count == shrinkage.mutable_parameter_count == 128
+    assert mlp.mutable_parameter_count == 128
+    assert torch.isfinite(dense.loss(dataset))
+    assert torch.isfinite(shrinkage.loss(dataset))
+    assert torch.isfinite(mlp.loss(dataset))
+
+
+def test_scalar_cml_churns_twelve_physical_coordinates_with_bounded_probes() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
+    )
+    initial = initial_scalar_support(
+        dictionary, support_root_seed_hex=SUPPORT_ROOT
+    )
+    config = ScalarCMLConfig(
+        initial_steps=1,
+        collection_steps=1,
+        final_steps=1,
+        event_count=2,
+        candidate_probe_count=3,
+        protection_events=1,
+    )
+    result = run_scalar_cml(
+        dictionary,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=config,
+    )
+
+    assert result.initial_support == initial
+    assert result.model.mutable_parameter_count == 12
+    assert len(result.model.support) == 12
+    assert len(set(result.model.support)) == 12
+    assert len(result.events) == 2
+    assert result.selector_probes == 6
+    assert result.optimizer_steps == 4
+
+
+def test_scalar_contribution_event_is_mean_per_example_gradient_energy() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
+    )
+    support = initial_scalar_support(
+        dictionary, support_root_seed_hex=SUPPORT_ROOT
+    )
+    model = ScalarCoordinateWord(
+        dictionary,
+        support,
+        training_root_seed_hex=TRAINING_ROOT,
+    )
+
+    measured = scalar_per_example_gradient_energy(model, dataset)
+    expected: list[torch.Tensor] = []
+    for index in range(dataset.initial.shape[0]):
+        prediction = model(
+            dataset.initial[index : index + 1],
+            dataset.depths[index : index + 1],
+        )
+        loss = torch.mean((prediction - dataset.targets[index : index + 1]) ** 2)
+        gradient = torch.autograd.grad(loss, model.scalar_parameters)[0]
+        expected.append(gradient.square())
+
+    torch.testing.assert_close(
+        measured, torch.stack(expected).mean(dim=0), rtol=0.0, atol=0.0
+    )

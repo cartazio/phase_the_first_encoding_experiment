@@ -212,19 +212,25 @@ class ScalarCoordinateWord(nn.Module):
     def selected_atom_ids(self) -> tuple[int, ...]:
         return tuple(atom_id for atom_id, _coordinate in self.support)
 
-    def transition_matrix(self) -> Tensor:
+    def _transition_from(
+        self,
+        support: tuple[ScalarCoordinateKey, ...],
+        values: Tensor,
+    ) -> Tensor:
+        if values.shape != (len(support),):
+            raise ValueError("scalar support and value counts must match")
         lookup = self.dictionary.by_id
-        zero = self.scalar_parameters.new_zeros(())
+        zero = values.new_zeros(())
         coordinate_values: dict[int, list[Tensor]] = {}
         illegal_terms: list[Tensor] = []
-        for index, (atom_id, coordinate) in enumerate(self.support):
+        for index, (atom_id, coordinate) in enumerate(support):
             atom = lookup[atom_id]
-            value = self.scalar_parameters[index]
+            value = values[index]
             if not atom.legal:
                 illegal_terms.append(value * atom.basis[coordinate])
                 continue
-            values = coordinate_values.setdefault(atom_id, [zero, zero])
-            values[coordinate] = value
+            atom_values = coordinate_values.setdefault(atom_id, [zero, zero])
+            atom_values[coordinate] = value
         slots = tuple(
             tuple(
                 (atom.atom_id, torch.stack(coordinate_values[atom.atom_id]))
@@ -239,6 +245,23 @@ class ScalarCoordinateWord(nn.Module):
             illegal_instruction = identity + torch.stack(illegal_terms).sum(dim=0)
             transition = illegal_instruction @ transition
         return transition
+
+    def transition_matrix(self) -> Tensor:
+        return self._transition_from(self.support, self.scalar_parameters)
+
+    def transition_matrix_with_candidate(
+        self,
+        candidate: ScalarCoordinateKey,
+        candidate_value: Tensor,
+    ) -> Tensor:
+        if candidate in self.support:
+            raise ValueError("candidate scalar coordinate is already live")
+        if candidate_value.shape != ():
+            raise ValueError("candidate scalar value must be rank zero")
+        return self._transition_from(
+            (*self.support, candidate),
+            torch.cat((self.scalar_parameters.detach(), candidate_value.view(1))),
+        )
 
     def forward(self, initial: Tensor, depths: Tensor) -> Tensor:
         return apply_transition_depths(initial, self.transition_matrix(), depths)

@@ -18,7 +18,13 @@ from typing import cast
 import torch
 from torch import Tensor
 
-from phase_the_first.typed_program_models import HardTypedWord
+from phase_the_first.typed_program_models import (
+    DenseTypedWord,
+    HardTypedWord,
+    MatchedRecurrentMLP,
+    ScalarCoordinateKey,
+    ScalarCoordinateWord,
+)
 from phase_the_first.typed_program_recovery import (
     RecoveryDataset,
     TypedProgramDictionary,
@@ -77,6 +83,68 @@ class TypedControllerResult:
         return sum(event.accepted for event in self.events)
 
 
+@dataclass(frozen=True)
+class ContinuousFitConfig:
+    steps: int = 1_000
+    learning_rate: float = 2.0e-2
+    group_shrinkage: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.steps < 0:
+            raise ValueError("continuous fit steps cannot be negative")
+        if self.learning_rate <= 0.0:
+            raise ValueError("continuous fit learning rate must be positive")
+        if self.group_shrinkage < 0.0:
+            raise ValueError("group shrinkage cannot be negative")
+
+
+@dataclass(frozen=True)
+class ScalarCMLConfig:
+    initial_steps: int = 200
+    collection_steps: int = 50
+    final_steps: int = 200
+    event_count: int = 24
+    candidate_probe_count: int = 16
+    learning_rate: float = 2.0e-2
+    protection_events: int = 2
+    keep_epsilon: float = 1.0e-4
+
+    def __post_init__(self) -> None:
+        if min(
+            self.initial_steps,
+            self.collection_steps,
+            self.final_steps,
+            self.event_count,
+            self.candidate_probe_count,
+            self.protection_events,
+        ) < 0:
+            raise ValueError("scalar CML counts cannot be negative")
+        if self.candidate_probe_count < 1:
+            raise ValueError("scalar CML must probe at least one candidate")
+        if self.learning_rate <= 0.0 or self.keep_epsilon <= 0.0:
+            raise ValueError("scalar CML learning and keep scales must be positive")
+
+
+@dataclass(frozen=True)
+class ScalarControllerEvent:
+    event_index: int
+    retired_coordinate: ScalarCoordinateKey
+    proposed_coordinate: ScalarCoordinateKey
+    keep_score: float
+    birth_score: float
+    selector_probes: int
+    proposed_illegal_signature: bool
+
+
+@dataclass(frozen=True)
+class ScalarControllerResult:
+    model: ScalarCoordinateWord
+    initial_support: tuple[ScalarCoordinateKey, ...]
+    events: tuple[ScalarControllerEvent, ...]
+    optimizer_steps: int
+    selector_probes: int
+
+
 def initial_typed_support(
     dictionary: TypedProgramDictionary,
     *,
@@ -105,6 +173,43 @@ def _fit_steps(
         optimizer.zero_grad(set_to_none=True)
         loss = model.loss(dataset)
         loss.backward()
+        optimizer.step()
+
+
+def fit_dense_typed(
+    model: DenseTypedWord,
+    dataset: RecoveryDataset,
+    *,
+    config: ContinuousFitConfig,
+) -> None:
+    """Fit dense Adam, optionally applying radial block shrinkage each step."""
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    for _ in range(config.steps):
+        optimizer.zero_grad(set_to_none=True)
+        model.loss(dataset).backward()
+        optimizer.step()
+        if config.group_shrinkage > 0.0:
+            threshold = config.learning_rate * config.group_shrinkage
+            with torch.no_grad():
+                norms = torch.sqrt(
+                    torch.sum(model.atom_parameters.square(), dim=-1, keepdim=True)
+                )
+                scale = torch.clamp(1.0 - threshold / norms.clamp_min(1.0e-30), min=0.0)
+                model.atom_parameters.mul_(scale)
+
+
+def fit_matched_mlp(
+    model: MatchedRecurrentMLP,
+    dataset: RecoveryDataset,
+    *,
+    config: ContinuousFitConfig,
+) -> None:
+    if config.group_shrinkage != 0.0:
+        raise ValueError("group shrinkage is defined only for typed atom blocks")
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    for _ in range(config.steps):
+        optimizer.zero_grad(set_to_none=True)
+        model.loss(dataset).backward()
         optimizer.step()
 
 
@@ -344,5 +449,236 @@ def run_typed_controller(
         initial_support=initial_support,
         events=tuple(events),
         optimizer_steps=optimizer_steps,
+        selector_probes=selector_probes,
+    )
+
+
+def initial_scalar_support(
+    dictionary: TypedProgramDictionary,
+    *,
+    support_root_seed_hex: str,
+    live_count: int = 12,
+) -> tuple[ScalarCoordinateKey, ...]:
+    ambient = tuple(
+        (atom.atom_id, coordinate)
+        for atom in dictionary.atoms
+        for coordinate in (0, 1)
+    )
+    if not 0 < live_count <= len(ambient):
+        raise ValueError("scalar live count must fit inside the ambient coordinates")
+    generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(support_root_seed_hex, "initial-scalar-support")
+    )
+    indices = torch.randperm(len(ambient), generator=generator)[:live_count]
+    return tuple(ambient[int(index)] for index in indices)
+
+
+def zero_gate_scalar_birth_score(
+    model: ScalarCoordinateWord,
+    dataset: RecoveryDataset,
+    *,
+    candidate: ScalarCoordinateKey,
+) -> float:
+    squared: list[Tensor] = []
+    for sample_index in range(dataset.initial.shape[0]):
+        candidate_value = torch.zeros((), dtype=torch.float64, requires_grad=True)
+        transition = model.transition_matrix_with_candidate(candidate, candidate_value)
+        prediction = apply_transition_depths(
+            dataset.initial[sample_index : sample_index + 1],
+            transition,
+            dataset.depths[sample_index : sample_index + 1],
+        )
+        loss = torch.mean(
+            (prediction - dataset.targets[sample_index : sample_index + 1]) ** 2
+        )
+        gradient = torch.autograd.grad(loss, candidate_value)[0]
+        squared.append(gradient.square())
+    return math.sqrt(float(torch.stack(squared).mean()))
+
+
+class _ContributionRing:
+    """Four-event newest-aligned Hamming energy history for live scalars."""
+
+    _kernel = torch.tensor(
+        (0.0471, 0.4529, 0.4529, 0.0471), dtype=torch.float64
+    )
+
+    def __init__(self, live_count: int) -> None:
+        self._events = torch.full((4, live_count), math.exp(-30.0), dtype=torch.float64)
+        self._head = 0
+
+    def write_energy(self, gradient_energy: Tensor) -> None:
+        if gradient_energy.shape != (self._events.shape[1],):
+            raise ValueError("contribution event has the wrong live width")
+        if bool(torch.any(gradient_energy < 0.0)):
+            raise ValueError("contribution energy cannot be negative")
+        self._events[self._head % 4].copy_(
+            gradient_energy.detach() + math.exp(-30.0)
+        )
+        self._head += 1
+
+    def square_root_estimate(self) -> Tensor:
+        newest = (self._head - 1) % 4
+        ordered = torch.stack(
+            tuple(self._events[(newest - offset) % 4] for offset in range(4))
+        )
+        return torch.sqrt(torch.sum(self._kernel[:, None] * ordered, dim=0))
+
+    def reset_coordinate(self, index: int) -> None:
+        self._events[:, index].fill_(math.exp(-30.0))
+
+
+def _fit_scalar_steps(
+    model: ScalarCoordinateWord,
+    dataset: RecoveryDataset,
+    optimizer: torch.optim.Adam,
+    ring: _ContributionRing,
+    *,
+    steps: int,
+) -> None:
+    for _ in range(steps):
+        optimizer.zero_grad(set_to_none=True)
+        model.loss(dataset).backward()
+        gradient = model.scalar_parameters.grad
+        if gradient is None:
+            raise RuntimeError("scalar CML parameter gradient is missing")
+        ring.write_energy(scalar_per_example_gradient_energy(model, dataset))
+        optimizer.step()
+
+
+def scalar_per_example_gradient_energy(
+    model: ScalarCoordinateWord,
+    dataset: RecoveryDataset,
+) -> Tensor:
+    """Return mean-example task-gradient squares for each live scalar."""
+    energies: list[Tensor] = []
+    for sample_index in range(dataset.initial.shape[0]):
+        prediction = model(
+            dataset.initial[sample_index : sample_index + 1],
+            dataset.depths[sample_index : sample_index + 1],
+        )
+        loss = torch.mean(
+            (prediction - dataset.targets[sample_index : sample_index + 1]) ** 2
+        )
+        gradient = torch.autograd.grad(loss, model.scalar_parameters)[0]
+        energies.append(gradient.square())
+    return torch.stack(energies).mean(dim=0)
+
+
+def _reset_optimizer_coordinate(optimizer: torch.optim.Adam, index: int) -> None:
+    for state in optimizer.state.values():
+        if not isinstance(state, dict):
+            continue
+        typed_state = cast(dict[str, object], state)
+        for name in ("exp_avg", "exp_avg_sq", "max_exp_avg_sq"):
+            value = typed_state.get(name)
+            if isinstance(value, Tensor) and value.ndim == 1:
+                value[index].zero_()
+
+
+def run_scalar_cml(
+    dictionary: TypedProgramDictionary,
+    training_dataset: RecoveryDataset,
+    probe_dataset: RecoveryDataset,
+    *,
+    training_root_seed_hex: str,
+    support_root_seed_hex: str,
+    controller_root_seed_hex: str,
+    config: ScalarCMLConfig,
+) -> ScalarControllerResult:
+    """Run the scalar-coordinate population control with physical churn."""
+    initial_support = initial_scalar_support(
+        dictionary, support_root_seed_hex=support_root_seed_hex
+    )
+    model = ScalarCoordinateWord(
+        dictionary,
+        initial_support,
+        training_root_seed_hex=training_root_seed_hex,
+    )
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    ring = _ContributionRing(model.mutable_parameter_count)
+    _fit_scalar_steps(
+        model, training_dataset, optimizer, ring, steps=config.initial_steps
+    )
+    ages = [config.protection_events] * model.mutable_parameter_count
+    ambient = tuple(
+        (atom.atom_id, coordinate)
+        for atom in dictionary.atoms
+        for coordinate in (0, 1)
+    )
+    generator = torch.Generator(device="cpu").manual_seed(
+        derive_seed(controller_root_seed_hex, "scalar-cml-proposals")
+    )
+    events: list[ScalarControllerEvent] = []
+    selector_probes = 0
+    for event_index in range(config.event_count):
+        _fit_scalar_steps(
+            model,
+            training_dataset,
+            optimizer,
+            ring,
+            steps=config.collection_steps,
+        )
+        keep_scores = model.scalar_parameters.detach().abs() * (
+            ring.square_root_estimate() + config.keep_epsilon
+        )
+        eligible = tuple(
+            index
+            for index, age in enumerate(ages)
+            if age >= config.protection_events
+        )
+        if not eligible:
+            raise RuntimeError("scalar CML has no retirement-eligible coordinate")
+        retired_index = min(eligible, key=lambda index: float(keep_scores[index]))
+        dormant = tuple(key for key in ambient if key not in model.support)
+        probe_count = min(config.candidate_probe_count, len(dormant))
+        proposal_indices = torch.randperm(
+            len(dormant), generator=generator
+        )[:probe_count]
+        candidates = tuple(dormant[int(index)] for index in proposal_indices)
+        scored = tuple(
+            (
+                zero_gate_scalar_birth_score(
+                    model, probe_dataset, candidate=candidate
+                ),
+                candidate,
+            )
+            for candidate in candidates
+        )
+        birth_score, candidate = max(scored)
+        retired = model.support[retired_index]
+        support = list(model.support)
+        support[retired_index] = candidate
+        model.support = tuple(support)
+        with torch.no_grad():
+            model.scalar_parameters[retired_index].zero_()
+        _reset_optimizer_coordinate(optimizer, retired_index)
+        ring.reset_coordinate(retired_index)
+        ages = [age + 1 for age in ages]
+        ages[retired_index] = 0
+        selector_probes += probe_count
+        events.append(
+            ScalarControllerEvent(
+                event_index=event_index,
+                retired_coordinate=retired,
+                proposed_coordinate=candidate,
+                keep_score=float(keep_scores[retired_index]),
+                birth_score=birth_score,
+                selector_probes=probe_count,
+                proposed_illegal_signature=not dictionary.by_id[candidate[0]].legal,
+            )
+        )
+    _fit_scalar_steps(
+        model, training_dataset, optimizer, ring, steps=config.final_steps
+    )
+    return ScalarControllerResult(
+        model=model,
+        initial_support=initial_support,
+        events=tuple(events),
+        optimizer_steps=(
+            config.initial_steps
+            + config.event_count * config.collection_steps
+            + config.final_steps
+        ),
         selector_probes=selector_probes,
     )
