@@ -9,6 +9,28 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-14 — Group shrinkage recovers six of six in second calibration
+
+From clean pushed commit `ef827eb123cf62908f0ffa6caba6e98272756381`, the
+second typed six-of-64 wind tunnel increased population events from eight to
+twelve and radial group shrinkage from `0.001` to `0.01`. Group shrinkage
+recovered all six teacher classes exactly (`F1=1.0`) and reached validation MSE
+`1.6039e-7`; dense Adam recovered three classes. The twelve-scalar typed atom
+controller again recovered five classes (`F1=0.8333`, zero illegal), random
+birth/death recovered three, and scalar selection had five-class recall but
+four redundant fragments. This exploratory seed promotes `0.01` only as the
+current group-control calibration, not as a multi-seed result.
+
+Separate signed retirement and birth evidence eliminated the first run's
+exploding ratios and reduced typed selector probes from 463 in eight events to
+83 in twelve. The controller nevertheless spent its last six events repeatedly
+trying to replace correct alias 49 while the wrong family-two atom 32 remained.
+Every probation was rejected, including two zero-birth candidates. The typed
+arm therefore remains outside the confirmation gate; its next change is family
+scheduling, not evidence-unit recombination. Artifact verification passed all
+hash, source, root, restricted-load, and start/result checks. Full report:
+[second typed six-of-64 exploratory result](notes/typed_six_of_64_exploratory_result_v1_20260814T214648NYC_5628185522d6.md).
+
 ## 2026-08-14 — Typed CML recovers five of six atoms in first calibration
 
 From clean pushed commit `81cf88cc5259c7f1c9ac81d1372d587111f32101`,

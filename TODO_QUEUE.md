@@ -62,9 +62,11 @@ packet law.
 - [x] Install matched controls: typed dense, group shrinkage, random birth/death,
       scalar CML, paired-real realization, and matched MLP.
 - [x] Train through depth 8 and evaluate composition through depth 64 or beyond.
-- [ ] Measure support F1, exact recovery, illegal selections, sample efficiency,
-      and extrapolation.
-- [ ] Run exploratory calibration, then freeze a confirmatory follow-up.
+- [x] Measure support F1, exact recovery, illegal selections, and extrapolation
+      in exploratory runs.
+- [ ] Measure sample efficiency.
+- [x] Run exploratory calibration.
+- [ ] Freeze and run a confirmatory multi-seed follow-up.
 
 ## 5. Minimal GF257 CUDA feasibility screen — PENDING
 
@@ -237,3 +239,12 @@ packet law.
   reduces scans from 58 to at most 15 candidates per event. The runner exposes
   group shrinkage explicitly. Ruff and strict Pyright pass; 26 focused tests
   pass. Next clean wind tunnel: 12 sparse events and `lambda=0.01`.
+- 2026-08-14: Item 4 second calibration completed from clean pushed commit
+  `ef827eb` and independently verified. Group shrinkage `lambda=0.01` recovered
+  exact six-of-six support (`F1=1.0`) with lower validation and fixed-depth
+  error than dense Adam. Typed recovery remained at five of six (`F1=0.8333`)
+  but its repaired evidence stayed finite and used 83 probes. The final six
+  events repeatedly proposed replacements for a correct family after rejection
+  while an incorrect family survived. Add and law-test post-rejection family
+  cooldown before a third exploratory calibration; confirmation and sample
+  efficiency remain pending.

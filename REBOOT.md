@@ -8,6 +8,23 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Second typed-recovery calibration exposes family scheduling stall
+
+The clean pushed `ef827eb` wind tunnel completed with twelve sparse events and
+group shrinkage `0.01`. The committed verifier passed result/checkpoint/bundle
+hashes, restricted checkpoint loading, all eleven fresh roots, exact
+start/result identity, and bundled source integrity. Report:
+`notes/typed_six_of_64_exploratory_result_v1_20260814T214648NYC_5628185522d6.md`.
+
+Radial group shrinkage recovered exact six-of-six support with validation MSE
+`1.6039e-7`; it is now the strongest calibrated control. Typed recovery again
+stopped at five of six. Its separated evidence is finite and selector work fell
+to 83 probes, but events six through eleven repeatedly attacked already-correct
+family-four alias 49 after rejected probations while wrong family-two atom 32
+survived. Before another run, add a declared post-rejection family cooldown,
+law-test the scheduling transition, commit and push from a clean tree, then run
+one more exploratory calibration. Do not freeze confirmation yet.
+
 ## 2026-08-14 — Second typed-recovery wind tunnel ready to commit
 
 The typed proposal defect exposed by result `28c21e2a90f6` is repaired. Events
