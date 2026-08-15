@@ -1,4 +1,4 @@
-"""Tests for model-owned grapheme class-run tokenization laws.
+"""Tests for model-owned grapheme class-run tokenization definitions.
 
 Author: Carter Schonwald
 """

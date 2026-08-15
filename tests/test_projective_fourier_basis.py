@@ -1,4 +1,4 @@
-"""Exact laws for the 129-bin real C257 projective Fourier basis.
+"""Exact exact checks for the 129-bin real C257 projective Fourier basis.
 
 Author: Carter Schonwald
 """

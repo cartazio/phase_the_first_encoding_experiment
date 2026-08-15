@@ -11,13 +11,13 @@ import torch
 from torch import nn
 
 from phase_the_first.perturbation import (
-    UpdateConeLaw,
+    UpdateConeDistribution,
     UpdateConeResult,
     select_update_cone_candidate,
 )
 
 
-def _run_cone(law: UpdateConeLaw) -> tuple[nn.Parameter, UpdateConeResult]:
+def _run_cone(distribution: UpdateConeDistribution) -> tuple[nn.Parameter, UpdateConeResult]:
     parameter = nn.Parameter(torch.tensor([1.0, 0.0], dtype=torch.float64))
     snapshot = torch.zeros_like(parameter)
     generator = torch.Generator(device="cpu").manual_seed(1847293651)
@@ -30,7 +30,7 @@ def _run_cone(law: UpdateConeLaw) -> tuple[nn.Parameter, UpdateConeResult]:
         [parameter],
         [snapshot],
         ordinary_is_best,
-        law=law,
+        distribution=distribution,
         radial_sigma=0.25,
         angular_sigma=0.2,
         angular_aperture=0.3,
@@ -74,7 +74,7 @@ def test_zero_adam_displacement_is_not_turned_into_a_kick() -> None:
         [parameter],
         [snapshot],
         lambda: parameter.square().sum(),
-        law="clipped_gaussian",
+        distribution="clipped_gaussian",
         radial_sigma=0.25,
         angular_sigma=0.2,
         angular_aperture=0.3,
@@ -98,7 +98,7 @@ def test_invalid_update_cone_configuration_fails_closed() -> None:
                 [parameter],
                 [snapshot],
                 lambda: parameter.square().sum(),
-                law="clipped_gaussian",
+                distribution="clipped_gaussian",
                 radial_sigma=radial_sigma,
                 angular_sigma=angular_sigma,
                 angular_aperture=0.3,

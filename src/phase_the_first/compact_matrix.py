@@ -17,7 +17,7 @@ from .parameter_geometry import CircularMatrixParameterModule
 
 
 class MatrixParameterization(str, Enum):
-    """Coordinate law used for learned real matrix coefficients."""
+    """Coordinate parameterization used for learned real matrix coefficients."""
 
     EUCLIDEAN = "euclidean"
     SINE_CENTERED = "sine_centered"

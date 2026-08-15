@@ -1,6 +1,6 @@
 # pyright: strict
 
-"""Native complex/polar state laws and gauge-aware neural operators.
+"""Native complex/polar state operations and gauge-aware neural operators.
 
 Author: Carter Schonwald
 Provenance: extracted without numerical changes from ``hierarchical/suite.py``.

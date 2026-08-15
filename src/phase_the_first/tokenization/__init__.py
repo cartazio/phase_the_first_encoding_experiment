@@ -1,4 +1,4 @@
-"""Model-owned tokenization laws.
+"""Model-owned tokenization definitions.
 
 Author: Carter Schonwald
 """

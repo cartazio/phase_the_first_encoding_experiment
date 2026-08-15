@@ -33,11 +33,11 @@ mechanisms. Surface a proposed deviation before acting on it.
 
 ## Tool-builder invariant
 
-We are tool-using tool builders. Default to reusable libraries, lawful typed
+We are tool-using tool builders. Default to reusable libraries, well-typed
 operations, composable command-line tools, and inspectable mechanisms—not
 applications.
 
-A library owns its types, laws, pure transformations, stable interfaces, and
+A library owns its types, equations, pure transformations, stable interfaces, and
 tests. Its callers own application policy: traversal, orchestration, batching,
 persistence, caching, services, user interfaces, and model-specific wiring.
 Do not invent those application layers as prerequisites for completing a
@@ -46,7 +46,7 @@ external behavior requires one.
 
 Library-first does not prescribe repository topology. A coherent monolib with
 internal modules and a diversity of small libraries are both valid. Choose the
-boundary that preserves reuse, laws, and comprehensibility; do not manufacture
+boundary that preserves reuse, explicit behavior, and comprehensibility; do not manufacture
 repos, packages, processes, or deployment units merely to look modular.
 
 Corpus/data libraries own acquisition, normalization, provenance, splits, and
@@ -118,7 +118,7 @@ Every result intended as evidence records:
 - exact commit and dirty/clean state, plus content hashes of relevant dirty
   source files;
 - complete command and configuration;
-- corpus identity, split law, and content hashes;
+- corpus identity, split definition, and content hashes;
 - machine, OS, Python, PyTorch, CUDA, compiler, and GPU identity;
 - full-width CSPRNG-originated root seed and typed derived streams;
 - raw output, synchronized timing, throughput, and peak memory;

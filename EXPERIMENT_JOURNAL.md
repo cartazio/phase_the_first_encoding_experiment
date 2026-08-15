@@ -72,11 +72,11 @@ The balanced arm cyclically exposed all 30 physical cells to every logical role
 and all eight local input triples, using 480 parameters and 10,080 whole-target
 queries per step versus the shared arm's 16 parameters and 336 queries. It
 therefore shows that the old collapse came from absent exposure, not that an
-untied cell cannot learn the local law. Because width-30 physical positions
+untied cell cannot learn the shared local computation. Because width-30 physical positions
 were themselves exposed, this is not unseen-position extrapolation. Transport
 copied the learned shared cell into untied storage with zero coefficient or
 output difference. Post-hoc verifier commit `44b4a03` restricted-loaded each
-checkpoint and recomputed every reported evaluation and coefficient-law metric;
+checkpoint and recomputed every reported evaluation and coefficient-recovery metric;
 all four matched. The compact summarizer is committed at `8212e80`.
 
 ## 2026-08-14 — Calculator control audit narrows the preserved result
@@ -138,7 +138,7 @@ exploding ratios and reduced typed selector probes from 463 in eight events to
 trying to replace correct alias 49 while the wrong family-two atom 32 remained.
 Every probation was rejected, including two zero-birth candidates. The typed
 arm therefore remains outside the confirmation gate; its next change is family
-scheduling, not evidence-unit recombination. Artifact verification passed all
+proposal ordering, not evidence-unit recombination. Artifact verification passed all
 hash, source, root, restricted-load, and start/result checks. Full report:
 [second typed six-of-64 exploratory result](notes/typed_six_of_64_exploratory_result_v1_20260814T214648NYC_5628185522d6.md).
 
@@ -260,7 +260,7 @@ $env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; uv run --active --no-sy
 ## 2026-08-10 — Matched byte-input micro-Qwen3 control completed
 
 The compiled FP32 byte-input control completed 1,000 updates on the same
-Math+SciFi source corpus, split law, seed `5024853525237355514`, 12-layer
+Math+SciFi source corpus, split definition, seed `5024853525237355514`, 12-layer
 width-352 backbone, batch size 32, sequence length 64, eight evaluation
 batches, and 25-update validation interval as the recorded pretrained-input
 arm. The run used the preserved patched Torch `2.14.0a0+gitb1b3de0` build at
@@ -325,16 +325,16 @@ fixed sin/cos byte observation: with a learned bias-free input projection
 3.0465 (94,781), vs 2.9058 for the learned-embedding cell and 3.0673 for
 phase_realQK (`results/replication_20260810/microbench_qwen_encoding_matched.jsonl`).
 Corrected fully-matched decomposition: the fixed input encoding costs ~0.13
-even on a standard backbone; routing/positional law ~0.22; and given equal
+even on a standard backbone; routing/positional computation ~0.22; and given equal
 encoding and routing, the compact toroidal residual itself costs only ~0.04.
 The earlier 0.161 "state" gap was mostly encoding. The core compact-phase
 state is nearly free; the peripherals (frozen codes at input and output, and
-the score/clock law) carry the cost, and each has a demonstrated or specified
+the score/clock computation) carry the cost, and each has a demonstrated or specified
 fix.
 
-## 2026-08-10 — First parameter-matched Qwen-law control
+## 2026-08-10 — First parameter-matched Qwen-architecture control
 
-`qwen_micro_matched` (full Qwen law at width 48 / intermediate 128, 97,560
+`qwen_micro_matched` (full Qwen architecture at width 48 / intermediate 128, 97,560
 parameters — within 1.1% of the 96,519-parameter phase arms) ran against
 `phase_original` and `phase_realQK` in one same-seed invocation: 2.9058 vs
 3.2902 vs 3.0673 eval BPB at 500 steps
@@ -408,7 +408,7 @@ steps; the box+phase8 arm is missing), and one-command replication live in
 `experiments/compact_support/README.md`, results in `results/compact_support/`.
 
 Together with the parameter-matched attention audit below, the short-horizon
-deficit stack is ordered: projective-8 head (~1.7) >> routing/position law
+deficit stack is ordered: projective-8 head (~1.7) >> routing/position computation
 (~0.22) > compact-support weights (~0.16).
 
 ## 2026-08-10 — Attention audit imported with corrected provenance
@@ -418,12 +418,12 @@ with its ablation lab, byte microbench, deterministic 23M-parameter init audit,
 and results (`results/attention_apeshit/`). The parameter-matched phase-arm
 panel (96,519 params, 500 steps, prose corpus) verifies exactly: phase score
 with the broadcast clock 3.290 BPB, geometric clock bank 3.188, real RMS Q/K
-with RoPE 3.067 — routing and the positional clock law dominate the phase-arm
+with RoPE 3.067 — routing and the positional clock computation dominate the phase-arm
 gap, while the toroidal residual, coherent value transport, and byte-bit input
 are exonerated. The Qwen rows are NOT parameter-matched (+26%/+43%) and three
 figures in the note have no backing artifact; the import annotations section
-lists them. The harness's order-dependent per-variant seed law was replaced at
-landing with a same-seed-for-every-variant law, and records now carry seed,
+lists them. The harness's order-dependent per-variant seed-selection procedure was replaced at
+landing with a same seed for every variant, and records now carry seed,
 learning rate, corpus SHA3, Torch version, and Git commit.
 
 The 2026-08-08 pretrained-input micro-Qwen3 entry below remains a singleton:

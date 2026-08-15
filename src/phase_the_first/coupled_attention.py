@@ -1,6 +1,6 @@
 """Coupled phase/scalar attention with typed two-by-two output mixing.
 
-Each head owns two routing laws over the same token state:
+Each head owns two routing computations over the same token state:
 
 * phase routing compares unit phases, uses a value phase to orient a real
   payload, and projects the routed payload into the receiver's phase frame;

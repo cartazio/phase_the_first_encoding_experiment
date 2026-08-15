@@ -1,4 +1,4 @@
-"""Comparison laws and metrics for phase-calculator recurrence experiments.
+"""Exposure, coefficient, gradient, and sum/carry recurrence measurements.
 
 The circuit and training mechanisms live in ``phase_calculator``. This module
 owns experiment-domain configuration, replay decoding, exposure census, and

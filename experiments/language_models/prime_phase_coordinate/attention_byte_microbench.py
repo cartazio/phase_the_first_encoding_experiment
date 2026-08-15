@@ -127,7 +127,7 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
             ),
         )
     elif name == "qwen_micro_matched":
-        # Parameter-matched Qwen-law control: width 48 / intermediate 128 gives
+        # Parameter-matched Qwen-architecture control: width 48 / intermediate 128 gives
         # 97,560 parameters, within 1.1% of the 96,519-parameter phase arms
         # (the default qwen_micro carries +43% and must not be compared).
         model = QwenMicroLM(
@@ -218,7 +218,7 @@ def main() -> None:
         "git_commit": git_commit(),
     }
     # Every variant trains from the SAME seed: matched-seed comparison. The
-    # retired `seed + 31 * i` law made the seed depend on CLI argument order,
+    # retired `seed + 31 * i` procedure made the seed depend on CLI argument order,
     # which silently unmatched arms run in one invocation.
     for name in args.variant:
         result = train_variant(name, args.steps, args.batch, args.length, args.seed, corpus)

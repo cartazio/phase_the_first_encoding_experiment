@@ -288,7 +288,7 @@ def main() -> None:
             "outer_fold": "conditional shifted addition over w multiplier bits",
             "shift_gate_and_control": "analytic and unlearned",
         },
-        "comparison_law": {
+        "comparison_definition": {
             "shared": "one learned cell reused at every inner-fold position",
             "prefix_unshared": "fixed position bank with only training-prefix exposure",
             "balanced_independent": "fixed position bank trained under cyclic exposure",

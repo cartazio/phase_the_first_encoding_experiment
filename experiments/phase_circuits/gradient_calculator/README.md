@@ -55,8 +55,10 @@ input-triple census follows the teacher carry path; actual learned carries remai
 continuous during optimization. The cyclic loss is scaled so cloned independent
 cells receive the same mathematical per-cell gradient as the shared table at the
 symmetric point. Independent initialization tests separate convergence; cloned
-initialization is an executable gradient-law check; copying the learned shared
-table into untied storage separates inference reuse from training-time tying.
+initialization tests whether cyclic exposure gives every position-specific cell
+the same gradient as the shared table when their coefficients are equal; copying
+the learned shared table into untied storage separates inference reuse from
+training-time tying.
 
 Results report hard sums and continuous signed-output error, margins and error
 by output position, complete local truth tables, coefficient error and movement,

@@ -451,7 +451,7 @@ def main() -> None:
                 )
                 - 1.0
             ),
-            "finite_rate_law": all(
+            "finite_rate_check": all(
                 math.isfinite(count / combined.comparisons)
                 for count in combined.kind_counts.values()
             ),
