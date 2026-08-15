@@ -8,6 +8,22 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Item 3b Fourier runner ready for clean-commit smoke
+
+The held-out-stage Fourier treatment is implemented as libraries plus a thin
+artifact runner and semantic verifier. Native complex64 storage and analytic
+twiddles are fixed; the learned object is only the two-by-two butterfly core.
+Training lengths 2–16 expose physical stages zero through three. Evaluation
+lengths 32–256 add stages four through seven, which both independent banks keep
+bitwise untouched during training. Exact, shared, prefix-stage, balanced-seen-
+stage, and transported arms are separate.
+
+Ruff and strict Pyright pass. Exact DFT/factorization, inverse, Parseval, direct
+circular convolution, transport, and held-out-gradient laws pass, with 40
+focused calculator/Fourier/artifact tests total. Commit and push the runner,
+then run a fresh-root smoke and require checkpoint semantic recomputation before
+any full instances.
+
 ## 2026-08-14 — Item 3a corrected executions complete; item 3b is next
 
 Pushed commit `90b0d69` contains the balanced calculator recurrence library,

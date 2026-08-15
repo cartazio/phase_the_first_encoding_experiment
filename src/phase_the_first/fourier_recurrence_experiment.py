@@ -10,7 +10,10 @@ Author: Carter Schonwald
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
 
 import torch
 from torch import Tensor
@@ -30,7 +33,11 @@ from phase_the_first.fourier_recurrence import (
     radix2_stage_count,
     transport_shared_core,
 )
-from phase_the_first.randomness import validate_seed_root_hex
+from phase_the_first.randomness import (
+    SEED_PROVENANCE,
+    fresh_named_seed_roots,
+    validate_seed_root_hex,
+)
 
 ROOT_NAMES = (
     "model_initialization",
@@ -44,6 +51,7 @@ MODEL_NAMES = (
     "balanced_seen_stagewise",
     "transported_shared",
 )
+LEARNED_MODEL_NAMES = MODEL_NAMES[1:]
 
 type LearnedFourierModel = ComplexButterflyCore | StagewiseComplexButterflyBank
 
@@ -129,6 +137,55 @@ class FourierTrainingOutcome:
         }
 
 
+def config_from_json_value(value: object) -> FourierRecurrenceConfig:
+    if not isinstance(value, dict):
+        raise TypeError("Fourier experiment_config must be a JSON object")
+    raw = cast(dict[str, object], value)
+    roots: dict[str, str] = {}
+    for name in (
+        "initialization_root_seed_hex",
+        "training_root_seed_hex",
+        "evaluation_root_seed_hex",
+    ):
+        item = raw.get(name)
+        if not isinstance(item, str):
+            raise TypeError(f"Fourier experiment_config.{name} must be a string")
+        roots[name] = item
+    integers: dict[str, int] = {}
+    for name in (
+        "steps",
+        "training_examples_per_length",
+        "evaluation_examples_per_length",
+    ):
+        item = raw.get(name)
+        if not isinstance(item, int):
+            raise TypeError(f"Fourier experiment_config.{name} must be an integer")
+        integers[name] = item
+    learning_rate = raw.get("learning_rate")
+    if not isinstance(learning_rate, int | float):
+        raise TypeError("Fourier experiment_config.learning_rate must be numeric")
+    lengths: dict[str, tuple[int, ...]] = {}
+    for name in ("training_lengths", "evaluation_lengths"):
+        item = raw.get(name)
+        if not isinstance(item, list):
+            raise TypeError(f"Fourier experiment_config.{name} must be a list")
+        elements = cast(list[object], item)
+        if any(not isinstance(element, int) for element in elements):
+            raise TypeError(f"Fourier experiment_config.{name} must contain integers")
+        lengths[name] = tuple(cast(list[int], elements))
+    return FourierRecurrenceConfig(
+        initialization_root_seed_hex=roots["initialization_root_seed_hex"],
+        training_root_seed_hex=roots["training_root_seed_hex"],
+        evaluation_root_seed_hex=roots["evaluation_root_seed_hex"],
+        steps=integers["steps"],
+        learning_rate=float(learning_rate),
+        training_lengths=lengths["training_lengths"],
+        evaluation_lengths=lengths["evaluation_lengths"],
+        training_examples_per_length=integers["training_examples_per_length"],
+        evaluation_examples_per_length=integers["evaluation_examples_per_length"],
+    )
+
+
 def derive_seed(root_hex: str, domain: str) -> int:
     validate_seed_root_hex(root_hex)
     digest = hashlib.sha3_256(
@@ -138,6 +195,29 @@ def derive_seed(root_hex: str, domain: str) -> int:
         + bytes.fromhex(root_hex)
     ).digest()
     return int.from_bytes(digest[:8], "little") & ((1 << 63) - 1)
+
+
+def load_or_elect_roots(replay_path: Path | None) -> tuple[dict[str, str], str]:
+    if replay_path is None:
+        return fresh_named_seed_roots(ROOT_NAMES), SEED_PROVENANCE
+    raw = cast(object, json.loads(replay_path.read_text(encoding="utf-8")))
+    if not isinstance(raw, dict):
+        raise TypeError("Fourier replay record must be a JSON object")
+    record = cast(dict[str, object], raw)
+    roots_value = record.get("seed_roots")
+    if not isinstance(roots_value, dict):
+        raise TypeError("Fourier replay record is missing seed_roots")
+    raw_roots = cast(dict[object, object], roots_value)
+    if set(raw_roots) != set(ROOT_NAMES):
+        raise ValueError("Fourier replay roots use an unknown schema")
+    roots: dict[str, str] = {}
+    for name in ROOT_NAMES:
+        value = raw_roots[name]
+        if not isinstance(value, str):
+            raise TypeError(f"Fourier replay root {name} must be a string")
+        validate_seed_root_hex(value)
+        roots[name] = value
+    return roots, f"explicit replay from {replay_path.resolve()}"
 
 
 def complex_panel(
@@ -445,6 +525,43 @@ def evaluate_fourier_recurrence(
     outcome: FourierTrainingOutcome,
     config: FourierRecurrenceConfig,
 ) -> dict[str, object]:
+    models = outcome.models()
+    learned = {name: model for name, model in models.items() if model is not None}
+    return evaluate_fourier_models(learned, config)
+
+
+def restore_fourier_models(
+    states_value: object,
+    *,
+    maximum_stage_count: int,
+) -> dict[str, LearnedFourierModel]:
+    if not isinstance(states_value, dict):
+        raise TypeError("Fourier checkpoint model states must be a mapping")
+    states = cast(dict[object, object], states_value)
+    if set(states) != set(LEARNED_MODEL_NAMES):
+        raise ValueError("Fourier checkpoint model set differs")
+    models: dict[str, LearnedFourierModel] = {}
+    for name in LEARNED_MODEL_NAMES:
+        raw_state = states[name]
+        if not isinstance(raw_state, dict):
+            raise TypeError(f"Fourier checkpoint state for {name} is not a mapping")
+        state = cast(dict[str, Tensor], raw_state)
+        model: LearnedFourierModel = (
+            ComplexButterflyCore(seed=0)
+            if name == "shared_learned"
+            else StagewiseComplexButterflyBank(maximum_stage_count, seed=0)
+        )
+        model.load_state_dict(state)
+        models[name] = model
+    return models
+
+
+def evaluate_fourier_models(
+    models: dict[str, LearnedFourierModel],
+    config: FourierRecurrenceConfig,
+) -> dict[str, object]:
+    if set(models) != set(LEARNED_MODEL_NAMES):
+        raise ValueError("Fourier evaluation model set differs")
     left_panels = panels(
         config.evaluation_root_seed_hex,
         domain="evaluation-left",
@@ -457,6 +574,10 @@ def evaluate_fourier_recurrence(
         examples=config.evaluation_examples_per_length,
         lengths=config.evaluation_lengths,
     )
+    complete: dict[str, LearnedFourierModel | None] = {
+        "exact_analytic": None,
+        **models,
+    }
     return {
         name: {
             "coefficients": coefficient_metrics(
@@ -472,7 +593,7 @@ def evaluate_fourier_recurrence(
                 for length in config.evaluation_lengths
             },
         }
-        for name, model in outcome.models().items()
+        for name, model in complete.items()
     }
 
 

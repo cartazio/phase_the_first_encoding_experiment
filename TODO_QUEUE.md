@@ -60,11 +60,11 @@ packet law.
 ### 3b. Factored complex Fourier transform
 
 - [x] Specify a radix-2 butterfly recurrence independently of the calculator.
-- [ ] Keep analytic versus learned twiddle schedules, complex versus paired-real
+- [x] Keep analytic versus learned twiddle schedules, complex versus paired-real
       storage, and shared versus stage-specific cells as separate axes.
 - [ ] Train on declared small transform lengths and execute additional stages at
       unseen lengths.
-- [ ] Add exposure-balanced, transported-cell, and unshared-stage controls.
+- [x] Add exposure-balanced, transported-cell, and unshared-stage controls.
 - [ ] Check direct-transform agreement, inverse, Parseval, convolution, and
       stagewise error growth.
 - [ ] Run recorded-root comparisons when available and multiple fresh roots.
@@ -156,6 +156,16 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-14: Item 3b instrument implemented. The model library supplies exact,
+  shared, stagewise, cyclic-seen-stage, and transported radix-2 mechanisms; the
+  experiment library owns split-root panels, training, accounting, and forward,
+  inverse, Parseval, direct-convolution, and stagewise metrics. The thin runner
+  writes start/checkpoint/result/source/bundle artifacts, and the independent
+  verifier recomputes checkpoint semantics. Exact laws through length 256 and
+  the zero-gradient held-out-stage boundary pass 21 focused tests; the expanded
+  calculator/Fourier verification set passes 40 tests. No learned Fourier run
+  has started.
 
 - 2026-08-14: Item 3b treatment specified before implementation. Native-complex
   storage and analytic twiddles are fixed for the first treatment; only the
