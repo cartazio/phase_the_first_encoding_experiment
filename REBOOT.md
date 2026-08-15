@@ -8,6 +8,29 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Fourier topology control ready to commit and run
+
+Queue item 3 is active. The working tree contains the shared-versus-positionwise
+calculator library change, nine focused tests, comparison CLI, README, and the
+current queue/design notes. The comparison deliberately changes coefficient
+tying and resulting parameter count while matching latent state, training
+panels, optimizer configuration, exposure, and evaluation pairs. Its recorded
+OS-CSPRNG root is
+`ba2fcca42dce9d0206d7b535a074b5d02631bbf53d94e14e8a719cb2d54d5669`;
+model initialization and evaluation operands use separate named SHA3-derived
+streams.
+
+Verified before this note: Ruff passed, strict Pyright reported zero errors, and
+`tests/test_phase_calculator.py` passed 9/9. The preserved shared checkpoint
+rehashed exactly to
+`56f43b4ed0b16066baeb7e9e4fa59f501720cb29e6b5c0a41b5a9dd0d829c13b`.
+Its result names source commit `bf7c523cbce16b3620052a5a1d271a126c49c801`,
+which is not currently resolvable as a local Git object; the content-addressed
+source snapshots remain present. No comparison run has started. Next: inspect
+and commit this coherent source snapshot, run the comparison only from the clean
+commit, verify its restricted checkpoint reload and artifact hashes, then write
+the measurement to `EXPERIMENT_JOURNAL.md` and update `TODO_QUEUE.md`.
+
 ## 2026-08-11 10:46 NYC — Dense C257 controls finish; projective basis is next
 
 The FP32 `wrapped_linear_matrix_learning_rate_pi` causal control completed all

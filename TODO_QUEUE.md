@@ -44,11 +44,11 @@ packet law.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Shared-versus-unshared Fourier calculator — PENDING
+## 3. Shared-versus-unshared Fourier calculator — ACTIVE
 
-- [ ] Locate and verify the current shared calculator treatment and result.
-- [ ] Add an unshared-per-position memorization control.
-- [ ] Match train examples, optimizer stream, exposure, state budget, and
+- [x] Locate and verify the current shared calculator treatment and result.
+- [x] Add an unshared-per-position memorization control.
+- [x] Match train examples, optimizer stream, exposure, state budget, and
       evaluation protocol.
 - [ ] Train on the declared width range and evaluate unseen widths.
 - [ ] Report in-range fit and out-of-range generalization separately.
@@ -89,13 +89,12 @@ packet law.
 - [ ] Change one mechanism at a time and publish complete trajectories.
 - [ ] Promote only if the exact carrier earns its memory and compute.
 
-## 7. Generated-state cleanup — PENDING
+## 7. Generated-state cleanup — COMPLETE
 
 - [x] Delete obsolete `data/phase_prime_inputs_v1` semantic-index cache.
 - [x] Delete unused reproducible `data/qwen3_pretrained_inputs_v1` treatment.
-- [ ] Classify untracked `tmp/` paper copies; archive/checkpoint or remove.
-- [ ] Classify the untracked `root257_resultant_haskell/` oracle; checkpoint or
-      remove.
+- [x] Keep `tmp/` as ignored machine-local scratch rather than Git source.
+- [x] Remove the unneeded `root257_resultant_haskell/` oracle.
 
 ## 8. Later promotions — PENDING
 
@@ -140,3 +139,13 @@ packet law.
   separate historical Qwen prepared-treatment codec are not this classifier.
 - 2026-08-14: `AGENTS.md`, `CLANKER_HYGIENE.md`, and `REBOOT.md` wired to this
   canonical queue by reference; task bodies remain single-sourced here.
+- 2026-08-14: Item 7 complete. Repository `tmp/` is explicitly ignored as
+  machine-local scratch; Carter removed the unneeded Haskell oracle.
+- 2026-08-14: Item 3 active. The preserved shared latent-carry result and
+  checkpoint were found; the checkpoint rehashed exactly to
+  `56f43b4ed0b16066baeb7e9e4fa59f501720cb29e6b5c0a41b5a9dd0d829c13b`.
+  The matched positionwise control, comparison runner, restricted checkpoint
+  reload, and nine focused tests are implemented. Ruff and strict Pyright pass.
+  The run has not started. Its full-width OS-CSPRNG root is
+  `ba2fcca42dce9d0206d7b535a074b5d02631bbf53d94e14e8a719cb2d54d5669`;
+  initialization and evaluation streams are domain-separated SHA3 derivations.

@@ -4,9 +4,12 @@ import pytest
 import torch
 
 from phase_the_first.phase_calculator import (
+    EndToEndPhaseAdderTrainingConfig,
     PhaseAdderTrainingConfig,
     PhaseFullAdderCircuit,
+    PositionwisePhaseFullAdderCircuit,
     add_unsigned,
+    add_unsigned_positionwise,
     boolean_phase_characters,
     differentiable_add_unsigned,
     exact_full_adder_coefficients,
@@ -14,6 +17,7 @@ from phase_the_first.phase_calculator import (
     signed_sum_bits,
     snap_full_adder_to_half_grid_,
     train_phase_full_adder,
+    train_positionwise_phase_adder_end_to_end,
 )
 
 
@@ -94,3 +98,88 @@ def test_half_integer_snap_rejects_large_displacement() -> None:
 
     with pytest.raises(ValueError, match="not within"):
         snap_full_adder_to_half_grid_(circuit, tolerance=1.0e-3)
+
+
+def test_positionwise_exact_cells_compute_exact_addition() -> None:
+    circuit = PositionwisePhaseFullAdderCircuit(maximum_width=8)
+    with torch.no_grad():
+        circuit.coefficients.copy_(
+            exact_full_adder_coefficients().expand(8, -1, -1)
+        )
+    values = torch.arange(256, dtype=torch.int64)
+    left, right = torch.meshgrid(values, values, indexing="ij")
+
+    predicted = add_unsigned_positionwise(
+        circuit,
+        left.flatten(),
+        right.flatten(),
+        width=8,
+    )
+
+    torch.testing.assert_close(
+        predicted,
+        left.flatten() + right.flatten(),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_positionwise_cells_are_not_shared_across_bit_positions() -> None:
+    circuit = PositionwisePhaseFullAdderCircuit(maximum_width=4)
+    with torch.no_grad():
+        circuit.coefficients.copy_(
+            exact_full_adder_coefficients().expand(4, -1, -1)
+        )
+        circuit.coefficients[3].zero_()
+    values = torch.arange(8, dtype=torch.int64)
+    left, right = torch.meshgrid(values, values, indexing="ij")
+
+    predicted = add_unsigned_positionwise(
+        circuit,
+        left.flatten(),
+        right.flatten(),
+        width=3,
+    )
+
+    torch.testing.assert_close(
+        predicted,
+        left.flatten() + right.flatten(),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_positionwise_training_fits_seen_widths_without_touching_unseen_cells() -> None:
+    config = EndToEndPhaseAdderTrainingConfig(
+        steps=1_000,
+        learning_rate=0.01,
+        training_widths=(2, 3, 4),
+    )
+    initial = PositionwisePhaseFullAdderCircuit(maximum_width=8, seed=config.seed)
+    circuit, losses = train_positionwise_phase_adder_end_to_end(
+        config,
+        maximum_width=8,
+    )
+
+    assert losses[-1] < 1.0e-6
+    for width in config.training_widths:
+        values = torch.arange(1 << width, dtype=torch.int64)
+        left, right = torch.meshgrid(values, values, indexing="ij")
+        predicted = add_unsigned_positionwise(
+            circuit,
+            left.flatten(),
+            right.flatten(),
+            width=width,
+        )
+        torch.testing.assert_close(
+            predicted,
+            left.flatten() + right.flatten(),
+            rtol=0.0,
+            atol=0.0,
+        )
+    torch.testing.assert_close(
+        circuit.coefficients[4:],
+        initial.coefficients[4:],
+        rtol=0.0,
+        atol=0.0,
+    )

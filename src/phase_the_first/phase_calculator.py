@@ -83,6 +83,34 @@ class PhaseFullAdderCircuit(nn.Module):
         return boolean_phase_characters(bits) @ self.coefficients.T
 
 
+class PositionwisePhaseFullAdderCircuit(nn.Module):
+    """An independent Fourier full-adder cell for each bit position."""
+
+    coefficients: nn.Parameter
+
+    def __init__(
+        self,
+        maximum_width: int,
+        *,
+        seed: int = 1847293651,
+    ) -> None:
+        super().__init__()
+        if maximum_width < 1:
+            raise ValueError("positionwise calculator width must be positive")
+        self.maximum_width = maximum_width
+        self.coefficients = nn.Parameter(
+            torch.empty(maximum_width, 2, 8, dtype=torch.float32)
+        )
+        generator = torch.Generator(device="cpu").manual_seed(seed)
+        with torch.no_grad():
+            self.coefficients.uniform_(-0.1, 0.1, generator=generator)
+
+    def forward(self, bits: Tensor, *, position: int) -> Tensor:
+        if not 0 <= position < self.maximum_width:
+            raise ValueError("bit position lies outside the positionwise calculator")
+        return boolean_phase_characters(bits) @ self.coefficients[position].T
+
+
 @torch.no_grad()
 def snap_full_adder_to_half_grid_(
     circuit: PhaseFullAdderCircuit,
@@ -184,6 +212,45 @@ def differentiable_add_unsigned(
     return torch.stack((*sum_outputs, carry_signed), dim=-1)
 
 
+def differentiable_add_unsigned_positionwise(
+    circuit: PositionwisePhaseFullAdderCircuit,
+    left: Tensor,
+    right: Tensor,
+    *,
+    width: int,
+) -> Tensor:
+    """Roll out addition through independent cells indexed by bit position."""
+    if width < 1:
+        raise ValueError("calculator width must be positive")
+    if width > circuit.maximum_width:
+        raise ValueError("calculator width exceeds the positionwise cell bank")
+    if left.shape != right.shape:
+        raise ValueError("calculator operands must have matching shapes")
+    left_work = left.to(device=circuit.coefficients.device, dtype=torch.int64)
+    right_work = right.to(device=circuit.coefficients.device, dtype=torch.int64)
+    carry_bit = torch.zeros_like(left_work, dtype=torch.float32)
+    sum_outputs: list[Tensor] = []
+    carry_signed = torch.full_like(carry_bit, -1.0)
+    for bit_index in range(width):
+        inputs = torch.stack(
+            (
+                left_work.bitwise_right_shift(bit_index)
+                .bitwise_and(1)
+                .to(dtype=torch.float32),
+                right_work.bitwise_right_shift(bit_index)
+                .bitwise_and(1)
+                .to(dtype=torch.float32),
+                carry_bit,
+            ),
+            dim=-1,
+        )
+        signed_outputs = circuit(inputs, position=bit_index)
+        sum_outputs.append(signed_outputs[..., 0])
+        carry_signed = signed_outputs[..., 1]
+        carry_bit = 0.5 * (carry_signed + 1.0)
+    return torch.stack((*sum_outputs, carry_signed), dim=-1)
+
+
 def train_phase_adder_end_to_end(
     config: EndToEndPhaseAdderTrainingConfig,
     *,
@@ -226,6 +293,59 @@ def train_phase_adder_end_to_end(
     return circuit, tuple(losses)
 
 
+def train_positionwise_phase_adder_end_to_end(
+    config: EndToEndPhaseAdderTrainingConfig,
+    *,
+    maximum_width: int,
+    device: torch.device | None = None,
+) -> tuple[PositionwisePhaseFullAdderCircuit, tuple[float, ...]]:
+    """Train independent position cells from the same latent-carry panels."""
+    if config.steps < 1:
+        raise ValueError("training steps must be positive")
+    if config.learning_rate <= 0.0:
+        raise ValueError("learning rate must be positive")
+    if not config.training_widths or min(config.training_widths) < 2:
+        raise ValueError("end-to-end training widths must all be at least two")
+    if max(config.training_widths) > maximum_width:
+        raise ValueError("training width exceeds the positionwise cell bank")
+    execution_device = torch.device("cpu") if device is None else device
+    circuit = PositionwisePhaseFullAdderCircuit(
+        maximum_width,
+        seed=config.seed,
+    ).to(device=execution_device)
+    panels: list[tuple[Tensor, Tensor, Tensor, int]] = []
+    for width in config.training_widths:
+        values = torch.arange(1 << width, device=execution_device, dtype=torch.int64)
+        left, right = torch.meshgrid(values, values, indexing="ij")
+        flat_left = left.flatten()
+        flat_right = right.flatten()
+        panels.append(
+            (
+                flat_left,
+                flat_right,
+                signed_sum_bits(flat_left, flat_right, width=width),
+                width,
+            )
+        )
+    optimizer = torch.optim.Adam(circuit.parameters(), lr=config.learning_rate)
+    losses: list[float] = []
+    for _ in range(config.steps):
+        optimizer.zero_grad(set_to_none=True)
+        loss = torch.zeros((), device=execution_device)
+        for left, right, targets, width in panels:
+            prediction = differentiable_add_unsigned_positionwise(
+                circuit,
+                left,
+                right,
+                width=width,
+            )
+            loss = loss + F.mse_loss(prediction, targets) / len(panels)
+        loss.backward()
+        optimizer.step()
+        losses.append(float(loss.detach()))
+    return circuit, tuple(losses)
+
+
 @torch.no_grad()
 def add_unsigned(
     circuit: PhaseFullAdderCircuit,
@@ -261,6 +381,50 @@ def add_unsigned(
             dim=-1,
         ).to(dtype=torch.float32)
         signed_outputs = circuit(inputs)
+        sum_bit = (signed_outputs[..., 0] >= 0.0).to(dtype=torch.int64)
+        carry = (signed_outputs[..., 1] >= 0.0).to(dtype=torch.int64)
+        result = result.bitwise_or(sum_bit.bitwise_left_shift(bit_index))
+    result = result.bitwise_or(carry.bitwise_left_shift(width))
+    return result.to(device=return_device)
+
+
+@torch.no_grad()
+def add_unsigned_positionwise(
+    circuit: PositionwisePhaseFullAdderCircuit,
+    left: Tensor,
+    right: Tensor,
+    *,
+    width: int,
+) -> Tensor:
+    """Compose an unshared cell bank as an unsigned ripple-carry calculator."""
+    if width < 1:
+        raise ValueError("calculator width must be positive")
+    if width > circuit.maximum_width:
+        raise ValueError("calculator width exceeds the positionwise cell bank")
+    if left.shape != right.shape:
+        raise ValueError("calculator operands must have matching shapes")
+    return_device = left.device
+    circuit_device = circuit.coefficients.device
+    left_work = left.to(device=circuit_device, dtype=torch.int64)
+    right_work = right.to(device=circuit_device, dtype=torch.int64)
+    limit = 1 << width
+    if bool(torch.any(left_work < 0)) or bool(torch.any(left_work >= limit)):
+        raise ValueError("left operand is outside the unsigned width")
+    if bool(torch.any(right_work < 0)) or bool(torch.any(right_work >= limit)):
+        raise ValueError("right operand is outside the unsigned width")
+
+    carry = torch.zeros_like(left_work)
+    result = torch.zeros_like(left_work)
+    for bit_index in range(width):
+        inputs = torch.stack(
+            (
+                left_work.bitwise_right_shift(bit_index).bitwise_and(1),
+                right_work.bitwise_right_shift(bit_index).bitwise_and(1),
+                carry,
+            ),
+            dim=-1,
+        ).to(dtype=torch.float32)
+        signed_outputs = circuit(inputs, position=bit_index)
         sum_bit = (signed_outputs[..., 0] >= 0.0).to(dtype=torch.int64)
         carry = (signed_outputs[..., 1] >= 0.0).to(dtype=torch.int64)
         result = result.bitwise_or(sum_bit.bitwise_left_shift(bit_index))

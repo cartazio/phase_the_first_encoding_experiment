@@ -40,3 +40,16 @@ seed/config, FP32 precision, checkpoint hash, learned Fourier coefficients,
 the complete local truth table, exhaustive eight-bit addition, and sampled
 width extrapolation.  The ZIP contains content-addressed source snapshots,
 checkpoint, and result JSON.
+
+Run the matched topology control from a clean committed worktree:
+
+```powershell
+uv run --active --no-sync python experiments\phase_circuits\gradient_calculator\compare_shared_positionwise.py
+```
+
+This trains the shared recurrent cell and an independent cell per bit position
+on identical whole-addition panels at widths two through four. Both arms use
+the same latent scalar carry, two outputs per bit, optimizer configuration,
+initialization seed, and evaluation pairs. Their intentional difference is
+coefficient tying and therefore parameter count; results report trained-width
+fit separately from unseen-position generalization.

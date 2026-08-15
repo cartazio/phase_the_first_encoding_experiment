@@ -7,6 +7,23 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Fourier recurrence control changes only coefficient tying
+
+The latent-carry calculator comparison trains the shared recurrent Fourier cell
+and an unshared position-indexed cell bank on the same complete addition panels
+at widths two through four. Both arms use the same scalar carry interface, two
+outputs per bit, Adam configuration, initialization stream, training exposure,
+threshold decoder, and evaluation pairs. The intentional difference is one
+`2 x 8` coefficient table reused at every position versus one independent table
+per position; parameter count is therefore an explicit treatment consequence,
+while recurrent state width stays matched.
+
+Report exact fit on trained widths separately from width-eight exhaustive and
+widths 9, 16, and 30 sampled evaluation. Positions beyond the training range in
+the unshared bank remain initialized but untouched. Thus unseen-position failure
+is the memorization control's intended topology test, not missing training data
+to be silently repaired.
+
 ## 2026-08-11 — Block AttnRes attends over accumulated layer outputs
 
 The Block AttnRes arm follows the paper's layer-output recurrence rather than
