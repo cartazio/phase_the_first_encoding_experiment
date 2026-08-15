@@ -226,6 +226,12 @@ def coefficient_metrics(
     return result
 
 
+@torch.no_grad()
+def coefficient_max_abs_difference(left: Tensor, right: Tensor) -> float:
+    """Measure coefficient identity without retaining an autograd graph."""
+    return float(torch.max(torch.abs(left - right)))
+
+
 def teacher_input_triple_counts(
     training_widths: tuple[int, ...],
     *,

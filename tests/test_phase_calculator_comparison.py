@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+import torch
 
 from phase_the_first.phase_calculator import (
     PhaseFullAdderCircuit,
@@ -14,6 +15,7 @@ from phase_the_first.phase_calculator_recurrence import (
     MODEL_NAMES,
     ROOT_NAMES,
     CalculatorRecurrenceConfig,
+    coefficient_max_abs_difference,
     load_or_elect_roots,
     restricted_load_model_states,
     teacher_input_triple_counts,
@@ -21,6 +23,13 @@ from phase_the_first.phase_calculator_recurrence import (
 
 ROOT_A = "ba2fcca42dce9d0206d7b535a074b5d02631bbf53d94e14e8a719cb2d54d5669"
 ROOT_B = "02" * 32
+
+
+def test_coefficient_difference_is_a_detached_scalar() -> None:
+    left = torch.tensor([1.0, 3.0], requires_grad=True)
+    right = torch.tensor([2.0, 1.0], requires_grad=True)
+
+    assert coefficient_max_abs_difference(left, right) == 2.0
 
 
 def test_historical_single_root_replay_is_explicitly_preserved(

@@ -36,6 +36,7 @@ from phase_the_first.phase_calculator import (
 from phase_the_first.phase_calculator_recurrence import (
     CalculatorCircuit,
     CalculatorRecurrenceConfig,
+    coefficient_max_abs_difference,
     coefficient_metrics,
     evaluate_circuit,
     load_or_elect_roots,
@@ -505,20 +506,16 @@ def main() -> None:
             },
         },
         "executable_law_checks": {
-            "balanced_cloned_to_shared_coefficient_max_abs": float(
-                torch.max(
-                    torch.abs(
-                        balanced_cloned.coefficients
-                        - shared.coefficients.expand(config.maximum_width, -1, -1)
-                    )
+            "balanced_cloned_to_shared_coefficient_max_abs": (
+                coefficient_max_abs_difference(
+                    balanced_cloned.coefficients,
+                    shared.coefficients.expand(config.maximum_width, -1, -1),
                 )
             ),
-            "transported_to_shared_coefficient_max_abs": float(
-                torch.max(
-                    torch.abs(
-                        transported.coefficients
-                        - shared.coefficients.expand(config.maximum_width, -1, -1)
-                    )
+            "transported_to_shared_coefficient_max_abs": (
+                coefficient_max_abs_difference(
+                    transported.coefficients,
+                    shared.coefficients.expand(config.maximum_width, -1, -1),
                 )
             ),
         },
