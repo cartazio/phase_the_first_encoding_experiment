@@ -59,7 +59,7 @@ packet law.
 - [x] Specify 64 legal typed atoms and a six-atom teacher word.
 - [x] Include nuisance atoms, gauge-equivalent duplicates, and illegal-signature
       sentinels.
-- [ ] Install matched controls: typed dense, group shrinkage, random birth/death,
+- [x] Install matched controls: typed dense, group shrinkage, random birth/death,
       scalar CML, paired-real realization, and matched MLP.
 - [ ] Train through depth 8 and evaluate composition through depth 64 or beyond.
 - [ ] Measure support F1, exact recovery, illegal selections, sample efficiency,
@@ -206,3 +206,10 @@ packet law.
   endpoint task; dense typed and MLP allocations are exactly 128 scalars. Ruff
   and strict Pyright pass; 24 focused tests pass. The alternate paired-real/view
   control and clean-commit runner remain; no recovery measurement exists yet.
+- 2026-08-14: Item 4 matched controls complete at the implementation/law-test
+  level. The physical typed execution is paired-real; its same-budget
+  native-complex parameter view matches forward and VJP bitwise and one SGD
+  update within `1e-19` absolute / `2e-16` relative tolerance. The observed
+  maximum optimizer-step difference was `5.421010862427522e-20`. All 25 focused
+  tests pass with Ruff and strict Pyright clean. No controller has yet produced
+  a recovery result; the next gate is the clean-commit exploratory runner.

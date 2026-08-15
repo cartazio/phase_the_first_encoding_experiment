@@ -7,6 +7,16 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Paired-real typed execution has a native-complex reference view
+
+The recovery dictionary's physical execution is the paired-real realization.
+A native-complex parameter view of the same six coherent blocks supplies the
+alternate semantic reference with the same twelve real mutable scalars. It does
+not add atoms, state channels, gates, or capacity. Representation admission
+requires equal forward values and VJPs plus optimizer-step agreement within
+`atol=1e-19`, `rtol=2e-16`; the tolerance covers arithmetic ordering rather than
+a semantic approximation.
+
 ## 2026-08-14 — Scalar CML preserves its coordinate-level population law
 
 The scalar-coordinate control carries twelve live scalar keys, Adam moments,

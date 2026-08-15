@@ -6,6 +6,7 @@ from phase_the_first.typed_program_models import (
     DenseTypedWord,
     HardTypedWord,
     MatchedRecurrentMLP,
+    NativeComplexParameterWord,
     ScalarCoordinateWord,
 )
 from phase_the_first.typed_program_recovery import (
@@ -170,3 +171,51 @@ def test_matched_recurrent_mlp_has_exact_dense_typed_parameter_budget() -> None:
     model = MatchedRecurrentMLP(training_root_seed_hex=TRAINING_ROOT)
 
     assert model.mutable_parameter_count == 128
+
+
+def test_native_complex_and_paired_real_views_match_forward_vjp_and_sgd() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=7),
+    )
+    paired = HardTypedWord(
+        dictionary,
+        dictionary.teacher_atom_ids,
+        training_root_seed_hex=TRAINING_ROOT,
+    )
+    native = NativeComplexParameterWord(
+        dictionary,
+        dictionary.teacher_atom_ids,
+        training_root_seed_hex=TRAINING_ROOT,
+    )
+    with torch.no_grad():
+        native.atom_parameters.copy_(
+            torch.view_as_complex(paired.atom_parameters.detach().clone().contiguous())
+        )
+
+    paired_loss = paired.loss(dataset)
+    native_loss = native.loss(dataset)
+    torch.testing.assert_close(paired_loss, native_loss, rtol=0.0, atol=0.0)
+    paired_loss.backward()
+    native_loss.backward()
+    if paired.atom_parameters.grad is None or native.atom_parameters.grad is None:
+        raise AssertionError("representation parity gradients are missing")
+    torch.testing.assert_close(
+        paired.atom_parameters.grad,
+        torch.view_as_real(native.atom_parameters.grad),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+    paired_optimizer = torch.optim.SGD(paired.parameters(), lr=0.01)
+    native_optimizer = torch.optim.SGD(native.parameters(), lr=0.01)
+    paired_optimizer.step()
+    native_optimizer.step()
+    torch.testing.assert_close(
+        paired.atom_parameters,
+        native.paired_parameters(),
+        rtol=2.0e-16,
+        atol=1.0e-19,
+    )
+    assert paired.mutable_parameter_count == native.mutable_parameter_count == 12

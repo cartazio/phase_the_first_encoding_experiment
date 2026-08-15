@@ -98,6 +98,66 @@ class HardTypedWord(nn.Module):
         return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
 
 
+class NativeComplexParameterWord(nn.Module):
+    """Native-complex parameter view of the same paired-real typed word."""
+
+    dictionary: TypedProgramDictionary
+    support: tuple[int, ...]
+    atom_parameters: nn.Parameter
+
+    def __init__(
+        self,
+        dictionary: TypedProgramDictionary,
+        support: tuple[int, ...],
+        *,
+        training_root_seed_hex: str,
+        initialization_scale: float = 1.0e-3,
+    ) -> None:
+        super().__init__()
+        validate_legal_support(dictionary, support)
+        if len(support) != len(dictionary.family_names):
+            raise ValueError("native-complex typed word needs one atom per family")
+        for family, atom_id in zip(
+            dictionary.family_names, support, strict=True
+        ):
+            if dictionary.by_id[atom_id].family != family:
+                raise ValueError(
+                    f"atom {atom_id} does not belong to family slot {family}"
+                )
+        paired = _fresh_parameter_tensor(
+            (len(support), 2),
+            training_root_seed_hex=training_root_seed_hex,
+            domain="native-complex-word-initialization",
+            scale=initialization_scale,
+        )
+        self.dictionary = dictionary
+        self.support = support
+        self.atom_parameters = nn.Parameter(
+            torch.view_as_complex(paired.contiguous())
+        )
+
+    @property
+    def mutable_parameter_count(self) -> int:
+        return 2 * int(self.atom_parameters.numel())
+
+    def paired_parameters(self) -> Tensor:
+        return torch.view_as_real(self.atom_parameters)
+
+    def transition_matrix(self) -> Tensor:
+        paired = self.paired_parameters()
+        slots = tuple(
+            ((atom_id, paired[index]),)
+            for index, atom_id in enumerate(self.support)
+        )
+        return program_slots_matrix(self.dictionary, slots)
+
+    def forward(self, initial: Tensor, depths: Tensor) -> Tensor:
+        return apply_transition_depths(initial, self.transition_matrix(), depths)
+
+    def loss(self, dataset: RecoveryDataset) -> Tensor:
+        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+
+
 class DenseTypedWord(nn.Module):
     """All 64 legal whole atom blocks, superposed within typed family slots."""
 

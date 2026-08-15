@@ -8,6 +8,21 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Item-4 matched control implementations are installed
+
+The paired-real typed word now has a native-complex parameter view with the same
+twelve real mutable scalars. Its focused law test found bit-exact forward and
+VJP equality; one SGD coordinate differed by `5.421010862427522e-20`
+(`1.6889360357857395e-16` relative), inside the frozen `1e-19` absolute and
+`2e-16` relative optimizer-step tolerances. This is an alternate representation
+of the same dictionary, not an extra model arm with hidden capacity.
+
+Typed dense, radial group shrinkage, random birth/death, scalar CML,
+paired-real/native-complex representation parity, and the exactly matched MLP
+are now implemented. Ruff and strict Pyright pass; 25 focused tests pass. Next
+build the clean-commit run harness, perform a cheap exploratory calibration, and
+record failures as well as successes. No support-recovery result exists yet.
+
 ## 2026-08-14 — Scalar population and continuous controls implemented
 
 The item-4 scalar CML control now physically carries twelve scalar coordinate
