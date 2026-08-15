@@ -1,0 +1,25 @@
+{
+  "format": "fold_multiplication_source_runs.v1",
+  "sources": [
+    {
+      "label": "historical_replay",
+      "result": "runs/phase_circuit_calculator/phase_calculator_balanced_recurrence_result_v1_20260814T231251NYC_8ad2dc6dbaae.json",
+      "bundle": "runs/phase_circuit_calculator/phase_calculator_balanced_recurrence_bundle_v1_20260814T231251NYC_4c353bf9a659.zip"
+    },
+    {
+      "label": "fresh_01",
+      "result": "runs/phase_circuit_calculator/fresh_balanced_recurrence_01/phase_calculator_balanced_recurrence_result_v1_20260814T231541NYC_b809bb7f5cee.json",
+      "bundle": "runs/phase_circuit_calculator/fresh_balanced_recurrence_01/phase_calculator_balanced_recurrence_bundle_v1_20260814T231541NYC_6795ec588cb5.zip"
+    },
+    {
+      "label": "fresh_02",
+      "result": "runs/phase_circuit_calculator/fresh_balanced_recurrence_02/phase_calculator_balanced_recurrence_result_v1_20260814T231758NYC_2e0bdf82311a.json",
+      "bundle": "runs/phase_circuit_calculator/fresh_balanced_recurrence_02/phase_calculator_balanced_recurrence_bundle_v1_20260814T231758NYC_b1f1a9b3d769.zip"
+    },
+    {
+      "label": "fresh_03",
+      "result": "runs/phase_circuit_calculator/fresh_balanced_recurrence_03/phase_calculator_balanced_recurrence_result_v1_20260814T232020NYC_c9dfa1e4da96.json",
+      "bundle": "runs/phase_circuit_calculator/fresh_balanced_recurrence_03/phase_calculator_balanced_recurrence_bundle_v1_20260814T232020NYC_424b1d7d0e0a.zip"
+    }
+  ]
+}
