@@ -255,6 +255,7 @@ def teacher_input_triple_counts(
     }
 
 
+@torch.no_grad()
 def operand_metrics(
     circuit: CalculatorCircuit,
     left: Tensor,
