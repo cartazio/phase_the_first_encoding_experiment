@@ -91,7 +91,7 @@ def normalized_singular_values_2x2(coefficients: Tensor) -> list[float]:
 
 
 def shared_core_diagnostics(
-    result: dict[str, object], result_path: Path
+    result: dict[str, object], result_path: Path, *, state_key: str
 ) -> dict[str, object]:
     checkpoint_record = mapping(result.get("checkpoint"), label="checkpoint")
     filename = checkpoint_record.get("filename")
@@ -106,7 +106,7 @@ def shared_core_diagnostics(
         ),
     )
     checkpoint = mapping(checkpoint, label="checkpoint payload")
-    states = mapping(checkpoint.get("model_states"), label="checkpoint.model_states")
+    states = mapping(checkpoint.get(state_key), label=f"checkpoint.{state_key}")
     shared = mapping(states.get("shared_learned"), label="shared_learned state")
     coefficients_value = shared.get("coefficients")
     if not isinstance(coefficients_value, Tensor):
@@ -139,14 +139,12 @@ def shared_core_diagnostics(
     }
 
 
-def summarize(path: Path) -> dict[str, object]:
-    raw = cast(object, json.loads(path.read_text(encoding="utf-8")))
-    result = mapping(raw, label=str(path))
-    if result.get("format") != "factored_complex_fourier_recurrence_result.v1":
-        raise ValueError(f"unexpected Fourier result format: {path}")
-    evaluation = mapping(result.get("evaluation"), label="evaluation")
-    training = mapping(result.get("training"), label="training")
-    losses = mapping(training.get("losses"), label="training.losses")
+def summarize_arms(
+    evaluation: dict[str, object],
+    *,
+    losses: dict[str, object] | None,
+    external_reference: bool,
+) -> dict[str, object]:
     arms: dict[str, object] = {}
     for name in MODEL_NAMES:
         arm = mapping(evaluation.get(name), label=f"evaluation.{name}")
@@ -155,8 +153,16 @@ def summarize(path: Path) -> dict[str, object]:
         for length in ("16", "32", "256"):
             length_metrics = mapping(lengths.get(length), label=f"{name}.{length}")
             forward = length_metrics.get("forward_vs_factored_oracle")
-            direct_oracle = length_metrics.get("factored_oracle_vs_direct_dft")
-            inverse = length_metrics.get("inverse_from_direct_dft")
+            direct_oracle = length_metrics.get(
+                "factored_oracle_vs_external_dft"
+                if external_reference
+                else "factored_oracle_vs_direct_dft"
+            )
+            inverse = length_metrics.get(
+                "inverse_from_external_dft"
+                if external_reference
+                else "inverse_from_direct_dft"
+            )
             roundtrip = length_metrics.get("forward_inverse_roundtrip")
             convolution = length_metrics.get("circular_convolution")
             parseval = length_metrics.get("parseval")
@@ -166,11 +172,11 @@ def summarize(path: Path) -> dict[str, object]:
                     f"{name}.{length}.stagewise_forward_error must be a list"
                 )
             stages = cast(list[object], stages_value)
-            selected_lengths[length] = {
-                "forward_relative_l2": metric(
+            length_summary: dict[str, object] = {
+                "forward_vs_factored_relative_l2": metric(
                     forward, "relative_l2", label=f"{name}.{length}.forward"
                 ),
-                "factored_vs_direct_relative_l2": metric(
+                "factored_vs_external_relative_l2": metric(
                     direct_oracle,
                     "relative_l2",
                     label=f"{name}.{length}.direct_oracle",
@@ -196,24 +202,73 @@ def summarize(path: Path) -> dict[str, object]:
                     for stage in stages
                 ],
             }
+            if external_reference:
+                length_summary["forward_vs_external_relative_l2"] = metric(
+                    length_metrics.get("forward_vs_external_dft"),
+                    "relative_l2",
+                    label=f"{name}.{length}.external_forward",
+                )
+            selected_lengths[length] = length_summary
         arm_summary: dict[str, object] = {
             "coefficients": arm.get("coefficients"),
             "lengths": selected_lengths,
         }
-        loss_value = losses.get(name)
-        if isinstance(loss_value, list) and loss_value:
-            arm_summary["loss_diagnostics"] = loss_diagnostics(
-                cast(object, loss_value),
-                label=f"training.losses.{name}",
-            )
+        if losses is not None:
+            loss_value = losses.get(name)
+            if isinstance(loss_value, list) and loss_value:
+                arm_summary["loss_diagnostics"] = loss_diagnostics(
+                    cast(object, loss_value),
+                    label=f"training.losses.{name}",
+                )
         arms[name] = arm_summary
-    return {
+    return arms
+
+
+def summarize(path: Path) -> dict[str, object]:
+    raw = cast(object, json.loads(path.read_text(encoding="utf-8")))
+    result = mapping(raw, label=str(path))
+    format_value = result.get("format")
+    if format_value not in (
+        "factored_complex_fourier_recurrence_result.v1",
+        "factored_complex_fourier_recurrence_result.v2",
+    ):
+        raise ValueError(f"unexpected Fourier result format: {path}")
+    is_v2 = format_value == "factored_complex_fourier_recurrence_result.v2"
+    evaluation = mapping(result.get("evaluation"), label="evaluation")
+    training = mapping(result.get("training"), label="training")
+    losses = mapping(training.get("losses"), label="training.losses")
+    state_key = "selected_model_states" if is_v2 else "model_states"
+    summary: dict[str, object] = {
         "result": str(path.resolve()),
         "git_commit": result.get("git_commit"),
         "seed_provenance": result.get("seed_provenance"),
-        "shared_core_diagnostics": shared_core_diagnostics(result, path),
-        "arms": arms,
+        "selection": training.get("selection"),
+        "selected_shared_core_diagnostics": shared_core_diagnostics(
+            result,
+            path,
+            state_key=state_key,
+        ),
+        "selected_arms": summarize_arms(
+            evaluation,
+            losses=losses,
+            external_reference=is_v2,
+        ),
     }
+    if is_v2:
+        final_evaluation = mapping(
+            result.get("final_evaluation"), label="final_evaluation"
+        )
+        summary["final_shared_core_diagnostics"] = shared_core_diagnostics(
+            result,
+            path,
+            state_key="final_model_states",
+        )
+        summary["final_arms"] = summarize_arms(
+            final_evaluation,
+            losses=None,
+            external_reference=True,
+        )
+    return summary
 
 
 def parse_args() -> argparse.Namespace:

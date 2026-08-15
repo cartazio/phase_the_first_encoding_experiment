@@ -8,6 +8,25 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-15 — Item 3b v2 correction ready for clean-commit smoke
+
+Three verified v1 fresh-root runs established the narrow mechanism: a learned
+stage-invariant butterfly under analytic twiddles composes through held-out
+logical stages; an untied bank jumps to order-one error exactly at its first
+untouched random stage. They also exposed two measurement defects. Fixed-rate
+Adam reached the exact shared solution in all three runs but wandered before
+the final checkpoint in two; the dense complex64 direct DFT imposed a
+`~2.4e-5` length-256 numerical floor.
+
+The v2 instrument preserves training-loss-selected and post-final-update states
+and evaluates both. Selection is uniform across trained arms and uses no
+evaluation data. The independent DFT now computes in complex128; model storage
+and execution remain complex64. Its verifier regenerates selected/final
+training objectives and both complete evaluations. Ruff, strict Pyright, 23
+focused Fourier laws, CLI preflights, and v1 summarizer compatibility pass.
+Commit and push, run a small fresh-root v2 smoke, verify it independently, then
+run three full fresh-root v2 instances. Item 3c and item 4 remain untouched.
+
 ## 2026-08-14 — Item 3b Fourier runner ready for clean-commit smoke
 
 The held-out-stage Fourier treatment is implemented as libraries plus a thin

@@ -7,6 +7,20 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-15 — Fourier selection and external oracle are explicit axes
+
+Fixed-step optimizer endpoints are not automatically treatment outputs. Each
+trained Fourier arm selects the pre-update state with minimum fixed-panel
+training objective, without reading evaluation data, while the post-final-
+update state and its complete evaluation remain in the same checkpoint. The
+verifier regenerates training panels and objectives for both state sets.
+
+The independent direct DFT computes in complex128 even when the learned
+mechanism executes in complex64. Training consumes the correctly rounded
+complex64 target; evaluation compares complex64 predictions and the analytic
+factorization directly against the complex128 reference. Roundtrip and Parseval
+remain complementary checks, not substitutes for phase-sensitive agreement.
+
 ## 2026-08-14 — First Fourier recurrence treatment holds out entire stages
 
 The first item-3b treatment uses native complex storage and analytic radix-2

@@ -28,7 +28,9 @@ from phase_the_first.fourier_recurrence_experiment import (
     FourierRecurrenceConfig,
     LearnedFourierModel,
     derive_seed,
+    evaluate_final_fourier_recurrence,
     evaluate_fourier_recurrence,
+    evaluate_training_objectives,
     load_or_elect_roots,
     resource_accounting,
     restore_fourier_models,
@@ -44,6 +46,7 @@ VERIFICATION_SOURCE = ROOT / "src/phase_the_first/artifact_verification.py"
 README_SOURCE = Path(__file__).resolve().with_name("README.md")
 VERIFIER_SOURCE = Path(__file__).resolve().with_name("verify.py")
 DEFAULT_OUTPUT_ROOT = ROOT / "runs/fourier_recurrence"
+ARTIFACT_VERSION = 2
 
 
 def sha3_bytes(payload: bytes) -> str:
@@ -69,7 +72,7 @@ def artifact_path(
     digest: str,
     suffix: str,
 ) -> Path:
-    return root / f"{description}_v1_{stamp}_{digest[:12]}{suffix}"
+    return root / (f"{description}_v{ARTIFACT_VERSION}_{stamp}_{digest[:12]}{suffix}")
 
 
 def atomic_write(path: Path, payload: bytes) -> None:
@@ -168,7 +171,7 @@ def write_start_record(
     hashes: dict[str, str],
 ) -> Path:
     record = {
-        "format": "factored_complex_fourier_recurrence_start.v1",
+        "format": "factored_complex_fourier_recurrence_start.v2",
         "author": AUTHOR,
         "status": "started",
         "experiment_config": asdict(config),
@@ -191,7 +194,9 @@ def write_start_record(
 
 
 def write_checkpoint(
-    models: dict[str, LearnedFourierModel],
+    selected_models: dict[str, LearnedFourierModel],
+    final_models: dict[str, LearnedFourierModel],
+    selection: dict[str, object],
     config: FourierRecurrenceConfig,
     seed_provenance: str,
     output_root: Path,
@@ -200,13 +205,19 @@ def write_checkpoint(
     hashes: dict[str, str],
 ) -> Path:
     payload = {
-        "format": "factored_complex_fourier_recurrence_checkpoint.v1",
+        "format": "factored_complex_fourier_recurrence_checkpoint.v2",
         "author": AUTHOR,
         "experiment_config": asdict(config),
         "seed_provenance": seed_provenance,
         "git_commit": commit,
         "source_hashes": hashes,
-        "model_states": {name: model.state_dict() for name, model in models.items()},
+        "selection": selection,
+        "selected_model_states": {
+            name: model.state_dict() for name, model in selected_models.items()
+        },
+        "final_model_states": {
+            name: model.state_dict() for name, model in final_models.items()
+        },
     }
     buffer = io.BytesIO()
     torch.save(payload, buffer)
@@ -228,12 +239,13 @@ def verify_checkpoint(
     commit: str,
     hashes: dict[str, str],
     seed_provenance: str,
+    selection: dict[str, object],
 ) -> dict[str, object]:
     raw = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(raw, dict):
         raise TypeError("Fourier checkpoint must contain a mapping")
     payload = cast(dict[str, object], raw)
-    if payload.get("format") != "factored_complex_fourier_recurrence_checkpoint.v1":
+    if payload.get("format") != "factored_complex_fourier_recurrence_checkpoint.v2":
         raise ValueError("Fourier checkpoint format differs")
     if payload.get("experiment_config") != asdict(config):
         raise ValueError("Fourier checkpoint config differs")
@@ -244,16 +256,24 @@ def verify_checkpoint(
     ):
         if payload.get(name) != expected:
             raise ValueError(f"Fourier checkpoint {name} differs")
-    models = restore_fourier_models(
-        payload.get("model_states"),
+    if payload.get("selection") != selection:
+        raise ValueError("Fourier checkpoint selection differs")
+    selected_models = restore_fourier_models(
+        payload.get("selected_model_states"),
+        maximum_stage_count=config.maximum_stage_count,
+    )
+    final_models = restore_fourier_models(
+        payload.get("final_model_states"),
         maximum_stage_count=config.maximum_stage_count,
     )
     return {
         "restricted_load": "passed",
         "real_scalar_counts": {
             name: 2 * sum(parameter.numel() for parameter in model.parameters())
-            for name, model in models.items()
+            for name, model in selected_models.items()
         },
+        "selected_model_count": len(selected_models),
+        "final_model_count": len(final_models),
     }
 
 
@@ -332,14 +352,47 @@ def main() -> None:
     )
     evaluation_start = time.perf_counter()
     evaluation = evaluate_fourier_recurrence(outcome, config)
+    final_evaluation = evaluate_final_fourier_recurrence(outcome, config)
     evaluation_seconds = time.perf_counter() - evaluation_start
-    models = {
+    selected_models = {
         name: model
         for name, model in outcome.models().items()
         if name in LEARNED_MODEL_NAMES and model is not None
     }
+    final_models = {
+        name: model
+        for name, model in outcome.final_models().items()
+        if name in LEARNED_MODEL_NAMES and model is not None
+    }
+    selected_trained_models = {
+        name: model
+        for name, model in selected_models.items()
+        if name != "transported_shared"
+    }
+    final_trained_models = {
+        name: model
+        for name, model in final_models.items()
+        if name != "transported_shared"
+    }
+    selection: dict[str, object] = {
+        "policy": "minimum full-batch training objective before optimizer update",
+        "uses_evaluation_data": False,
+        "best_preupdate_loss_by_model": outcome.best_preupdate_losses,
+        "best_preupdate_step_by_model": outcome.best_preupdate_steps,
+        "selected_state_objective_by_model": evaluate_training_objectives(
+            selected_trained_models,
+            config,
+        ),
+        "final_state_objective_by_model": evaluate_training_objectives(
+            final_trained_models,
+            config,
+        ),
+        "final_postupdate_step": config.steps,
+    }
     checkpoint = write_checkpoint(
-        models,
+        selected_models,
+        final_models,
+        selection,
         config,
         seed_provenance,
         output_root,
@@ -353,9 +406,10 @@ def main() -> None:
         commit,
         hashes,
         seed_provenance,
+        selection,
     )
     result: dict[str, object] = {
-        "format": "factored_complex_fourier_recurrence_result.v1",
+        "format": "factored_complex_fourier_recurrence_result.v2",
         "author": AUTHOR,
         "status": "complete",
         "experiment_config": asdict(config),
@@ -363,6 +417,7 @@ def main() -> None:
             "storage": "native complex64",
             "twiddles": "analytic forward radix-2 schedule",
             "learned_object": "complex 2x2 butterfly core",
+            "checkpoint_selection": selection["policy"],
             "held_out_physical_stages": list(
                 range(config.trained_stage_count, config.maximum_stage_count)
             ),
@@ -377,8 +432,10 @@ def main() -> None:
             "losses": outcome.losses,
             "optimizer_steps_per_learned_arm": config.steps,
             "wall_seconds": training_seconds,
+            "selection": selection,
         },
         "evaluation": evaluation,
+        "final_evaluation": final_evaluation,
         "evaluation_wall_seconds": evaluation_seconds,
         "checkpoint": {
             "filename": checkpoint.name,

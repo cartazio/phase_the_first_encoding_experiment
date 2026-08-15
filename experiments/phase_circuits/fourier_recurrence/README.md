@@ -21,10 +21,18 @@ The arms are:
 - a stagewise bank cyclically balanced over only the seen stages;
 - the learned shared core copied into fresh untied storage for all eight stages.
 
-Metrics include direct-DFT agreement, inverse from the direct DFT, forward/inverse
-roundtrip, Parseval error, direct circular-convolution agreement, coefficient
-error, and error after every stage. Parameter, whole-target-query, butterfly-
-application, optimizer-step, and wall-time budgets remain explicit.
+The independent direct DFT is computed in complex128, then cast to complex64
+only where a learned complex64 inverse consumes it. Metrics include external-DFT
+agreement, inverse from that reference, forward/inverse roundtrip, Parseval
+error, direct circular-convolution agreement, coefficient error, and error after
+every stage.
+
+Each trained arm selects the state with minimum fixed-panel training objective,
+before its optimizer update. Selection never reads evaluation data. The
+post-final-update states and their complete evaluations are preserved beside
+the selected states, so optimizer-tail motion remains inspectable rather than
+discarded. Parameter, whole-target-query, butterfly-application,
+optimizer-step, and wall-time budgets remain explicit.
 
 Every new execution elects and logs separate 256-bit OS-CSPRNG roots for model
 initialization, training panels, and evaluation panels before training. Explicit

@@ -20,9 +20,11 @@ import torch
 from phase_the_first.artifact_verification import require_semantic_match
 from phase_the_first.fourier_recurrence_experiment import (
     ROOT_NAMES,
+    TRAINED_MODEL_NAMES,
     config_from_json_value,
     derive_seed,
     evaluate_fourier_models,
+    evaluate_training_objectives,
     resource_accounting,
     restore_fourier_models,
 )
@@ -68,6 +70,15 @@ def string_mapping(value: object, *, label: str) -> dict[str, str]:
     return {cast(str, key): cast(str, item) for key, item in raw.items()}
 
 
+def numeric_sequence(value: object, *, label: str) -> list[float]:
+    if not isinstance(value, list) or not value:
+        raise TypeError(f"{label} must be a nonempty list")
+    raw = cast(list[object], value)
+    if any(not isinstance(item, int | float) or isinstance(item, bool) for item in raw):
+        raise TypeError(f"{label} must contain only numbers")
+    return [float(cast(int | float, item)) for item in raw]
+
+
 def expected_derived_seeds(config: object) -> dict[str, object]:
     typed = config_from_json_value(config)
     return {
@@ -108,7 +119,7 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
     verify_content_name(result_path, result_digest)
     verify_content_name(bundle_path, bundle_digest)
     result = json_object(result_payload, label="result")
-    if result.get("format") != "factored_complex_fourier_recurrence_result.v1":
+    if result.get("format") != "factored_complex_fourier_recurrence_result.v2":
         raise ValueError("Fourier result format differs")
     if result.get("status") != "complete":
         raise ValueError("Fourier result lifecycle is incomplete")
@@ -153,22 +164,92 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
     if not isinstance(raw_checkpoint, dict):
         raise TypeError("Fourier checkpoint root must be a mapping")
     checkpoint = cast(dict[str, object], raw_checkpoint)
-    if checkpoint.get("format") != "factored_complex_fourier_recurrence_checkpoint.v1":
+    if checkpoint.get("format") != "factored_complex_fourier_recurrence_checkpoint.v2":
         raise ValueError("Fourier checkpoint format differs")
     if checkpoint.get("experiment_config") != asdict(config):
         raise ValueError("Fourier checkpoint config differs from result")
     for name in ("git_commit", "source_hashes", "seed_provenance"):
         if checkpoint.get(name) != result.get(name):
             raise ValueError(f"Fourier checkpoint/result mismatch for {name}")
-    models = restore_fourier_models(
-        checkpoint.get("model_states"),
+    training_value = result.get("training")
+    if not isinstance(training_value, dict):
+        raise TypeError("Fourier result training record must be an object")
+    training = cast(dict[str, object], training_value)
+    selection_value = training.get("selection")
+    if not isinstance(selection_value, dict):
+        raise TypeError("Fourier training selection must be an object")
+    selection = cast(dict[str, object], selection_value)
+    if checkpoint.get("selection") != selection:
+        raise ValueError("Fourier checkpoint/result selection differs")
+    if selection.get("policy") != (
+        "minimum full-batch training objective before optimizer update"
+    ):
+        raise ValueError("Fourier checkpoint-selection policy differs")
+    if selection.get("uses_evaluation_data") is not False:
+        raise ValueError("Fourier checkpoint selection used evaluation data")
+    if selection.get("final_postupdate_step") != config.steps:
+        raise ValueError("Fourier final checkpoint step differs")
+    losses_value = training.get("losses")
+    if not isinstance(losses_value, dict):
+        raise TypeError("Fourier training losses must be an object")
+    losses = cast(dict[object, object], losses_value)
+    if set(losses) != set(TRAINED_MODEL_NAMES):
+        raise ValueError("Fourier training-loss model set differs")
+    expected_best_losses: dict[str, float] = {}
+    expected_best_steps: dict[str, int] = {}
+    for name in TRAINED_MODEL_NAMES:
+        series = numeric_sequence(losses[name], label=f"training.losses.{name}")
+        expected_best_losses[name] = min(series)
+        expected_best_steps[name] = series.index(expected_best_losses[name])
+    require_semantic_match(
+        selection.get("best_preupdate_loss_by_model"),
+        expected_best_losses,
+        label="selection.best_preupdate_loss_by_model",
+    )
+    require_semantic_match(
+        selection.get("best_preupdate_step_by_model"),
+        expected_best_steps,
+        label="selection.best_preupdate_step_by_model",
+    )
+    selected_models = restore_fourier_models(
+        checkpoint.get("selected_model_states"),
         maximum_stage_count=config.maximum_stage_count,
     )
-    recomputed_evaluation = evaluate_fourier_models(models, config)
+    final_models = restore_fourier_models(
+        checkpoint.get("final_model_states"),
+        maximum_stage_count=config.maximum_stage_count,
+    )
+    selected_trained_models = {
+        name: selected_models[name] for name in TRAINED_MODEL_NAMES
+    }
+    final_trained_models = {name: final_models[name] for name in TRAINED_MODEL_NAMES}
+    require_semantic_match(
+        selection.get("selected_state_objective_by_model"),
+        evaluate_training_objectives(selected_trained_models, config),
+        label="selection.selected_state_objective_by_model",
+        relative_tolerance=1.0e-6,
+        absolute_tolerance=1.0e-12,
+    )
+    require_semantic_match(
+        selection.get("final_state_objective_by_model"),
+        evaluate_training_objectives(final_trained_models, config),
+        label="selection.final_state_objective_by_model",
+        relative_tolerance=1.0e-6,
+        absolute_tolerance=1.0e-12,
+    )
+    recomputed_evaluation = evaluate_fourier_models(selected_models, config)
     require_semantic_match(
         result.get("evaluation"),
         recomputed_evaluation,
         label="evaluation",
+        relative_tolerance=2.0e-6,
+        absolute_tolerance=1.0e-7,
+    )
+    recomputed_final_evaluation = evaluate_fourier_models(final_models, config)
+    require_semantic_match(
+        result.get("final_evaluation"),
+        recomputed_final_evaluation,
+        label="final_evaluation",
         relative_tolerance=2.0e-6,
         absolute_tolerance=1.0e-7,
     )
@@ -187,6 +268,8 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
         raise ValueError("Fourier start digest differs from result")
     verify_content_name(start_path, start_digest)
     start = json_object(start_payload, label="start")
+    if start.get("format") != "factored_complex_fourier_recurrence_start.v2":
+        raise ValueError("Fourier start format differs")
     if start.get("status") != "started":
         raise ValueError("Fourier start lifecycle differs")
     for name in (
@@ -213,7 +296,7 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
             raise ValueError("bundled Fourier start differs")
         for source_name, expected_digest in source_hashes.items():
             source = Path(source_name)
-            prefix = f"fourier_recurrence_source_{source.stem}_v1_"
+            prefix = f"fourier_recurrence_source_{source.stem}_v2_"
             candidates = tuple(
                 name
                 for name in names
@@ -234,7 +317,8 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
         "bundle_members": len(names),
         "source_members": len(source_hashes),
         "named_seed_roots": len(roots),
-        "restored_model_count": len(models),
+        "restored_selected_model_count": len(selected_models),
+        "restored_final_model_count": len(final_models),
         "start_result_identity": "passed",
     }
 

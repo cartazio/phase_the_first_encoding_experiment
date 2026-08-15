@@ -273,17 +273,24 @@ def radix2_ifft_stagewise(
     return torch.conj(transformed) / values.shape[-1]
 
 
-def direct_dft(values: Tensor) -> Tensor:
+def direct_dft(
+    values: Tensor,
+    *,
+    output_dtype: torch.dtype | None = None,
+) -> Tensor:
     """Direct O(N^2) forward DFT oracle independent of factorization."""
     if values.ndim < 1 or not values.is_complex():
         raise TypeError("direct DFT input must have a complex transform dimension")
     length = values.shape[-1]
     radix2_stage_count(length)
-    real_dtype = torch.float32 if values.dtype == torch.complex64 else torch.float64
+    result_dtype = values.dtype if output_dtype is None else output_dtype
+    if result_dtype not in (torch.complex64, torch.complex128):
+        raise TypeError("direct DFT output must use a complex dtype")
+    real_dtype = torch.float32 if result_dtype == torch.complex64 else torch.float64
     positions = torch.arange(length, dtype=real_dtype, device=values.device)
     angles = -2.0 * math.pi * positions[:, None] * positions[None, :] / length
-    matrix = torch.polar(torch.ones_like(angles), angles).to(dtype=values.dtype)
-    return values @ matrix.T
+    matrix = torch.polar(torch.ones_like(angles), angles).to(dtype=result_dtype)
+    return values.to(dtype=result_dtype) @ matrix.T
 
 
 def direct_circular_convolution(left: Tensor, right: Tensor) -> Tensor:

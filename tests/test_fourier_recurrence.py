@@ -32,6 +32,20 @@ def test_exact_factorization_matches_torch_fft(length: int) -> None:
     torch.testing.assert_close(actual, direct_dft(values), rtol=1e-10, atol=1e-10)
 
 
+def test_direct_dft_can_compute_complex128_external_reference() -> None:
+    generator = torch.Generator(device="cpu").manual_seed(1701)
+    values = torch.complex(
+        torch.randn(3, 256, generator=generator, dtype=torch.float32),
+        torch.randn(3, 256, generator=generator, dtype=torch.float32),
+    )
+
+    external = direct_dft(values, output_dtype=torch.complex128)
+    exact_128 = radix2_fft_exact(values.to(torch.complex128))
+
+    assert external.dtype == torch.complex128
+    torch.testing.assert_close(external, exact_128, rtol=2.0e-12, atol=2.0e-12)
+
+
 def test_bit_reversal_is_exact() -> None:
     assert bit_reversal_indices(8, device=torch.device("cpu")).tolist() == [
         0,

@@ -157,6 +157,18 @@ tuned while item 3 is active.
 
 ## Execution log
 
+- 2026-08-15: Item 3b v1 ran three fresh-root full instances from clean pushed
+  commit `60e6f74`; every bundle and restored-checkpoint evaluation verified.
+  Shared cores executed four held-out stages, while both untied banks jumped to
+  order-one error exactly at their first untouched random stage. Cross-run
+  diagnosis found fixed-rate Adam had reached `~4.5e-13` training loss in every
+  shared arm but wandered before two final checkpoints, and the complex64 dense
+  DFT imposed a `~2.4e-5` length-256 oracle floor. Carter received the results
+  and proposed repair before the plan changed. The v2 instrument now preserves
+  training-loss-selected and final states/evaluations and uses a complex128
+  external DFT; 23 focused laws, Ruff, strict Pyright, CLI preflights, and v1
+  summarizer compatibility pass. It has not executed yet.
+
 - 2026-08-14: Item 3b instrument implemented. The model library supplies exact,
   shared, stagewise, cyclic-seen-stage, and transported radix-2 mechanisms; the
   experiment library owns split-root panels, training, accounting, and forward,

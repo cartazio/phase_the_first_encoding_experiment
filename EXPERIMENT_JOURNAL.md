@@ -9,6 +9,27 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-15 — Three Fourier runs expose endpoint drift and phase accumulation
+
+Three fresh-root item-3b executions from pushed commit `60e6f74` passed
+checkpoint semantic recomputation and bundle/source verification. Every shared
+core composed through four held-out stages, while both untied banks were
+accurate through trained stage three and jumped to order-one relative error at
+the first untouched random core, stage four. At length 256 the shared forward
+errors were `1.4953e-4`, `5.7544e-3`, and `1.1940e-6`; the corresponding final
+coefficient errors were `1.9056e-5`, `7.6651e-4`, and `4.2577e-7`.
+
+All shared arms had already reached training losses between `4.53e-13` and
+`4.84e-13`. Runs one and two then wandered under fixed-rate Adam and ended
+9,401 and 2.10 million times above their minima; run three remained at its
+minimum. The residual error was predominantly one repeated scalar phase per
+butterfly: its eight-stage prediction matched observed length-256 error to
+about `2e-6` relative in run one and `8e-4` relative in run two. Independent
+complex128 recomputation also found that the old complex64 dense DFT contributed
+about `2.4e-5` relative error at length 256, versus about `1.9e-7` for the
+factored complex64 transform. These observations motivate v2 checkpoint
+selection and oracle repair; they do not erase the verified v1 artifacts.
+
 ## 2026-08-14 — Balanced calculator controls repair the mechanism attribution
 
 The corrected calculator instrument at pushed commit `90b0d69` ran once with

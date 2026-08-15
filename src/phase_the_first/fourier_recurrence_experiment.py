@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -52,6 +53,7 @@ MODEL_NAMES = (
     "transported_shared",
 )
 LEARNED_MODEL_NAMES = MODEL_NAMES[1:]
+TRAINED_MODEL_NAMES = MODEL_NAMES[1:4]
 
 type LearnedFourierModel = ComplexButterflyCore | StagewiseComplexButterflyBank
 
@@ -125,7 +127,13 @@ class FourierTrainingOutcome:
     prefix: StagewiseComplexButterflyBank
     balanced: StagewiseComplexButterflyBank
     transported: StagewiseComplexButterflyBank
+    final_shared: ComplexButterflyCore
+    final_prefix: StagewiseComplexButterflyBank
+    final_balanced: StagewiseComplexButterflyBank
+    final_transported: StagewiseComplexButterflyBank
     losses: dict[str, tuple[float, ...]]
+    best_preupdate_losses: dict[str, float]
+    best_preupdate_steps: dict[str, int]
 
     def models(self) -> dict[str, LearnedFourierModel | None]:
         return {
@@ -134,6 +142,15 @@ class FourierTrainingOutcome:
             "prefix_stagewise": self.prefix,
             "balanced_seen_stagewise": self.balanced,
             "transported_shared": self.transported,
+        }
+
+    def final_models(self) -> dict[str, LearnedFourierModel | None]:
+        return {
+            "exact_analytic": None,
+            "shared_learned": self.final_shared,
+            "prefix_stagewise": self.final_prefix,
+            "balanced_seen_stagewise": self.final_balanced,
+            "transported_shared": self.final_transported,
         }
 
 
@@ -335,11 +352,35 @@ def _balanced_objective(
 def _optimizer_step(
     optimizer: torch.optim.Optimizer,
     objective: Tensor,
-) -> float:
+) -> None:
     optimizer.zero_grad(set_to_none=True)
     objective.backward()
     optimizer.step()
-    return float(objective.detach())
+
+
+def _clone_model_state(model: LearnedFourierModel) -> dict[str, Tensor]:
+    return {name: value.detach().clone() for name, value in model.state_dict().items()}
+
+
+def _record_objective_and_step(
+    *,
+    name: str,
+    model: LearnedFourierModel,
+    objective: Tensor,
+    optimizer: torch.optim.Optimizer,
+    step: int,
+    loss_lists: dict[str, list[float]],
+    best_losses: dict[str, float],
+    best_steps: dict[str, int],
+    best_states: dict[str, dict[str, Tensor]],
+) -> None:
+    loss = float(objective.detach())
+    loss_lists[name].append(loss)
+    if loss < best_losses[name]:
+        best_losses[name] = loss
+        best_steps[name] = step
+        best_states[name] = _clone_model_state(model)
+    _optimizer_step(optimizer, objective)
 
 
 def train_fourier_recurrence(
@@ -351,7 +392,10 @@ def train_fourier_recurrence(
         examples=config.training_examples_per_length,
         lengths=config.training_lengths,
     )
-    targets = {length: direct_dft(values) for length, values in training_panels.items()}
+    targets = {
+        length: direct_dft(values, output_dtype=torch.complex128).to(values.dtype)
+        for length, values in training_panels.items()
+    }
     shared = ComplexButterflyCore(seed=config.shared_initialization_seed)
     prefix = StagewiseComplexButterflyBank(
         config.maximum_stage_count,
@@ -373,41 +417,119 @@ def train_fourier_recurrence(
         ),
     }
     loss_lists: dict[str, list[float]] = {name: [] for name in optimizers}
-    for _step in range(config.steps):
-        loss_lists["shared_learned"].append(
-            _optimizer_step(
-                optimizers["shared_learned"],
-                _shared_objective(shared, training_panels, targets),
-            )
+    best_losses = {name: float("inf") for name in TRAINED_MODEL_NAMES}
+    best_steps = {name: -1 for name in TRAINED_MODEL_NAMES}
+    best_states: dict[str, dict[str, Tensor]] = {}
+    for step in range(config.steps):
+        _record_objective_and_step(
+            name="shared_learned",
+            model=shared,
+            objective=_shared_objective(shared, training_panels, targets),
+            optimizer=optimizers["shared_learned"],
+            step=step,
+            loss_lists=loss_lists,
+            best_losses=best_losses,
+            best_steps=best_steps,
+            best_states=best_states,
         )
-        loss_lists["prefix_stagewise"].append(
-            _optimizer_step(
-                optimizers["prefix_stagewise"],
-                _prefix_objective(prefix, training_panels, targets),
-            )
+        _record_objective_and_step(
+            name="prefix_stagewise",
+            model=prefix,
+            objective=_prefix_objective(prefix, training_panels, targets),
+            optimizer=optimizers["prefix_stagewise"],
+            step=step,
+            loss_lists=loss_lists,
+            best_losses=best_losses,
+            best_steps=best_steps,
+            best_states=best_states,
         )
-        loss_lists["balanced_seen_stagewise"].append(
-            _optimizer_step(
-                optimizers["balanced_seen_stagewise"],
-                _balanced_objective(
-                    balanced,
-                    training_panels,
-                    targets,
-                    trained_stage_count=config.trained_stage_count,
-                ),
-            )
+        _record_objective_and_step(
+            name="balanced_seen_stagewise",
+            model=balanced,
+            objective=_balanced_objective(
+                balanced,
+                training_panels,
+                targets,
+                trained_stage_count=config.trained_stage_count,
+            ),
+            optimizer=optimizers["balanced_seen_stagewise"],
+            step=step,
+            loss_lists=loss_lists,
+            best_losses=best_losses,
+            best_steps=best_steps,
+            best_states=best_states,
         )
-    transported = transport_shared_core(
+    selected_shared = deepcopy(shared)
+    selected_shared.load_state_dict(best_states["shared_learned"])
+    selected_prefix = deepcopy(prefix)
+    selected_prefix.load_state_dict(best_states["prefix_stagewise"])
+    selected_balanced = deepcopy(balanced)
+    selected_balanced.load_state_dict(best_states["balanced_seen_stagewise"])
+    selected_transported = transport_shared_core(
+        selected_shared,
+        maximum_stages=config.maximum_stage_count,
+    )
+    final_transported = transport_shared_core(
         shared,
         maximum_stages=config.maximum_stage_count,
     )
     return FourierTrainingOutcome(
-        shared=shared,
-        prefix=prefix,
-        balanced=balanced,
-        transported=transported,
+        shared=selected_shared,
+        prefix=selected_prefix,
+        balanced=selected_balanced,
+        transported=selected_transported,
+        final_shared=shared,
+        final_prefix=prefix,
+        final_balanced=balanced,
+        final_transported=final_transported,
         losses={name: tuple(values) for name, values in loss_lists.items()},
+        best_preupdate_losses=best_losses,
+        best_preupdate_steps=best_steps,
     )
+
+
+@torch.no_grad()
+def evaluate_training_objectives(
+    models: dict[str, LearnedFourierModel],
+    config: FourierRecurrenceConfig,
+) -> dict[str, float]:
+    if set(models) != set(TRAINED_MODEL_NAMES):
+        raise ValueError("training-objective model set differs")
+    training_panels = panels(
+        config.training_root_seed_hex,
+        domain="training-input",
+        examples=config.training_examples_per_length,
+        lengths=config.training_lengths,
+    )
+    targets = {
+        length: direct_dft(values, output_dtype=torch.complex128).to(values.dtype)
+        for length, values in training_panels.items()
+    }
+    shared = models["shared_learned"]
+    prefix = models["prefix_stagewise"]
+    balanced = models["balanced_seen_stagewise"]
+    if not isinstance(shared, ComplexButterflyCore):
+        raise TypeError("shared training-objective model has the wrong type")
+    if not isinstance(prefix, StagewiseComplexButterflyBank) or not isinstance(
+        balanced, StagewiseComplexButterflyBank
+    ):
+        raise TypeError("stagewise training-objective model has the wrong type")
+    return {
+        "shared_learned": float(
+            _shared_objective(shared, training_panels, targets).detach()
+        ),
+        "prefix_stagewise": float(
+            _prefix_objective(prefix, training_panels, targets).detach()
+        ),
+        "balanced_seen_stagewise": float(
+            _balanced_objective(
+                balanced,
+                training_panels,
+                targets,
+                trained_stage_count=config.trained_stage_count,
+            ).detach()
+        ),
+    }
 
 
 def _forward_trace(
@@ -451,9 +573,9 @@ def evaluate_fourier_model(
     right: Tensor,
 ) -> dict[str, object]:
     target, target_trace = radix2_fft_exact_trace(left)
-    direct_target = direct_dft(left)
+    external_target = direct_dft(left, output_dtype=torch.complex128)
     predicted, predicted_trace = _forward_trace(model, left)
-    inverse_from_oracle = _inverse(model, direct_target)
+    inverse_from_oracle = _inverse(model, external_target.to(left.dtype))
     roundtrip = _inverse(model, predicted)
     predicted_convolution = _inverse(
         model,
@@ -467,8 +589,9 @@ def evaluate_fourier_model(
     ) / (left.shape[-1] * input_energy)
     return {
         "forward_vs_factored_oracle": _error_metrics(predicted, target),
-        "factored_oracle_vs_direct_dft": _error_metrics(target, direct_target),
-        "inverse_from_direct_dft": _error_metrics(inverse_from_oracle, left),
+        "forward_vs_external_dft": _error_metrics(predicted, external_target),
+        "factored_oracle_vs_external_dft": _error_metrics(target, external_target),
+        "inverse_from_external_dft": _error_metrics(inverse_from_oracle, left),
         "forward_inverse_roundtrip": _error_metrics(roundtrip, left),
         "parseval": {
             "mean_relative_error": float(torch.mean(parseval_relative)),
@@ -526,6 +649,15 @@ def evaluate_fourier_recurrence(
     config: FourierRecurrenceConfig,
 ) -> dict[str, object]:
     models = outcome.models()
+    learned = {name: model for name, model in models.items() if model is not None}
+    return evaluate_fourier_models(learned, config)
+
+
+def evaluate_final_fourier_recurrence(
+    outcome: FourierTrainingOutcome,
+    config: FourierRecurrenceConfig,
+) -> dict[str, object]:
+    models = outcome.final_models()
     learned = {name: model for name, model in models.items() if model is not None}
     return evaluate_fourier_models(learned, config)
 

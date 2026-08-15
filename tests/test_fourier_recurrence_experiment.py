@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from typing import cast
 
+import pytest
 import torch
 
 from phase_the_first.fourier_recurrence import StagewiseComplexButterflyBank
 from phase_the_first.fourier_recurrence_experiment import (
+    TRAINED_MODEL_NAMES,
     FourierRecurrenceConfig,
     complex_panel,
     cyclic_stage_mappings,
     evaluate_fourier_model,
+    evaluate_training_objectives,
     resource_accounting,
     train_fourier_recurrence,
 )
@@ -71,6 +74,30 @@ def test_training_keeps_all_held_out_stage_parameters_untouched() -> None:
     )
 
 
+def test_training_preserves_loss_selected_and_final_states() -> None:
+    treatment = config(steps=3)
+    outcome = train_fourier_recurrence(treatment)
+
+    assert set(outcome.models()) == set(outcome.final_models())
+    for name in TRAINED_MODEL_NAMES:
+        losses = outcome.losses[name]
+        assert outcome.best_preupdate_steps[name] == losses.index(min(losses))
+        assert outcome.best_preupdate_losses[name] == min(losses)
+    selected_objectives = evaluate_training_objectives(
+        {
+            "shared_learned": outcome.shared,
+            "prefix_stagewise": outcome.prefix,
+            "balanced_seen_stagewise": outcome.balanced,
+        },
+        treatment,
+    )
+    assert selected_objectives == pytest.approx(
+        outcome.best_preupdate_losses,
+        rel=1.0e-6,
+        abs=1.0e-12,
+    )
+
+
 def test_resource_accounting_keeps_balancing_augmentation_explicit() -> None:
     treatment = FourierRecurrenceConfig(
         initialization_root_seed_hex=ROOT_A,
@@ -99,7 +126,7 @@ def test_exact_oracle_metrics_are_numerically_small() -> None:
 
     metrics = evaluate_fourier_model(None, left, right)
     forward = metrics["forward_vs_factored_oracle"]
-    direct = metrics["factored_oracle_vs_direct_dft"]
+    direct = metrics["factored_oracle_vs_external_dft"]
     convolution = metrics["circular_convolution"]
 
     assert isinstance(forward, dict)
