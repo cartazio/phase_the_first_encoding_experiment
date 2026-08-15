@@ -32,6 +32,11 @@ from phase_the_first.phase_calculator import (
     train_phase_adder_end_to_end,
     train_positionwise_phase_adder_end_to_end,
 )
+from phase_the_first.randomness import (
+    SEED_PROVENANCE,
+    fresh_named_seed_roots,
+    validate_seed_root_hex,
+)
 
 AUTHOR = "Carter Schonwald"
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,11 +47,10 @@ DEFAULT_OUTPUT_ROOT = ROOT / "runs/phase_circuit_calculator"
 
 @dataclass(frozen=True)
 class ComparisonConfig:
+    training_root_seed_hex: str
+    evaluation_root_seed_hex: str
     steps: int = 5_000
     learning_rate: float = 0.01
-    root_seed_hex: str = (
-        "ba2fcca42dce9d0206d7b535a074b5d02631bbf53d94e14e8a719cb2d54d5669"
-    )
     training_widths: tuple[int, ...] = (2, 3, 4)
     exhaustive_width: int = 8
     sampled_widths: tuple[int, ...] = (9, 16, 30)
@@ -58,11 +62,13 @@ class ComparisonConfig:
 
     @property
     def initialization_seed(self) -> int:
-        return derive_seed(self.root_seed_hex, "matched-model-initialization")
+        return derive_seed(
+            self.training_root_seed_hex, "matched-model-initialization"
+        )
 
     @property
     def evaluation_seed(self) -> int:
-        return derive_seed(self.root_seed_hex, "evaluation-operand-pairs")
+        return derive_seed(self.evaluation_root_seed_hex, "evaluation-operand-pairs")
 
 
 Circuit = PhaseFullAdderCircuit | PositionwisePhaseFullAdderCircuit
@@ -81,6 +87,7 @@ def sha3_file(path: Path) -> str:
 
 
 def derive_seed(root_hex: str, domain: str) -> int:
+    validate_seed_root_hex(root_hex)
     root = bytes.fromhex(root_hex)
     digest = hashlib.sha3_256(
         b"phase-fourier-shared-positionwise/v1\0"
@@ -260,6 +267,37 @@ def snapshot_sources(output_root: Path, stamp: str) -> list[Path]:
     return snapshots
 
 
+def write_start_record(
+    config: ComparisonConfig,
+    output_root: Path,
+    stamp: str,
+    commit: str,
+    hashes: dict[str, str],
+) -> Path:
+    record = {
+        "format": "phase_fourier_shared_positionwise_start.v1",
+        "author": AUTHOR,
+        "experiment_config": asdict(config),
+        "seed_provenance": SEED_PROVENANCE,
+        "derived_seeds": {
+            "matched_model_initialization": config.initialization_seed,
+            "evaluation_operand_pairs": config.evaluation_seed,
+        },
+        "git_commit": commit,
+        "source_hashes": hashes,
+    }
+    payload = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
+    target = artifact_path(
+        output_root,
+        "phase_fourier_shared_positionwise_start",
+        stamp,
+        sha3_bytes(payload),
+        ".json",
+    )
+    atomic_write(target, payload)
+    return target
+
+
 def write_checkpoint(
     shared: PhaseFullAdderCircuit,
     positionwise: PositionwisePhaseFullAdderCircuit,
@@ -273,6 +311,7 @@ def write_checkpoint(
         "format": "phase_fourier_shared_positionwise_comparison.v1",
         "author": AUTHOR,
         "experiment_config": asdict(config),
+        "seed_provenance": SEED_PROVENANCE,
         "git_commit": commit,
         "source_hashes": hashes,
         "shared_model_state": shared.state_dict(),
@@ -308,6 +347,8 @@ def verify_checkpoint(
         raise ValueError("comparison checkpoint author differs")
     if payload.get("experiment_config") != asdict(config):
         raise ValueError("comparison checkpoint config differs")
+    if payload.get("seed_provenance") != SEED_PROVENANCE:
+        raise ValueError("comparison checkpoint seed provenance differs")
     if payload.get("git_commit") != commit:
         raise ValueError("comparison checkpoint commit differs")
     if payload.get("source_hashes") != hashes:
@@ -356,12 +397,28 @@ def write_bundle(
 def main() -> None:
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    config = ComparisonConfig()
     output_root = DEFAULT_OUTPUT_ROOT.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     commit = require_clean_tracked_worktree()
+    roots = fresh_named_seed_roots(("training", "evaluation"))
+    config = ComparisonConfig(
+        training_root_seed_hex=roots["training"],
+        evaluation_root_seed_hex=roots["evaluation"],
+    )
     hashes = source_hashes()
     stamp = timestamp()
+    start_record = write_start_record(config, output_root, stamp, commit, hashes)
+    print(
+        json.dumps(
+            {
+                "event": "start",
+                "seed_provenance": SEED_PROVENANCE,
+                "start_record": str(start_record),
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
     training = EndToEndPhaseAdderTrainingConfig(
         steps=config.steps,
         learning_rate=config.learning_rate,
@@ -397,6 +454,7 @@ def main() -> None:
         "format": "phase_fourier_shared_positionwise_result.v1",
         "author": AUTHOR,
         "experiment_config": asdict(config),
+        "seed_provenance": SEED_PROVENANCE,
         "derived_seeds": {
             "matched_model_initialization": config.initialization_seed,
             "evaluation_operand_pairs": config.evaluation_seed,
@@ -439,6 +497,8 @@ def main() -> None:
         "checkpoint": str(checkpoint),
         "checkpoint_sha3_256": sha3_file(checkpoint),
         "checkpoint_verification": checkpoint_verification,
+        "start_record": str(start_record),
+        "start_record_sha3_256": sha3_file(start_record),
     }
     result_payload = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
     result_path = artifact_path(
@@ -453,7 +513,7 @@ def main() -> None:
     bundle = write_bundle(
         output_root,
         stamp,
-        [*snapshots, checkpoint, result_path],
+        [*snapshots, start_record, checkpoint, result_path],
     )
     print(
         json.dumps(

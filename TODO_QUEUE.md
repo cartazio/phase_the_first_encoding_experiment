@@ -173,6 +173,14 @@ packet law.
   credit one declared rotated-basis alias, but penalize redundant aliases and
   illegal sentinels. Ruff, strict Pyright, and 10 focused tests pass. No
   controller result exists yet.
+- 2026-08-14: RNG execution law corrected. New executions elect fresh named
+  256-bit roots from OS CSPRNG entropy and log roots plus provenance. Training
+  and initialization are separated from evaluation, diagnostics, proposals,
+  and other uses. The Fourier comparison runner no longer contains a default
+  root; it elects distinct training/evaluation roots on each launch and writes
+  them to a durable start record before training. Historical result
+  `c022b85ecc98` remains unchanged under its actual single-root law. RNG library
+  and affected experiment gates: Ruff clean, Pyright zero, 26 tests passed.
 - 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
   Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
   256 as a later calculator family; do not fold them into typed CML recovery.

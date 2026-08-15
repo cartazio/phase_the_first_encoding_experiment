@@ -74,8 +74,13 @@ until Carter explicitly authorizes that concrete action.
    it.
 8. Use native Windows paths, Git, Python, `uv`, and CUDA unless Carter
    explicitly asks for WSL.
-9. Never invent experimental seeds. New roots come from the operating-system
-   CSPRNG and are recorded in full. Reuse one recorded root across matched arms.
+9. Every new program execution elects fresh 256-bit roots from the
+   operating-system CSPRNG and records each named root plus its provenance in
+   the run log and checkpoint. Training/initialization owns a different root
+   from evaluation, diagnostics, proposals, and other non-training uses. Reuse
+   a training root across matched arms only for the same logical random object;
+   deterministic named substreams stay beneath their owning root. A recorded
+   root may be supplied explicitly for replay, never as the default new run.
 10. Never print, copy, commit, or persist credentials from the environment.
 11. Generated measurements are not source. Preserve command, configuration,
     corpus hashes, code state, machine/runtime identity, seed, and raw output.

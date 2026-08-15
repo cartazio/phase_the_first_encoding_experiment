@@ -53,3 +53,9 @@ the same latent scalar carry, two outputs per bit, optimizer configuration,
 initialization seed, and evaluation pairs. Their intentional difference is
 coefficient tying and therefore parameter count; results report trained-width
 fit separately from unseen-position generalization.
+
+Every new comparison execution elects separate fresh 256-bit OS-CSPRNG roots
+for matched training/initialization and evaluation operands. Both roots, their
+named derived seeds, and entropy provenance are written to a durable start
+record before training and repeated in the result and checkpoint; source
+contains no default experiment root.

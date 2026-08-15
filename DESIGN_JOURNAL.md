@@ -7,6 +7,21 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Execution seeds are fresh, named, and domain-separated
+
+Every new program execution elects fresh 256-bit roots from the operating-system
+CSPRNG and logs the complete named roots and entropy provenance. Training and
+model initialization share only the root required to match the same logical
+random objects across arms. Evaluation, diagnostics, controller proposals, and
+other non-training randomness use separately elected roots; deterministic
+substream derivation happens only beneath the owning root.
+
+Recorded roots are replay inputs, not source defaults. Historical artifacts
+retain the seed law under which they actually ran. In particular, the completed
+shared-versus-positionwise result remains evidence from its recorded single-root
+execution, while future launches of that runner use separate fresh training and
+evaluation roots.
+
 ## 2026-08-14 — Typed recovery starts with an operator word, not a model app
 
 The first six-of-64 substrate is a reusable product-state operator library. Its

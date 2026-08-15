@@ -19,6 +19,8 @@ from typing import cast
 import torch
 from torch import Tensor
 
+from phase_the_first.randomness import validate_seed_root_hex
+
 STATE_WIDTH = 18
 TEACHER_DECAY = 0.8
 LEGAL_ATOM_COUNT = 64
@@ -65,7 +67,7 @@ class TypedOperatorAtom:
 
 @dataclass(frozen=True)
 class TypedProgramDictionary:
-    root_seed_hex: str
+    dictionary_root_seed_hex: str
     atoms: tuple[TypedOperatorAtom, ...]
     teacher_atom_ids: tuple[int, ...]
     teacher_parameters: tuple[tuple[float, float], ...]
@@ -103,7 +105,7 @@ class TypedProgramDictionary:
 
 @dataclass(frozen=True)
 class RecoveryDatasetConfig:
-    root_seed_hex: str
+    dataset_root_seed_hex: str
     sample_count: int
     maximum_depth: int = 8
     noise_standard_deviation: float = 0.0
@@ -199,9 +201,8 @@ _ILLEGAL_SIGNATURES = (
 
 
 def derive_seed(root_seed_hex: str, domain: str) -> int:
+    validate_seed_root_hex(root_seed_hex)
     root = bytes.fromhex(root_seed_hex)
-    if len(root) != 32:
-        raise ValueError("typed-program root seed must contain exactly 256 bits")
     digest = hashlib.sha3_256(
         b"typed-program-recovery/v1\0"
         + domain.encode("utf-8")
@@ -351,10 +352,12 @@ def _rotate_basis(basis: Tensor, angle: float) -> Tensor:
     )
 
 
-def build_typed_program_dictionary(root_seed_hex: str) -> TypedProgramDictionary:
+def build_typed_program_dictionary(
+    dictionary_root_seed_hex: str,
+) -> TypedProgramDictionary:
     """Build 64 legal two-coordinate atoms plus eight illegal sentinels."""
     generator = torch.Generator(device="cpu").manual_seed(
-        derive_seed(root_seed_hex, "dictionary-layout")
+        derive_seed(dictionary_root_seed_hex, "dictionary-layout")
     )
     atoms: list[TypedOperatorAtom] = []
     family_offsets: list[int] = []
@@ -403,7 +406,7 @@ def build_typed_program_dictionary(root_seed_hex: str) -> TypedProgramDictionary
         (0.016, 0.027),
     )
     return TypedProgramDictionary(
-        root_seed_hex=root_seed_hex,
+        dictionary_root_seed_hex=dictionary_root_seed_hex,
         atoms=tuple(atoms),
         teacher_atom_ids=tuple(family_offsets),
         teacher_parameters=teacher_parameters,
@@ -506,13 +509,13 @@ def generate_recovery_dataset(
 ) -> RecoveryDataset:
     """Generate matched teacher endpoints with independent named RNG streams."""
     initial_generator = torch.Generator(device="cpu").manual_seed(
-        derive_seed(config.root_seed_hex, "dataset-initial-states")
+        derive_seed(config.dataset_root_seed_hex, "dataset-initial-states")
     )
     depth_generator = torch.Generator(device="cpu").manual_seed(
-        derive_seed(config.root_seed_hex, "dataset-depths")
+        derive_seed(config.dataset_root_seed_hex, "dataset-depths")
     )
     noise_generator = torch.Generator(device="cpu").manual_seed(
-        derive_seed(config.root_seed_hex, "dataset-target-noise")
+        derive_seed(config.dataset_root_seed_hex, "dataset-target-noise")
     )
     initial = torch.randn(
         config.sample_count,

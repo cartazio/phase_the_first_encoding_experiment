@@ -8,6 +8,25 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Fresh execution entropy replaces source-fixed roots
+
+Carter corrected the RNG law: every new program execution elects fresh 256-bit
+roots from the OS CSPRNG and durably logs the named roots and provenance.
+Training/initialization is separate from evaluation, diagnostics, proposals,
+and other uses. Matched arms share a training root only for the same logical
+random objects. Recorded roots may be explicit replay inputs but never source
+defaults.
+
+`src/phase_the_first/randomness.py` supplies root election and validation while
+callers own domain names and logging. The Fourier comparison runner now elects
+distinct training and evaluation roots on every launch and stores them plus
+provenance in a durable start record before training, then repeats them in
+result/checkpoint records. The item-4 library names dictionary and dataset roots
+distinctly; its eventual runner must elect separate dictionary, training-data,
+evaluation-data, controller, and diagnostic roots as used. The completed
+`c022b85ecc98` artifact remains preserved with its historical single-root
+record.
+
 ## 2026-08-14 — Typed six-of-64 substrate passes its first laws
 
 Queue item 4 is active. `src/phase_the_first/typed_program_recovery.py` now
