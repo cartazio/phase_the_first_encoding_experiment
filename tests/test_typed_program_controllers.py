@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import math
+
 import torch
 
 from phase_the_first.typed_program_controllers import (
     ContinuousFitConfig,
     ScalarCMLConfig,
     SparseFitConfig,
+    deletion_loss_delta,
     deletion_loss_increase,
     fit_dense_typed,
     fit_matched_mlp,
@@ -77,9 +80,11 @@ def test_zero_gate_and_deletion_probes_are_nonnegative_and_side_effect_free() ->
         candidate_atom_id=dictionary.teacher_atom_ids[0] + 2,
     )
     deletion = deletion_loss_increase(model, dataset, family_index=0)
+    signed_deletion = deletion_loss_delta(model, dataset, family_index=0)
 
     assert birth >= 0.0
     assert deletion > 0.0
+    assert signed_deletion == deletion
     torch.testing.assert_close(model.atom_parameters, before, rtol=0.0, atol=0.0)
 
 
@@ -112,6 +117,39 @@ def test_random_controller_preserves_sparse_allocation_and_event_accounting() ->
     assert len(result.events) == 2
     assert result.optimizer_steps == 4
     assert result.selector_probes == 0
+    assert all(event.birth_score is None for event in result.events)
+    assert all(event.deletion_loss_delta is None for event in result.events)
+
+
+def test_typed_controller_records_separate_finite_retirement_and_birth_evidence() -> None:
+    dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
+    dataset = generate_recovery_dataset(
+        dictionary,
+        RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
+    )
+    result = run_typed_controller(
+        dictionary,
+        dataset,
+        dataset,
+        dataset,
+        training_root_seed_hex=TRAINING_ROOT,
+        support_root_seed_hex=SUPPORT_ROOT,
+        controller_root_seed_hex=CONTROLLER_ROOT,
+        config=SparseFitConfig(
+            initial_steps=1,
+            probation_steps=1,
+            final_steps=1,
+            event_count=1,
+        ),
+        policy="typed_cml",
+    )
+    event = result.events[0]
+
+    assert event.birth_score is not None and event.birth_score > 0.0
+    assert event.deletion_loss_delta is not None
+    assert math.isfinite(event.birth_score)
+    assert math.isfinite(event.deletion_loss_delta)
+    assert 1 <= event.selector_probes <= 15
 
 
 def test_dense_group_shrinkage_and_mlp_fit_share_endpoint_contract() -> None:

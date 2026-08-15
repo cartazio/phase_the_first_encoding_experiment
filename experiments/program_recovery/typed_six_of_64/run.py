@@ -382,6 +382,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--continuous-steps", type=int, default=300)
     parser.add_argument("--sparse-events", type=int, default=8)
+    parser.add_argument("--group-shrinkage", type=float, default=1.0e-3)
     return parser.parse_args()
 
 
@@ -397,6 +398,7 @@ def main() -> None:
     config = ExploratoryConfig(
         continuous_steps=cast(int, args.continuous_steps),
         sparse_events=cast(int, args.sparse_events),
+        group_shrinkage=cast(float, args.group_shrinkage),
     )
     hashes = source_hashes()
     stamp = timestamp()

@@ -230,3 +230,10 @@ packet law.
   `28c21e2a90f6`, `503f742c006c`, and `9dac8d89d81e`. Next repair the
   zero-deletion proposal score and calibrate group shrinkage before freezing a
   ten-seed follow-up; sample efficiency remains unmeasured.
+- 2026-08-14: Item 4 controller ranking repaired after the first calibration.
+  Typed events now rank signed identity-deletion deltas across families, then
+  exact zero-gate birth RMS only within the selected family; both facts are
+  recorded separately. This removes the `1e13` zero-denominator ratios and
+  reduces scans from 58 to at most 15 candidates per event. The runner exposes
+  group shrinkage explicitly. Ruff and strict Pyright pass; 26 focused tests
+  pass. Next clean wind tunnel: 12 sparse events and `lambda=0.01`.

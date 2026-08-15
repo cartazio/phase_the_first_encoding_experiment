@@ -62,7 +62,8 @@ class ControllerEvent:
     event_index: int
     retired_atom_id: int
     proposed_atom_id: int
-    proposal_score: float | None
+    birth_score: float | None
+    deletion_loss_delta: float | None
     selector_probes: int
     validation_loss_before: float
     validation_loss_after: float
@@ -291,13 +292,13 @@ def zero_gate_birth_score(
 
 
 @torch.no_grad()
-def deletion_loss_increase(
+def deletion_loss_delta(
     model: HardTypedWord,
     dataset: RecoveryDataset,
     *,
     family_index: int,
 ) -> float:
-    """Measure the actual retirement intervention: replace one slot by identity."""
+    """Signed loss change from the actual identity-replacement intervention."""
     slots = tuple(
         ()
         if index == family_index
@@ -307,22 +308,39 @@ def deletion_loss_increase(
     deleted_transition = program_slots_matrix(model.dictionary, slots)
     deleted = apply_transition_depths(dataset.initial, deleted_transition, dataset.depths)
     deleted_loss = torch.mean((deleted - dataset.targets) ** 2)
-    return max(0.0, float(deleted_loss) - _loss_value(model, dataset))
+    return float(deleted_loss) - _loss_value(model, dataset)
+
+
+def deletion_loss_increase(
+    model: HardTypedWord,
+    dataset: RecoveryDataset,
+    *,
+    family_index: int,
+) -> float:
+    """Nonnegative compatibility view of the signed deletion intervention."""
+    return max(
+        0.0,
+        deletion_loss_delta(model, dataset, family_index=family_index),
+    )
 
 
 def _evidence_proposal(
     model: HardTypedWord,
     probe_dataset: RecoveryDataset,
     rejected: set[tuple[int, int]],
-) -> tuple[int, int, float, int]:
-    deletion_costs = tuple(
-        deletion_loss_increase(model, probe_dataset, family_index=index)
+) -> tuple[int, int, float, float, int]:
+    deletion_deltas = tuple(
+        deletion_loss_delta(model, probe_dataset, family_index=index)
         for index in range(len(model.support))
     )
-    scored: list[tuple[float, int, int]] = []
-    probes = 0
-    for family_index, family in enumerate(model.dictionary.family_names):
+    family_order = sorted(
+        range(len(model.support)), key=lambda index: deletion_deltas[index]
+    )
+    for family_index in family_order:
+        family = model.dictionary.family_names[family_index]
         active_atom_id = model.support[family_index]
+        scored: list[tuple[float, int]] = []
+        probes = 0
         for atom in model.dictionary.legal_atoms_in_family(family):
             key = (active_atom_id, atom.atom_id)
             if atom.atom_id == active_atom_id or key in rejected:
@@ -334,12 +352,17 @@ def _evidence_proposal(
                 candidate_atom_id=atom.atom_id,
             )
             probes += 1
-            score = birth / (deletion_costs[family_index] + 1.0e-15)
-            scored.append((score, family_index, atom.atom_id))
-    if not scored:
-        raise RuntimeError("typed controller exhausted all legal replacement proposals")
-    score, family_index, atom_id = max(scored)
-    return family_index, atom_id, score, probes
+            scored.append((birth, atom.atom_id))
+        if scored:
+            birth_score, atom_id = max(scored)
+            return (
+                family_index,
+                atom_id,
+                birth_score,
+                deletion_deltas[family_index],
+                probes,
+            )
+    raise RuntimeError("typed controller exhausted all legal replacement proposals")
 
 
 def _random_proposal(
@@ -392,12 +415,13 @@ def run_typed_controller(
     )
     for event_index in range(config.event_count):
         if policy == "typed_cml":
-            family_index, candidate, score, probes = _evidence_proposal(
+            family_index, candidate, birth, deletion_delta, probes = _evidence_proposal(
                 model, probe_dataset, rejected
             )
         else:
             family_index, candidate = _random_proposal(model, random_generator)
-            score = None
+            birth = None
+            deletion_delta = None
             probes = 0
         selector_probes += probes
         retired = model.support[family_index]
@@ -430,7 +454,8 @@ def run_typed_controller(
                 event_index=event_index,
                 retired_atom_id=retired,
                 proposed_atom_id=candidate,
-                proposal_score=score,
+                birth_score=birth,
+                deletion_loss_delta=deletion_delta,
                 selector_probes=probes,
                 validation_loss_before=before,
                 validation_loss_after=after,

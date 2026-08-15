@@ -8,6 +8,20 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Second typed-recovery wind tunnel ready to commit
+
+The typed proposal defect exposed by result `28c21e2a90f6` is repaired. Events
+now select the weakest family by signed identity-deletion delta, then select the
+strongest dormant atom inside that family by exact zero-gate RMS. Birth and
+retirement evidence are logged separately; no division mixes their units or
+explodes at zero. Candidate scans fall from 58 per event to at most 15.
+
+The runner also exposes `--group-shrinkage`. Ruff and strict Pyright pass; 26
+focused tests pass. Commit and push before execution. The next declared
+exploratory setting is twelve sparse events and group shrinkage `0.01`, versus
+eight and `0.001` in the preserved first run. It remains calibration, not a
+confirmatory seed.
+
 ## 2026-08-14 — First typed-recovery calibration preserved; base gate fails
 
 The clean `81cf88c` exploratory run completed. Typed CML recovered five of six

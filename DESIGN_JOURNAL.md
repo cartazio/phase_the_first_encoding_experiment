@@ -7,6 +7,19 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Typed CML separates retirement evidence from birth evidence
+
+Typed population events no longer divide birth RMS by a clipped deletion cost.
+They first rank live family slots by the signed held-probe loss change under
+actual identity replacement, selecting the most harmful or least helpful live
+atom for retirement. Within that family only, dormant whole atoms are ranked by
+exact per-example zero-gate RMS. The event records both quantities separately.
+
+Protected probation and held-out validation still decide whether the swap is
+admitted. This keeps causal units and physical dimensions distinct, eliminates
+the zero-denominator score explosion, and reduces a full 58-candidate scan to at
+most the 15 dormant alternatives in one family.
+
 ## 2026-08-14 — Typed recovery begins with an exploratory wind tunnel
 
 The first item-4 execution is calibration, not confirmation. Every arm sees the

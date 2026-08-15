@@ -32,6 +32,11 @@ The default is exploratory calibration, not confirmatory evidence. Results,
 restricted-load checkpoints, and source-union-output bundles are written under
 `runs/typed_program_recovery/` with content-addressed names.
 
+Exploratory controller-event and group-shrinkage settings are explicit CLI
+axes, for example `--sparse-events 12 --group-shrinkage 0.01`; every invocation
+still records its complete configuration and elects fresh roots unless replay
+is explicitly requested.
+
 Verify an individual result/checkpoint and its source-union-output bundle:
 
 ```powershell
