@@ -9,6 +9,27 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-14 — Shared Fourier recurrence defeats positionwise memorization
+
+From clean pushed commit `7a59aca067b9306840ad65d7a8d174ca03d968ec`,
+both FP32 arms trained for 5,000 full-panel Adam steps on whole-addition answers
+at widths two through four with latent carries. Both fit every trained pair.
+The 16-parameter shared cell then computed all 65,536 width-eight sums and all
+4,096 sampled sums at each of widths 9, 16, and 30 exactly. The 480-parameter
+positionwise bank scored only 816/65,536, 17/4,096, 1/4,096, and 0/4,096 on
+those same evaluations. Its bit-zero cell solved only 5/8 full-adder truth-table
+rows because training exposes carry zero there; shared reuse recovered 8/8.
+
+Terminal MSE was `1.7327947432e-7` shared and `2.1879024814e-7` positionwise.
+The checkpoint restricted-loaded successfully. Independent SHA3-256 rehashes
+matched the content-addressed result, checkpoint, and source-union-output bundle:
+`c022b85ecc98f2287223801ab35b77b3d4e94f546c33ebc5b1873149d8c5c00c`,
+`a8e127e16e963cb253e8a4252b783ffdeca8c1d7c9862ae60770f4dec7fb3e69`,
+and `72e9dbaf5b0b414f3cee9207c3f65ac0fc868583f7aca5a1982b2fffc13322eb`.
+Artifacts are under `runs/phase_circuit_calculator/`. Shared recurrence earned
+promotion; multiplication, division, and longer procedures remain separate
+future experiments rather than conclusions of this addition result.
+
 ## 2026-08-10 — FP32 retraction rerun rescues sine-centered; wrapped-linear remains slower
 
 At source commit `704d3b5`, containing the FP32 parameter-retraction fix from

@@ -8,6 +8,25 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 20:20 NYC — Fourier topology control complete; typed recovery next
+
+Queue item 3 completed from clean pushed commit
+`7a59aca067b9306840ad65d7a8d174ca03d968ec`. Both arms exactly fit all training
+pairs at widths two through four. The shared cell generalized exactly to every
+width-eight pair and all samples at widths 9, 16, and 30; the positionwise bank
+scored 816/65,536, 17/4,096, 1/4,096, and 0/4,096. Result/checkpoint/bundle
+SHA3 prefixes are `c022b85ecc98`, `a8e127e16e96`, and `72e9dbaf5b0b`.
+Restricted checkpoint loading and independent artifact rehashing passed.
+
+The run emitted one PyTorch warning because a readout-only coefficient error
+converted a gradient-bearing scalar to Python float. A post-run `no_grad`
+annotation removes that warning without changing training, checkpoint, or the
+preserved result; Ruff, strict Pyright, and 9/9 focused tests pass afterward.
+Shared recurrence is promoted for later calculator procedures. The canonical
+next executable task is queue item 4, typed six-of-64 program recovery; its
+scalar CML control is the Sparsest-Ninja lineage, distinct from the typed-atom
+treatment.
+
 ## 2026-08-14 — Fourier topology control ready to commit and run
 
 Queue item 3 is active. The working tree contains the shared-versus-positionwise

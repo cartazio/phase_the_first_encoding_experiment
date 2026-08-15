@@ -151,6 +151,7 @@ def prediction(
     return add_unsigned(circuit, left, right, width=width)
 
 
+@torch.no_grad()
 def local_cell_metrics(circuit: Circuit) -> dict[str, object]:
     inputs, targets = full_adder_truth_table()
     exact = exact_full_adder_coefficients()

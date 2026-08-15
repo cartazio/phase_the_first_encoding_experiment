@@ -44,15 +44,15 @@ packet law.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Shared-versus-unshared Fourier calculator — ACTIVE
+## 3. Shared-versus-unshared Fourier calculator — COMPLETE
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
 - [x] Match train examples, optimizer stream, exposure, state budget, and
       evaluation protocol.
-- [ ] Train on the declared width range and evaluate unseen widths.
-- [ ] Report in-range fit and out-of-range generalization separately.
-- [ ] Decide whether recurrence/shared structure earned promotion.
+- [x] Train on the declared width range and evaluate unseen widths.
+- [x] Report in-range fit and out-of-range generalization separately.
+- [x] Decide whether recurrence/shared structure earned promotion.
 
 ## 4. Typed six-of-64 program recovery — PENDING
 
@@ -149,3 +149,12 @@ packet law.
   The run has not started. Its full-width OS-CSPRNG root is
   `ba2fcca42dce9d0206d7b535a074b5d02631bbf53d94e14e8a719cb2d54d5669`;
   initialization and evaluation streams are domain-separated SHA3 derivations.
+- 2026-08-14: Item 3 complete from clean pushed commit `7a59aca`. Both arms fit
+  every width-2/3/4 training pair. The 16-parameter shared cell was exact on all
+  65,536 width-8 pairs and all 4,096 samples at each of widths 9, 16, and 30.
+  The 480-parameter positionwise bank reached only 816/65,536, 17/4,096,
+  1/4,096, and 0/4,096 respectively. Restricted checkpoint loading passed;
+  independent SHA3 checks matched every artifact filename. Shared recurrence
+  earned promotion to later calculator procedures. The result, checkpoint, and
+  source-union-output bundle hashes begin `c022b85ecc98`, `a8e127e16e96`, and
+  `72e9dbaf5b0b`.
