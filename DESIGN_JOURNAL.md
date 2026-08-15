@@ -7,6 +7,19 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Typed recovery begins with an exploratory wind tunnel
+
+The first item-4 execution is calibration, not confirmation. Every arm sees the
+same noisy depth-one-through-eight endpoints and clean validation panels. Fixed
+depth-64 and depth-128 panels report normalized MSE alongside raw MSE and
+maximum error because the contractive teacher makes vanishing raw target energy
+a misleading success criterion.
+
+The run charges mutable real scalars, optimizer steps, selector probes, accepted
+births, scalar churn, and wall time. It may tune constants or expose a broken
+task. It cannot satisfy the preregistered median-F1/exact-recovery or sample-
+efficiency gates; those require a separately frozen multi-seed follow-up.
+
 ## 2026-08-14 — Paired-real typed execution has a native-complex reference view
 
 The recovery dictionary's physical execution is the paired-real realization.

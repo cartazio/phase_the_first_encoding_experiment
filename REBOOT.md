@@ -8,6 +8,21 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Clean-commit exploratory runner ready
+
+`experiments/program_recovery/typed_six_of_64/run.py` now orchestrates all six
+item-4 arms from one shared endpoint contract. Before any data construction or
+training it requires a clean tracked worktree, elects eleven pairwise-distinct
+named 256-bit OS-CSPRNG roots, and writes a content-addressed start record.
+Explicit replay consumes recorded roots only through `--replay-roots`.
+
+The runner measures clean depth-1..8, fixed depth-64, and fixed depth-128 raw and
+normalized errors; support recovery; illegal/redundant selection; mutable state;
+optimizer steps; proposal probes; churn; and wall time. It writes a restricted-
+load checkpoint, result, individual sources/outputs, and their bundle. Ruff,
+strict Pyright, and the no-training CLI help smoke pass. It has not run. Commit
+and push this harness, then execute from that clean commit.
+
 ## 2026-08-14 — Item-4 matched control implementations are installed
 
 The paired-real typed word now has a native-complex parameter view with the same

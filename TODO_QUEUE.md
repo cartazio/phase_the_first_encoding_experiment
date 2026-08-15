@@ -213,3 +213,10 @@ packet law.
   maximum optimizer-step difference was `5.421010862427522e-20`. All 25 focused
   tests pass with Ruff and strict Pyright clean. No controller has yet produced
   a recovery result; the next gate is the clean-commit exploratory runner.
+- 2026-08-14: Item 4 exploratory runner implemented but not executed. It gates
+  on a clean tracked commit, writes eleven named fresh-entropy roots to a start
+  artifact before data/training, compares all six arms, reports normalized as
+  well as raw depth-64/128 error, records controller/resource accounting, and
+  writes a restricted-load checkpoint plus source-union-output bundle. Ruff,
+  strict Pyright, and CLI help pass. This calibration cannot itself satisfy the
+  frozen multi-seed confirmation gate.
