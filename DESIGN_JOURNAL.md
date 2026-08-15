@@ -7,6 +7,22 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-14 — Typed recovery starts with an operator word, not a model app
+
+The first six-of-64 substrate is a reusable product-state operator library. Its
+phase-pair, scalar, carrier, and control channels remain distinct; each atom owns
+a coherent two-coordinate parameter block plus a declared read/write signature.
+The 64 legal atoms span six families. A teacher composes one atom from each
+family as an ordered noncommutative word, while rotated bases of the same
+two-dimensional operator span carry explicit equivalence-class identities.
+
+Eight illegal-signature sentinels are outside the legal dictionary and fail
+before execution. They diagnose untyped controllers; they are not extra legal
+atoms smuggled into the advertised 64. The current CPU float64 paired storage is
+an inspectable recipe representation, not yet the paired-real experimental arm.
+Controller policy, lifecycle, persistence, and experiment orchestration remain
+outside the atom library.
+
 ## 2026-08-14 — Fourier recurrence control changes only coefficient tying
 
 The latent-carry calculator comparison trains the shared recurrent Fourier cell

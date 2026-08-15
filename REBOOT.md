@@ -8,6 +8,26 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-14 — Typed six-of-64 substrate passes its first laws
+
+Queue item 4 is active. `src/phase_the_first/typed_program_recovery.py` now
+defines a reusable product-state dictionary with 64 legal two-coordinate atoms,
+six typed families, an ordered noncommutative six-atom teacher word,
+equivalence-class aliases, nuisances, and eight extra illegal-signature
+sentinels. Seed root:
+`c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
+Ruff and strict Pyright pass; seven focused tests prove counts, signature
+support, complex-linearity of phase blocks, exact declared alias spans with no
+undeclared duplicates, contraction through depth 64, and word-order
+sensitivity. The custom Torch build lacks LAPACK SVD, so recurrence contraction
+is certified by the induced infinity norm instead.
+
+No controller or recovery result exists yet. Next implement the common dataset,
+support/equivalence metrics, typed intervention search, and controls before any
+claim of CML recovery. Separately, Carter proposed shared FFT butterflies and
+exact GF257 NTT factorizations as later recurrence tests; this is recorded in
+`POSITIVE_IDEAS.md` and queue item 8, not merged into item 4.
+
 ## 2026-08-14 20:20 NYC — Fourier topology control complete; typed recovery next
 
 Queue item 3 completed from clean pushed commit

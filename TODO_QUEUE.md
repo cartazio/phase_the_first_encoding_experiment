@@ -54,10 +54,10 @@ packet law.
 - [x] Report in-range fit and out-of-range generalization separately.
 - [x] Decide whether recurrence/shared structure earned promotion.
 
-## 4. Typed six-of-64 program recovery — PENDING
+## 4. Typed six-of-64 program recovery — ACTIVE
 
-- [ ] Specify 64 legal typed atoms and a six-atom teacher word.
-- [ ] Include nuisance atoms, gauge-equivalent duplicates, and illegal-signature
+- [x] Specify 64 legal typed atoms and a six-atom teacher word.
+- [x] Include nuisance atoms, gauge-equivalent duplicates, and illegal-signature
       sentinels.
 - [ ] Install matched controls: typed dense, group shrinkage, random birth/death,
       scalar CML, paired-real realization, and matched MLP.
@@ -98,6 +98,7 @@ packet law.
 
 ## 8. Later promotions — PENDING
 
+- [ ] Shared FFT butterfly and exact GF257 NTT factorizations as recurrence tests.
 - [ ] Transported spectral flow after prerequisite mechanism gates.
 - [ ] Static learned exact-operator bank.
 - [ ] Token-dependent routing only after static selection succeeds.
@@ -158,3 +159,14 @@ packet law.
   earned promotion to later calculator procedures. The result, checkpoint, and
   source-union-output bundle hashes begin `c022b85ecc98`, `a8e127e16e96`, and
   `72e9dbaf5b0b`.
+- 2026-08-14: Item 4 active. A model-library substrate now defines 64 legal
+  two-coordinate typed operator blocks across six read/write families, a
+  noncommutative ordered six-atom teacher word, one rotated-basis alias per
+  teacher class, nuisance atoms, and eight separate illegal-signature
+  sentinels. Illegal atoms fail before execution. The full-width OS-CSPRNG root
+  is `c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
+  Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence law tests
+  pass. Controllers and recovery measurements have not run.
+- 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
+  Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
+  256 as a later calculator family; do not fold them into typed CML recovery.

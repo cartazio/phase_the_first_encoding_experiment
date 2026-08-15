@@ -8,6 +8,20 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-14 — Factored Fourier transforms as recurrence tests
+
+Train one shared lawful butterfly family on small transforms, then execute more
+factorization stages at unseen lengths. Compare it with a per-stage unshared
+memorization bank while keeping analytic versus learned twiddle schedules,
+complex versus paired-real storage, and shared versus stage-specific cells as
+separate axes. Test forward/inverse agreement, Parseval, convolution, and error
+growth rather than only endpoint MSE.
+
+An exact radix-2 NTT over GF257 is the sharp companion: its multiplicative group
+has order 256, so transform lengths through 256 admit exact roots and exact
+factorization laws. This connects recurrence generalization to the later GF257
+CUDA screen without turning a graph-law result into a hardware claim.
+
 ## 2026-08-09 00:35:10 NYC — Fast-scrambling router, not lane consensus
 
 Treat structured routing as a fast-mixing problem: local neighbor updates have
