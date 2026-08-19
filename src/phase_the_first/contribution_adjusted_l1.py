@@ -236,9 +236,7 @@ class _RecentGradientEnergy:
         self._sine = [
             torch.full_like(parameter, initial_sine) for parameter in self.parameters
         ]
-        self._previous = [
-            torch.zeros_like(parameter) for parameter in self.parameters
-        ]
+        self._previous = [torch.zeros_like(parameter) for parameter in self.parameters]
         self._event = [torch.zeros_like(parameter) for parameter in self.parameters]
         self._head = 0
         self._microbatch_count = 0
@@ -334,8 +332,7 @@ class _RecentGradientEnergy:
 
     def weighted_mean(self, parameter_index: int) -> torch.Tensor:
         weighted = (
-            0.54 * self._total[parameter_index]
-            - 0.46 * self._cosine[parameter_index]
+            0.54 * self._total[parameter_index] - 0.46 * self._cosine[parameter_index]
         ) / self._window_sum
         return weighted.clamp_min_(self._floor)
 

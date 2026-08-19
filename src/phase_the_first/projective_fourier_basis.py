@@ -1,4 +1,4 @@
-"""Half-restricted C257 Fourier bins and projective update laws.
+"""Half-restricted C257 Fourier bins and projective update distributions.
 
 The language candidate restricts the prime representation twice without
 changing its modulus: frequencies retain DC plus one of each of 128 conjugate
@@ -76,9 +76,7 @@ def root257_projective_ray_phases(
     if not dtype.is_floating_point:
         raise TypeError("projective ray phases require a floating dtype")
     first_element = 0 if include_null else 1
-    elements = torch.arange(
-        first_element, ROOT257_MODULUS, dtype=dtype, device=device
-    )
+    elements = torch.arange(first_element, ROOT257_MODULUS, dtype=dtype, device=device)
     return math.pi * elements / ROOT257_MODULUS
 
 
@@ -184,7 +182,7 @@ def projective_doubled_observations(amplitude: Tensor, phase: Tensor) -> Tensor:
     """Observe a half-circle phase without choosing an oriented lift.
 
     This is invariant under ``phase -> phase + pi`` with amplitude unchanged and
-    is the observation law for the half-restricted C257 language candidate.
+    is the observation map for the half-restricted C257 language candidate.
     """
 
     _real_same_shape("projective doubled observations", (amplitude, phase))
@@ -303,9 +301,7 @@ def projective_homogeneous_cone_proposal(
         raise ValueError("cone radial multipliers must be finite and nonnegative")
     if not bool(torch.isfinite(angular_offset).all()):
         raise ValueError("cone angular offsets must be finite")
-    wrapped_offset = (
-        torch.remainder(angular_offset + math.pi, math.tau) - math.pi
-    )
+    wrapped_offset = torch.remainder(angular_offset + math.pi, math.tau) - math.pi
     if bool((wrapped_offset.abs() > angular_aperture + 1.0e-12).any()):
         raise ValueError("cone angular offset exceeds its declared aperture")
 

@@ -1,6 +1,6 @@
 # pyright: strict
 
-"""Native complex/polar state laws and gauge-aware neural operators.
+"""Native complex/polar state operations and gauge-aware neural operators.
 
 Author: Carter Schonwald
 Provenance: extracted without numerical changes from ``hierarchical/suite.py``.
@@ -254,14 +254,18 @@ class ComplexPolarTensor:
             self.variation_radius + other.variation_radius,
         )
 
-    def phase_evidence(
-        self, policy: PhaseApexPolicy = DEFAULT_PHASE_APEX_POLICY
-    ) -> Tensor:
+    def phase_evidence(self, policy: PhaseApexPolicy | None = None) -> Tensor:
         """Equivariant evidence gated by cancellation reliability and lane radius."""
+        if policy is None:
+            inner_epsilon_power = 1.0
+            outer_epsilon_power = 0.5
+        else:
+            inner_epsilon_power = policy.inner_epsilon_power
+            outer_epsilon_power = policy.outer_epsilon_power
         radius = self.radius
         epsilon = torch.finfo(radius.dtype).eps
-        inner_ratio = epsilon**policy.inner_epsilon_power
-        outer_ratio = epsilon**policy.outer_epsilon_power
+        inner_ratio = epsilon**inner_epsilon_power
+        outer_ratio = epsilon**outer_epsilon_power
         reliability_ratio = torch.where(
             self.variation_radius > 0,
             radius / self.variation_radius.clamp_min(torch.finfo(radius.dtype).tiny),

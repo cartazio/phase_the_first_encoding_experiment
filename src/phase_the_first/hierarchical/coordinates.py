@@ -1,6 +1,6 @@
 # pyright: strict
 
-"""Typed sequence-arrival and source-provenance coordinate laws.
+"""Typed sequence-arrival and source-provenance coordinate definitions.
 
 Author: Carter Schonwald
 Provenance: extracted without numerical changes from ``hierarchical/suite.py``.

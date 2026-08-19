@@ -16,12 +16,8 @@ from phase_the_first.typed_program_recovery import (
     teacher_matrix,
 )
 
-DICTIONARY_ROOT = (
-    "c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d"
-)
-TRAINING_ROOT = (
-    "456bc12fa68a7be5454da31f726b16444c562e60ef31e2319d2df99d23fbea28"
-)
+DICTIONARY_ROOT = "c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d"
+TRAINING_ROOT = "456bc12fa68a7be5454da31f726b16444c562e60ef31e2319d2df99d23fbea28"
 
 
 def test_hard_word_has_twelve_mutable_scalars_and_replays_initialization() -> None:
@@ -77,9 +73,7 @@ def test_dense_word_exposes_all_blocks_but_reports_six_atom_support() -> None:
         training_root_seed_hex=TRAINING_ROOT,
         initialization_scale=0.0,
     )
-    row_by_atom = {
-        atom_id: row for row, atom_id in enumerate(model.atom_ids)
-    }
+    row_by_atom = {atom_id: row for row, atom_id in enumerate(model.atom_ids)}
     with torch.no_grad():
         for atom_id, block in zip(
             dictionary.teacher_atom_ids,

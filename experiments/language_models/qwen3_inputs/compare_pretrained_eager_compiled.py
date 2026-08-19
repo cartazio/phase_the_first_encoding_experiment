@@ -144,9 +144,7 @@ def main() -> None:
     if not bool(torch.isfinite(eager_loss)) or not bool(torch.isfinite(compiled_loss)):
         raise ValueError("eager or compiled loss is nonfinite")
     distance, per_parameter = gradient_distance(eager_model, compiled_model)
-    loss_difference = abs(
-        float(eager_loss.detach()) - float(compiled_loss.detach())
-    )
+    loss_difference = abs(float(eager_loss.detach()) - float(compiled_loss.detach()))
     if loss_difference > 1.0e-4:
         raise ValueError(f"compiled loss differs by {loss_difference}")
     if distance["relative_l2"] > 1.0e-3 or distance["cosine"] < 0.999:

@@ -192,7 +192,7 @@ def test_checkpoint_preserves_exact_update_cone_rng_state() -> None:
     config = ProjectiveFourierTrainingConfig(
         steps=1,
         update_cone_interval=10,
-        update_cone_law="centered_binomial",
+        update_cone_distribution="centered_binomial",
     )
     cone_state = {
         "probe_generator": torch.Generator().manual_seed(41).get_state(),
@@ -281,7 +281,9 @@ def test_block_attn_res_checkpoint_reconstitutes_bit_identical_output() -> None:
     ).eval()
     restored.load_state_dict(payload["model"], strict=True)
     actual = restored.forward_bytes(tokens)
-    torch.testing.assert_close(actual.byte.values, expected.byte.values, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        actual.byte.values, expected.byte.values, rtol=0.0, atol=0.0
+    )
     torch.testing.assert_close(
         actual.depth_query_l1, expected.depth_query_l1, rtol=0.0, atol=0.0
     )
@@ -308,22 +310,22 @@ def test_invalid_regularization_and_position_domain_fail_closed() -> None:
 def test_update_cone_is_an_explicit_separate_training_arm() -> None:
     enabled = ProjectiveFourierTrainingConfig(
         update_cone_interval=10,
-        update_cone_law="clipped_gaussian",
+        update_cone_distribution="clipped_gaussian",
     )
     validate_training_config(enabled)
 
     invalid = (
         ProjectiveFourierTrainingConfig(
             update_cone_interval=10,
-            update_cone_law="none",
+            update_cone_distribution="none",
         ),
         ProjectiveFourierTrainingConfig(
             update_cone_interval=0,
-            update_cone_law="centered_binomial",
+            update_cone_distribution="centered_binomial",
         ),
         ProjectiveFourierTrainingConfig(
             update_cone_interval=10,
-            update_cone_law="clipped_gaussian",
+            update_cone_distribution="clipped_gaussian",
             update_cone_radial_sigma=0.0,
             update_cone_angular_sigma=0.0,
         ),

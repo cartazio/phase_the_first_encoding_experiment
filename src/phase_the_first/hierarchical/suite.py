@@ -27,11 +27,11 @@ The older arbitrary paired-real transformer remains available beside a
 complex-polar block with complex-linear mixing, Hermitian attention, an explicit
 all-zero-angle reference gauge, and nonlinear radius/phase-evidence
 cross-coupling. Lossless Cartesian complex values stay authoritative; polar
-quantities are lawful observables and operations rather than a singular storage
+quantities are explicitly defined values and operations rather than a singular storage
 chart near the cone apex.
 
 The file also retains contextual positional layouts, the synthetic typed-coordinate
-retrieval task, projective and magnitude controls, and their algebraic laws so new
+retrieval task, projective and magnitude controls, and their algebraic identities so new
 architecture arms remain comparable to preserved evidence.
 """
 
@@ -77,6 +77,12 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
+from ..unit_complex_vector import (
+    FixedUnitaryRotation,
+    NativeComplexLinear,
+    UnitComplexVector,
+    random_unitary_matrix,
+)
 from .complex_polar import (
     DEFAULT_PHASE_APEX_POLICY,  # noqa: F401  # pyright: ignore[reportUnusedImport]
     TAU,
@@ -166,7 +172,12 @@ type PhaseLaneLayoutKind = Literal[
 ]
 type MagnitudePowerMode = Literal["fixed", "learned"]
 type BlockMagnitudeTransportKind = Literal[
-    "tensor", "native_polar", "native_polar_matched", "zero_signal", "observed"
+    "tensor",
+    "unit_complex",
+    "native_polar",
+    "native_polar_matched",
+    "zero_signal",
+    "observed",
 ]
 type TaskKind = Literal["retrieval", "prose"]
 type StudyStage = Literal["smoke", "screen", "confirm"]
@@ -497,6 +508,7 @@ PHASE_LANE_LAYOUT_KINDS: tuple[PhaseLaneLayoutKind, ...] = (
 )
 BLOCK_MAGNITUDE_TRANSPORT_KINDS: tuple[BlockMagnitudeTransportKind, ...] = (
     "tensor",
+    "unit_complex",
     "native_polar",
     "native_polar_matched",
     "zero_signal",
@@ -516,7 +528,7 @@ def relation_kind_for(model_kind: ModelKind) -> RelationKind:
 
 
 def phase_coupling_parameter_count(d_model: int, enabled: bool) -> int:
-    """Count the shared complex phase-coupling law without constructing it."""
+    """Count the shared complex phase-coupling computation without constructing it."""
     if not enabled:
         return 0
     if d_model % 2:
@@ -921,6 +933,13 @@ class TensorBlockTransport:
 
 
 @dataclass(frozen=True)
+class UnitComplexBlockTransport:
+    @property
+    def kind(self) -> Literal["unit_complex"]:
+        return "unit_complex"
+
+
+@dataclass(frozen=True)
 class NativePolarBlockTransport:
     @property
     def kind(self) -> Literal["native_polar"]:
@@ -952,6 +971,7 @@ class ObservedMagnitudeTransport:
 
 type BlockTransportSpec = (
     TensorBlockTransport
+    | UnitComplexBlockTransport
     | NativePolarBlockTransport
     | ParameterMatchedNativePolarBlockTransport
     | ZeroSignalMagnitudeTransport
@@ -963,6 +983,8 @@ TENSOR_BLOCK_TRANSPORT = TensorBlockTransport()
 def block_transport_from_cli(kind: BlockMagnitudeTransportKind) -> BlockTransportSpec:
     if kind == "tensor":
         return TensorBlockTransport()
+    if kind == "unit_complex":
+        return UnitComplexBlockTransport()
     if kind == "native_polar":
         return NativePolarBlockTransport()
     if kind == "native_polar_matched":
@@ -974,11 +996,18 @@ def block_transport_from_cli(kind: BlockMagnitudeTransportKind) -> BlockTranspor
 
 def block_transport_payload(spec: BlockTransportSpec) -> dict[str, object]:
     payload: dict[str, object] = {"kind": spec.kind}
-    if isinstance(spec, ParameterMatchedNativePolarBlockTransport):
+    if isinstance(spec, UnitComplexBlockTransport):
+        payload.update(
+            {
+                "persistent_state": "unit_sphere_in_complex_vector_space",
+                "positive_scale": "discarded_at_entry_and_residual_boundaries",
+            }
+        )
+    elif isinstance(spec, ParameterMatchedNativePolarBlockTransport):
         payload.update(
             {
                 "reference": "paired_real_tensor",
-                "law": "exact_per_block_final_state_and_total_trainable_budget",
+                "budget_matching": "exact_per_block_final_state_and_total_trainable_budget",
             }
         )
     return payload
@@ -2185,6 +2214,186 @@ class PolarNativeBlock(nn.Module):
         return state.add(self.feed_forward(self.norm2(state)))
 
 
+class NativeComplexAttention(nn.Module):
+    """Sigmoid Hermitian attention with native-complex projections and values."""
+
+    rotation_basis: nn.Parameter | None
+    rotation_mix: nn.Parameter | None
+    rotary_character_indices: Tensor | None
+
+    def __init__(
+        self,
+        config: ExperimentConfig,
+        relation: RelationFeatures,
+        rotate_values: bool,
+        causal: bool,
+    ) -> None:
+        super().__init__()
+        complex_width = config.d_model // 2
+        if complex_width % config.heads:
+            raise ValueError("unit-complex width must be divisible by heads")
+        self.config = config
+        self.relation = relation
+        self.rotate_values = rotate_values
+        self.causal = causal
+        self.complex_width = complex_width
+        self.head_width = complex_width // config.heads
+        self.qkv = NativeComplexLinear(complex_width, 3 * complex_width)
+        self.out = NativeComplexLinear(complex_width, complex_width)
+        self.reference_selector = NativeComplexLinear(
+            complex_width, config.heads * relation.width
+        )
+        self.relation_scale = nn.Parameter(torch.full((config.heads,), 0.25))
+        if rotate_values:
+            character_count = config.factors * config.harmonics
+            if config.heads * self.head_width < character_count:
+                raise ValueError(
+                    "full-coordinate rotary requires enough unit-complex lanes"
+                )
+            indices = torch.arange(self.head_width)[None, :] * 2
+            indices = (
+                indices + torch.arange(config.heads)[:, None].remainder(2)
+            ).remainder(character_count)
+            if len({int(index) for index in indices.flatten()}) != character_count:
+                raise ValueError("unit-complex rotary omitted a character")
+            self.register_buffer("rotary_character_indices", indices)
+            self.rotation_basis = nn.Parameter(
+                torch.randn(config.heads, relation.width, self.head_width, 2)
+                / math.sqrt(relation.width)
+            )
+            self.rotation_mix = nn.Parameter(torch.full((config.heads,), -1.5))
+        else:
+            self.register_buffer("rotary_character_indices", None)
+            self.register_parameter("rotation_basis", None)
+            self.register_parameter("rotation_mix", None)
+
+    def forward(
+        self,
+        value: Tensor,
+        coords: Tensor | AttentionCoordinates,
+    ) -> Tensor:
+        if not torch.is_complex(value):
+            raise TypeError("native-complex attention requires a complex tensor")
+        batch, tokens, _ = value.shape
+        heads = self.config.heads
+        qkv = self.qkv(value).reshape(batch, tokens, 3, heads, self.head_width)
+        query, key, transported_value = (
+            item.transpose(1, 2) for item in qkv.unbind(dim=2)
+        )
+        if self.rotate_values:
+            indices = self.rotary_character_indices
+            if indices is None:
+                raise AssertionError("unit-complex rotary lacks its schedule")
+            pairwise_phase = self.relation.pairwise_rotary_phase(coords)
+            expanded_phase = pairwise_phase[:, :, :, None, :].expand(
+                -1, -1, -1, heads, -1
+            )
+            gather_indices = indices[None, None, None, :, :].expand(
+                batch, tokens, tokens, -1, -1
+            )
+            rotary = expanded_phase.gather(-1, gather_indices).permute(0, 3, 1, 2, 4)
+            pair_content = query[:, :, :, None, :].conj() * key[:, :, None, :, :]
+            score = (pair_content * rotary).sum(dim=-1).real / math.sqrt(
+                2 * self.head_width
+            )
+        else:
+            score = torch.einsum("bhid,bhjd->bhij", query.conj(), key).real / math.sqrt(
+                2 * self.head_width
+            )
+
+        relative = self.relation(coords)
+        selector = self.reference_selector(value).real.reshape(
+            batch, tokens, heads, self.relation.width
+        )
+        coordinate_score = torch.einsum("bihr,bijr->bhij", selector, relative)
+        score = score + self.relation_scale[None, :, None, None] * (
+            coordinate_score / math.sqrt(self.relation.width)
+        )
+        if self.causal:
+            forbidden = torch.triu(
+                torch.ones(tokens, tokens, device=value.device, dtype=torch.bool),
+                diagonal=1,
+            )
+        else:
+            forbidden = torch.eye(tokens, device=value.device, dtype=torch.bool)
+        score = score.masked_fill(forbidden[None, None, :, :], float("-inf"))
+        attention = torch.sigmoid(score)
+        ordinary = torch.einsum(
+            "bhij,bhjd->bhid", attention.to(transported_value.dtype), transported_value
+        )
+        mixed = ordinary
+        if self.rotate_values:
+            if self.rotation_basis is None or self.rotation_mix is None:
+                raise RuntimeError("unit-complex value rotation lacks parameters")
+            raw_rotation = torch.einsum(
+                "bijr,hrpc->bhijpc", relative, self.rotation_basis
+            )
+            rotation = bounded_unitary_turn(raw_rotation)
+            rotated_values = rotation * transported_value[:, :, None, :, :]
+            rotated = torch.einsum(
+                "bhij,bhijp->bhip",
+                attention.to(rotated_values.dtype),
+                rotated_values,
+            )
+            mix = torch.sigmoid(self.rotation_mix)[None, :, None, None]
+            mixed = ordinary * (1.0 - mix) + rotated * mix
+        output = mixed.transpose(1, 2).reshape(batch, tokens, self.complex_width)
+        return self.out(output)
+
+
+class NativeComplexFeedForward(nn.Module):
+    """Complex MLP whose real gate changes magnitude only inside the branch."""
+
+    def __init__(self, complex_width: int, hidden_width: int) -> None:
+        super().__init__()
+        self.content = NativeComplexLinear(complex_width, hidden_width)
+        self.gate = NativeComplexLinear(complex_width, hidden_width)
+        self.out = NativeComplexLinear(hidden_width, complex_width)
+
+    def forward(self, value: Tensor) -> Tensor:
+        content = self.content(value)
+        gate = torch.sigmoid(self.gate(value).real)
+        return self.out(content * gate)
+
+
+class UnitComplexBlock(nn.Module):
+    """One native-complex block that globally renormalizes residual states."""
+
+    def __init__(
+        self,
+        config: ExperimentConfig,
+        relation: RelationFeatures,
+        rotation_matrix: Tensor,
+        *,
+        rotate_values: bool,
+        causal: bool,
+    ) -> None:
+        super().__init__()
+        complex_width = config.d_model // 2
+        self.rotation = FixedUnitaryRotation(rotation_matrix)
+        self.attention = NativeComplexAttention(
+            config, relation, rotate_values=rotate_values, causal=causal
+        )
+        self.feed_forward = NativeComplexFeedForward(
+            complex_width, config.ff_mult * complex_width
+        )
+
+    def _state_boundary(self, value: Tensor) -> Tensor:
+        return UnitComplexVector.from_complex(value).value
+
+    def forward(
+        self,
+        state: Tensor,
+        coords: Tensor | AttentionCoordinates,
+    ) -> Tensor:
+        if not torch.is_complex(state):
+            raise TypeError("native-complex block requires a complex tensor")
+        normalized_entry = self._state_boundary(state)
+        rotated = self.rotation.rotate_tensor(normalized_entry)
+        attended = self._state_boundary(rotated + self.attention(rotated, coords))
+        return self._state_boundary(attended + self.feed_forward(attended))
+
+
 class TokenCodec(nn.Module, ABC):
     """A tied token encoder/decoder owned as one registered PyTorch module."""
 
@@ -2401,7 +2610,7 @@ def load_etf16_codebook(path: Path, vocab: int) -> Tensor:
     squared_affinity_error = float((gram.abs().square()[mask] - 1.0 / 17.0).abs().max())
     if squared_affinity_error > 2e-5:
         raise ValueError(
-            f"known ETF violates its 1/17 affinity law by {squared_affinity_error}"
+            f"known ETF violates its 1/17 squared-affinity identity by {squared_affinity_error}"
         )
     return normalized
 
@@ -2865,7 +3074,10 @@ def initialize_named_backbone_modules(
         if isinstance(module, (nn.Linear, nn.Embedding)):
             module.reset_parameters()
             initialize_projection(module)
-        elif isinstance(module, (PhaseCoupling, ComplexLinear, ReferenceGaugeReadout)):
+        elif isinstance(
+            module,
+            (PhaseCoupling, ComplexLinear, NativeComplexLinear, ReferenceGaugeReadout),
+        ):
             module.reset_parameters()
         elif isinstance(module, (CoordinateModulatedAttention, PolarNativeAttention)):
             rotation_basis = module.rotation_basis
@@ -2942,7 +3154,32 @@ class CausalByteTransformer(nn.Module):
         self.relation = RelationFeatures(config, relation_kind, transformer_seed)
         rotate = kind in {"phase_rotate", "phase_coupled_rotate", "random_rotate"}
         nonlinear_phase = kind in {"phase_coupled", "phase_coupled_rotate"}
-        if isinstance(
+        if isinstance(block_transport_spec, UnitComplexBlockTransport):
+            self.native_widths = None
+            complex_width = config.d_model // 2
+            self.blocks = nn.ModuleList(
+                [
+                    UnitComplexBlock(
+                        config,
+                        self.relation,
+                        random_unitary_matrix(
+                            complex_width,
+                            generator=torch.Generator().manual_seed(
+                                derive_named_initialization_seed(
+                                    transformer_seed, f"unit_rotation.{layer}"
+                                )
+                            ),
+                        ),
+                        rotate_values=rotate,
+                        causal=True,
+                    )
+                    for layer in range(config.layers)
+                ]
+            )
+            self.norm = nn.Identity()
+            self.polar_norm = None
+            self.final_gauge = None
+        elif isinstance(
             block_transport_spec,
             (
                 NativePolarBlockTransport,
@@ -3051,6 +3288,21 @@ class CausalByteTransformer(nn.Module):
                 x = block(state.to_paired_real(), relation_coordinates)
                 state = ComplexPolarTensor.from_paired_real(x)
             x = state.to_paired_real()
+        elif isinstance(self.block_transport_spec, UnitComplexBlockTransport):
+            token_state = self.token_codec(encoding_input)
+            native_state = token_state.to_complex()
+            native_state = UnitComplexVector.from_complex(native_state).value
+            for block in self.blocks:
+                if not isinstance(block, UnitComplexBlock):
+                    raise TypeError(
+                        "native-complex transformer contains a non-complex block"
+                    )
+                native_state = block(native_state, relation_coordinates)
+            paired = complex_to_paired_real(native_state)
+            no_magnitude = torch.zeros(
+                *paired.shape[:-1], 1, dtype=paired.dtype, device=paired.device
+            )
+            return self.token_codec.decode(TokenReadoutState(paired, no_magnitude))
         elif isinstance(
             self.block_transport_spec,
             (
@@ -3120,6 +3372,7 @@ class CausalByteTransformer(nn.Module):
             self.block_transport_spec,
             (
                 TensorBlockTransport,
+                UnitComplexBlockTransport,
                 NativePolarBlockTransport,
                 ParameterMatchedNativePolarBlockTransport,
             ),
@@ -3144,6 +3397,17 @@ class CausalByteTransformer(nn.Module):
     def block_transport_diagnostics(self) -> list[dict[str, object]]:
         diagnostics: list[dict[str, object]] = []
         for layer, block in enumerate(self.blocks):
+            if isinstance(block, UnitComplexBlock):
+                diagnostics.append(
+                    {
+                        "layer": layer,
+                        "complex_width": block.attention.complex_width,
+                        "state_norm": "global_unit_l2",
+                        "input_scale": "discarded",
+                        "attention_weighting": "sigmoid",
+                    }
+                )
+                continue
             if isinstance(block, PolarNativeBlock):
                 diagnostics.append(
                     {
@@ -3657,6 +3921,7 @@ def train_prose_model(
             block_transport_spec,
             (
                 TensorBlockTransport,
+                UnitComplexBlockTransport,
                 NativePolarBlockTransport,
                 ParameterMatchedNativePolarBlockTransport,
             ),
@@ -3886,7 +4151,9 @@ def train_prose_model(
     return result
 
 
-def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | bool]:
+def self_test_nested_coordinate_properties(
+    device: torch.device,
+) -> dict[str, float | bool]:
     parser_tokens = torch.tensor(list(b"A\nB\n\nC\nD"), dtype=torch.long)
     parser_flags = prose_context_flags(parser_tokens)
     parser_provenance = source_provenance_from_flags(parser_flags)
@@ -3967,7 +4234,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     document_flags = prose_context_flags(document_tokens)
     document_provenance = source_provenance_from_flags(document_flags)
     document = ProseDocument(
-        "nested-law-probe",
+        "nested-coordinate-probe",
         document_tokens,
         torch.zeros(64, 4, dtype=torch.int32),
         document_flags,
@@ -4154,7 +4421,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
     for mode, model in models.items():
         for layer, block in enumerate(model.blocks):
             if not isinstance(block, Block):
-                raise TypeError("nested rotary law requires tensor blocks")
+                raise TypeError("nested rotary computation requires tensor blocks")
             rotary_indices = block.attention.rotary_character_indices
             if rotary_indices is None:
                 raise AssertionError(
@@ -4168,7 +4435,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
                 )
     first_block = models["dormant_head"].blocks[0]
     if not isinstance(first_block, Block):
-        raise TypeError("nested rotary law requires a tensor block")
+        raise TypeError("nested rotary computation requires a tensor block")
     base_attention_state = AttentionCoordinates(
         batch.sequence_arrival, batch.source_provenance
     )
@@ -4440,7 +4707,7 @@ def self_test_nested_coordinate_laws(device: torch.device) -> dict[str, float | 
         if gradient is not None
     )
     if zero_query_gradient_max == 0.0:
-        raise AssertionError("zero forecast query gradient law is vacuous")
+        raise AssertionError("zero forecast query gradient computation is vacuous")
     moment_radius = max(
         float(moment.detach().abs().max())
         for moment in (
@@ -4886,8 +5153,8 @@ def self_test_prose_window_schedules(device: torch.device) -> dict[str, object]:
 
 
 def self_test(device: torch.device) -> None:
-    nested_coordinate_laws = self_test_nested_coordinate_laws(device)
-    prose_schedule_laws = self_test_prose_window_schedules(device)
+    nested_coordinate_properties = self_test_nested_coordinate_properties(device)
+    prose_schedule_properties = self_test_prose_window_schedules(device)
     config = ExperimentConfig(d_model=48, heads=4, layers=2, memory=8)
 
     readout_apex = torch.zeros(2, 8, device=device, requires_grad=True)
@@ -5198,7 +5465,7 @@ def self_test(device: torch.device) -> None:
         cancellation_right_phase.grad,
     )
     if any(gradient is None for gradient in cancellation_gradients):
-        raise AssertionError("opposite-phasor law lost an input gradient")
+        raise AssertionError("opposite-phasor computation lost an input gradient")
     opposite_cancellation_gradient_max = max(
         float(gradient.abs().max())
         for gradient in cancellation_gradients
@@ -5311,16 +5578,20 @@ def self_test(device: torch.device) -> None:
             f"polar rotation changed radii by {lane_rotation_radius_error}"
         )
     if lane_rotation_value_error > 2e-5:
-        raise AssertionError(f"polar rotation law error {lane_rotation_value_error}")
+        raise AssertionError(
+            f"polar rotation identity error {lane_rotation_value_error}"
+        )
     if polar_addition_error > 2e-5:
-        raise AssertionError(f"polar addition law error {polar_addition_error}")
+        raise AssertionError(f"polar addition identity error {polar_addition_error}")
     if polar_signed_scale_error > 2e-5:
-        raise AssertionError(f"polar signed-scale law error {polar_signed_scale_error}")
+        raise AssertionError(
+            f"polar signed-scale identity error {polar_signed_scale_error}"
+        )
     if zero_rotate_phase_error != 0.0 or zero_scale_phase_error != 0.0:
         raise AssertionError("zero-radius state retained an observable phase")
     if unit_complex_modulus_error > 2e-6:
         raise AssertionError(
-            f"unit-complex modulus law error {unit_complex_modulus_error}"
+            f"unit-complex modulus identity error {unit_complex_modulus_error}"
         )
     if bounded_turn_modulus_error > 2e-6:
         raise AssertionError(
@@ -5643,7 +5914,7 @@ def self_test(device: torch.device) -> None:
     if not all(
         flag_probe[row, flag_name_to_index[name]] for row, name in required_flags
     ):
-        raise AssertionError("typed prose flag extraction violated a fixture law")
+        raise AssertionError("typed prose flag extraction violated a fixture invariant")
     real_codec = RealTiedTokenCodec(256, config.d_model).to(device)
     real_codec_parameters = trainable_parameter_count(real_codec)
     expected_real_codec_parameters = 256 * config.d_model
@@ -5826,7 +6097,7 @@ def self_test(device: torch.device) -> None:
     )
     if quadrant_cosine_error > 2e-6:
         raise AssertionError(
-            f"quadrant-bit cosine/Hamming law error {quadrant_cosine_error}"
+            f"quadrant-bit cosine/Hamming identity error {quadrant_cosine_error}"
         )
     split_quadrant_codec = QuadrantBitTokenCodec(
         256, 96, QuadrantBitTokenCodecSpec(layout=SplitReferencePhaseLayout())
@@ -5916,7 +6187,7 @@ def self_test(device: torch.device) -> None:
         (etf_typed_phase[..., 32:40] - expected_flag_phase).abs().max().detach()
     )
     if etf_flag_phase_error > 2e-6:
-        raise AssertionError(f"ETF flag phase law error {etf_flag_phase_error}")
+        raise AssertionError(f"ETF flag phase identity error {etf_flag_phase_error}")
     etf_reference_gauge_error = float(etf_typed_phase[..., 40:].abs().max().detach())
     if etf_reference_gauge_error != 0.0:
         raise AssertionError(
@@ -6062,7 +6333,7 @@ def self_test(device: torch.device) -> None:
     )
     if learned_gain_radius_error > 2e-6:
         raise AssertionError(
-            f"context radial gain law error {learned_gain_radius_error}"
+            f"context radial gain identity error {learned_gain_radius_error}"
         )
     learned_gain_phase_error = float(
         (
@@ -6437,8 +6708,8 @@ def self_test(device: torch.device) -> None:
                 "self_test": "passed",
                 "device": str(device),
                 "deterministic_runtime": deterministic_runtime_payload(),
-                **nested_coordinate_laws,
-                **prose_schedule_laws,
+                **nested_coordinate_properties,
+                **prose_schedule_properties,
                 "token_readout_apex_gradient_finite": True,
                 "projective_apex_gradient_finite": True,
                 "projective_apex_recovery_gradient_nonzero": True,
@@ -6961,22 +7232,24 @@ def run(
                 f"resolved {candidate_count}"
             )
         coordinate_contract: dict[str, object] | None = None
-        coordinate_law_preflight: dict[str, float | bool] | None = None
+        coordinate_property_preflight: dict[str, float | bool] | None = None
         if nested_context:
             coordinate_contract = verified_coordinate_contract_payload()
-            coordinate_law_preflight = self_test_nested_coordinate_laws(device)
+            coordinate_property_preflight = self_test_nested_coordinate_properties(
+                device
+            )
             progress.emit(
-                "coordinate_law_preflight",
+                "coordinate_property_preflight",
                 {
                     "contract": coordinate_contract,
                     "device": str(device),
                     "scope": {
-                        "kind": "synthetic_nested_coordinate_laws",
+                        "kind": "synthetic_nested_coordinate_properties",
                         "d_model": 96,
                         "heads": 4,
                         "layers": 2,
                     },
-                    "results": coordinate_law_preflight,
+                    "results": coordinate_property_preflight,
                 },
             )
         documents = load_prose_documents(
@@ -7133,9 +7406,9 @@ def run(
         attention_coordinate_plan: dict[str, object] | None = None
         rotary_plan: dict[str, object] | None = None
         provenance_parser: dict[str, object] | None = None
-        serialized_law_preflight: dict[str, object] | None = None
+        serialized_property_preflight: dict[str, object] | None = None
         if nested_context:
-            if coordinate_contract is None or coordinate_law_preflight is None:
+            if coordinate_contract is None or coordinate_property_preflight is None:
                 raise AssertionError("nested run omitted its contract preflight")
             coordinate_input_policy = {
                 "current_sequence_arrival": "visible_exact_window_local",
@@ -7195,15 +7468,15 @@ def run(
                     "byte_within_line": BYTE_LOCAL_MODULUS,
                 },
             }
-            serialized_law_preflight = {
+            serialized_property_preflight = {
                 "device": str(device),
                 "scope": {
-                    "kind": "synthetic_nested_coordinate_laws",
+                    "kind": "synthetic_nested_coordinate_properties",
                     "d_model": 96,
                     "heads": 4,
                     "layers": 2,
                 },
-                "results": coordinate_law_preflight,
+                "results": coordinate_property_preflight,
             }
         description = "phase_prose_transformer_results"
         payload = {
@@ -7219,7 +7492,7 @@ def run(
                 None if experiment_preset is None else dict(experiment_preset)
             ),
             "coordinate_contract": coordinate_contract,
-            "coordinate_law_preflight": serialized_law_preflight,
+            "coordinate_property_preflight": serialized_property_preflight,
             "coordinate_input_policy": coordinate_input_policy,
             "coordinate_schema_status": coordinate_schema_status,
             "attention_coordinate_plan": attention_coordinate_plan,

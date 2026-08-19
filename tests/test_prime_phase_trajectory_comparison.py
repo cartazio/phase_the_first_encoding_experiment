@@ -94,7 +94,7 @@ def _write_journal(
     mutate_start: tuple[str, object] | None = None,
     targets_seen_delta: int = 0,
     complete: bool = True,
-    ) -> Path:
+) -> Path:
     start = _start(byte_input)
     if mutate_start is not None:
         path, value = mutate_start
@@ -107,9 +107,7 @@ def _write_journal(
     measurements = [_measurement(step, loss) for step, loss in enumerate(losses, 1)]
     terminal_targets_seen = measurements[-1]["data/targets_seen"]
     assert isinstance(terminal_targets_seen, int)
-    measurements[-1]["data/targets_seen"] = (
-        terminal_targets_seen + targets_seen_delta
-    )
+    measurements[-1]["data/targets_seen"] = terminal_targets_seen + targets_seen_delta
     records: list[dict[str, object]] = [start, *measurements]
     if complete:
         checkpoint = directory / f"{label}.pt"
@@ -143,18 +141,16 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_admits_only_named_byte_input_difference_and_records_deltas(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
-            character = _write_journal(
-                directory, "character", "character", (4.5, 3.5)
-            )
-            shuffled = _write_journal(
-                directory, "shuffled", "shuffled", (4.8, 3.8)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
+            character = _write_journal(directory, "character", "character", (4.5, 3.5))
+            shuffled = _write_journal(directory, "shuffled", "shuffled", (4.8, 3.8))
 
             result = compare_byte_input_journals(
-                (("centered", centered), ("character", character), ("shuffled", shuffled)),
+                (
+                    ("centered", centered),
+                    ("character", character),
+                    ("shuffled", shuffled),
+                ),
                 baseline_label="centered",
             )
 
@@ -171,9 +167,7 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_rejects_projective_decoder_initialization_drift(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
             character = _write_journal(
                 directory,
                 "character",
@@ -196,9 +190,7 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_rejects_incomplete_journal(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
             character = _write_journal(
                 directory, "character", "character", (4.5, 3.5), complete=False
             )
@@ -212,9 +204,7 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_rejects_training_exposure_drift(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
             character = _write_journal(
                 directory,
                 "character",
@@ -232,12 +222,8 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_rejects_checkpoint_bytes_that_do_not_match_the_recorded_hash(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
-            character = _write_journal(
-                directory, "character", "character", (4.5, 3.5)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
+            character = _write_journal(directory, "character", "character", (4.5, 3.5))
             (directory / "character.pt").write_bytes(b"tampered")
 
             with self.assertRaisesRegex(
@@ -251,12 +237,8 @@ class PrimePhaseTrajectoryComparisonTests(unittest.TestCase):
     def test_writes_content_addressed_deterministic_source_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
-            centered = _write_journal(
-                directory, "centered", "centered", (5.0, 4.0)
-            )
-            character = _write_journal(
-                directory, "character", "character", (4.5, 3.5)
-            )
+            centered = _write_journal(directory, "centered", "centered", (5.0, 4.0))
+            character = _write_journal(directory, "character", "character", (4.5, 3.5))
             arms = (("centered", centered), ("character", character))
             result = compare_byte_input_journals(arms, baseline_label="centered")
             instant = datetime(2026, 8, 11, 14, 30, tzinfo=UTC)

@@ -42,18 +42,33 @@ def build_source_closure_manifest(
     source_root: Path,
     *,
     path_prefix: str = "",
+    extra_sources: tuple[tuple[Path, str], ...] = (),
 ) -> SourceClosureManifest:
     """Hash every Python source below ``source_root`` in canonical path order."""
     resolved_root = source_root.resolve(strict=True)
-    source_paths = tuple(sorted(resolved_root.rglob("*.py")))
-    if not source_paths:
+    labeled_sources = [
+        (
+            source_path,
+            f"{path_prefix.rstrip('/')}/{source_path.relative_to(resolved_root).as_posix()}".lstrip(
+                "/"
+            ),
+        )
+        for source_path in resolved_root.rglob("*.py")
+    ]
+    labeled_sources.extend(
+        (source_path.resolve(strict=True), label)
+        for source_path, label in extra_sources
+    )
+    labeled_sources.sort(key=lambda item: item[1])
+    if not labeled_sources:
         raise ValueError(f"source closure has no Python files: {resolved_root}")
+    labels = tuple(label for _, label in labeled_sources)
+    if len(set(labels)) != len(labels):
+        raise ValueError("source closure contains duplicate labeled paths")
 
     bindings: list[SourceFileBinding] = []
     aggregate = hashlib.sha3_256(b"phase-the-first/hierarchical-source-closure/v1\0")
-    for source_path in source_paths:
-        relative_path = source_path.relative_to(resolved_root).as_posix()
-        labeled_path = f"{path_prefix.rstrip('/')}/{relative_path}".lstrip("/")
+    for source_path, labeled_path in labeled_sources:
         encoded_path = labeled_path.encode("utf-8")
         content = source_path.read_bytes()
         content_digest = hashlib.sha3_256(content).digest()
@@ -68,7 +83,12 @@ def build_source_closure_manifest(
 
 
 def hierarchical_source_closure_manifest() -> SourceClosureManifest:
+    hierarchical_root = Path(__file__).resolve().parent
+    unit_complex_source = hierarchical_root.parent / "unit_complex_vector.py"
     return build_source_closure_manifest(
-        Path(__file__).resolve().parent,
+        hierarchical_root,
         path_prefix="phase_the_first/hierarchical",
+        extra_sources=(
+            (unit_complex_source, "phase_the_first/unit_complex_vector.py"),
+        ),
     )

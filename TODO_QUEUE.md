@@ -9,6 +9,166 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
+## 0. Thin local checkpoint trajectories — COMPLETE
+
+Carter explicitly reprioritized checkpoint-retention maintenance on 2026-08-16.
+For each logical run, retain the latest checkpoint at or below every power-of-ten
+training-step milestone plus the terminal checkpoint. When no terminal artifact
+exists, retain the highest numbered checkpoint as the interrupted run's final
+available state. Preserve standalone checkpoints without trajectory siblings.
+
+- [x] Inventory the current `.pt` population under `runs/` and `logs/`.
+- [x] Verify that no active process is writing repository checkpoints.
+- [x] Publish content-hashed manifest `6313a5aea726` before deletion.
+- [x] Delete only manifest-listed intermediate trajectory checkpoints.
+- [x] Reconcile retained and deleted counts and bytes after deletion.
+
+2026-08-16 completion: manifest `6313a5aea726` partitioned 1,060
+checkpoints across 35 logical trajectories. The manifest-driven pass rehashed
+and removed exactly 894 numbered intermediates totaling 206,047,811,288 bytes
+(191.90 GiB). It retained 166 checkpoints totaling 32,366,988,374 bytes
+(30.14 GiB), then rehashed every survivor. Completion receipt
+`5a9fa22a06b8` records the reconciled result. No directories, standalone
+checkpoints, Git objects, experiments, or processes were removed or changed.
+
+## 0a. Reproducible execution substrate — ACTIVE
+
+Carter reprioritized this applied-mathematics/CS instrument work ahead of new
+executions on 2026-08-16. Reproducibility is the result-admission boundary;
+software architecture is useful only insofar as it makes the science faster and
+more trustworthy. Historical APIs and checkpoint layouts need no compatibility.
+
+- [ ] Enforce capture of the executing checkout's current Git commit, ref state,
+      staged, unstaged, and untracked state across every active entrypoint;
+      GF257 v2 now passes this gate.
+- [ ] Enforce an explicit content-hashed causal source closure across every
+      active entrypoint; GF257 v2 now publishes and bundles its complete closure.
+- [ ] Migrate active formats to the explicit `evidence_snapshot` versus
+      `resume_checkpoint` type distinction; GF257 v2 uses the former.
+- [x] Make the local custom-Torch workflow hash-gated and non-building when the
+      admitted wheel/environment already matches.
+- [x] Migrate active execution from the custom Torch fork to official 2.15
+      nightlies at or after `2.15.0.dev20260818`, retaining the exact compiled
+      gradient regression as the semantic admission gate.
+- [x] Make repository verification non-mutating and cover active code, tests,
+      launchers, and scripts.
+- [x] Demonstrate same-input replay with an exact witness or a declared
+      numerical equivalence rule before admitting a new result.
+
+Dirty execution is admissible only when the complete relevant source closure,
+including untracked causal files, is preserved and hashed. A dirty-state digest
+alone is not reconstructive evidence. The GF257 exact vertical slice now passes;
+other active entrypoints receive no new execution until migrated or retired.
+
+2026-08-16 implementation state: the forward-only stdlib evidence package now
+captures full local `HEAD`, branch/detached state, exact NUL-delimited status
+including untracked paths, tracked binary-patch digest, explicit source closure,
+runtime/invocation identity, and checkpoint-publication Git/source identity. Its
+format type separates `evidence_snapshot` from `resume_checkpoint`. The shared
+artifact layer owns canonical JSON, content-addressed filenames, atomic writes,
+source snapshots, deterministic ZIPs, bounded safe reads, and inverse payload
+validation. Ruff, formatter, strict Pyright, and the focused witnesses pass.
+
+The custom-Torch verifier now has an `--admitted-local` path that performs no
+UV synchronization, build, installation, Torch import, or CUDA initialization.
+It binds the manifest, `pyproject.toml`, `uv.lock`, local wheel SHA-256/SHA3 and
+ZIP contents, installed `direct_url.json`, embedded Torch commit/version/CUDA,
+Triton version, and every installed file covered by the admitted wheel's
+`RECORD`. The 2026-08-16 witness passed for all 12,404 hashed entries
+(1,992,988,398 installed bytes); three synthetic identity/disagreement/drift
+tests pass. Its path-independent admission digest is `ba4c9511eccb`.
+The UV source checkout cache is not an admission dependency.
+
+On 2026-08-18, future active execution moved to the official PyTorch nightly
+range `>=2.15.0.dev20260818,<2.16.0.dev0` through an explicit CUDA 13.2 wheel
+index. The installed `2.15.0.dev20260818+cu132` wheel reports nightly Git
+`e0474491d782a73b73cf132f732a8513b3c9f49d`. The exact upstream
+noncontiguous-reshape Inductor regression checked all three eager/compiled
+gradients on the RTX 3060 with maximum absolute error `4.8828125e-4`. The old
+custom-wheel manifest and byte verifier remain unchanged for historical replay.
+
+GF257 v2 is the first complete vertical slice. Fresh result `55f8cdaab6ab`
+(execution `0f181bb8d231`) and linked replay `d22f5dae8f7f` (execution
+`f767277cad90`) each pass header, individual-source, deterministic-bundle,
+toolchain, and regeneration verification. Regeneration imports the reconstructed
+bundle source rather than today's checkout. The replay's parent is the complete
+original digest and its exact scientific identity is `29c6ab501cb0`; timings and
+execution identities are intentionally outside that identity.
+
+Repository verification is now one strict, non-grandfathered gate over `src/`,
+`experiments/`, `tests/`, and `scripts/`: Ruff lint, Ruff formatting, strict
+Pyright, and the complete pytest suite. The 2026-08-16 witness passed all four
+lanes with 219 tests in 41.98 seconds. A full Git witness taken before and after
+the run had unchanged status digest `d1bacee4ad5b` and tracked-patch digest
+`70df400298c4`; tests use external scratch/bytecode paths and do not mutate the
+checkout. All 54 previously unformatted Python files were formatted rather than
+encoded as permanent exceptions.
+
+## 0b. Unit-complex-vector phase-layer refactor — ACTIVE
+
+Carter reprioritized this refactor after the official Torch nightly migration
+on 2026-08-18. The persistent state is now selected: one globally unit-normalized
+vector in native complex Cartesian coordinates. Positive radial scale is
+discarded; global complex phase remains observable. This is the complex sphere
+`S^(2d-1)`, not the coordinatewise torus `(S^1)^d` and not the projective quotient
+`CP^(d-1)`. Layer arithmetic occurs in ambient `C^d`; any nonunitary map or
+residual sum returns to the sphere by an explicit global normalization.
+
+- [x] Verify the public TurboQuant mechanism against the paper abstract and
+      TurboVec explanation: normalize, shared random rotation, concentrated
+      Beta coordinate law, then independent scalar operations.
+- [x] Replace the withdrawn synthetic residual timing with the actual model-math
+      benchmark: one three-layer phase-coupled block stack, 18 complex
+      projections, Hermitian attention, phase coupling, radial/phase MLP,
+      residuals, final normalization/gauge, backward, clipping, and AdamW.
+      Native complex is `1.373x` paired-real in eager and `1.202x` in compiled
+      mean throughput across three fresh roots.
+- [x] Read and record the exact rotation construction. TurboQuant v1 samples a
+      dense real orthogonal matrix by iid-normal QR. TurboVec's historical dense
+      implementation used seeded ChaCha8 Gaussian entries, nonpivoted QR,
+      diagonal-sign correction, and f32 storage; current TurboVec instead uses
+      two permutation/sign/block-Hadamard rounds. The complex-sphere analogue
+      uses complex-Gaussian QR with diagonal-phase correction.
+- [x] Run code reachability. The cumulative hierarchical suite is live from
+      multiple language-model entrypoints; `polar_cone_and_angle` is a separate
+      live experiment. Therefore add the unit-vector path before migrating or
+      deleting either existing polar representation.
+- [ ] Split reusable state, geometry, linear, attention, MLP, norm, and block
+      machinery out of the 1,828-line `polar_cone_and_angle/run.py`; leave
+      corpus, training, checkpoint, and CLI mechanics in an experiment harness.
+- [x] Implement the native-complex unit-vector contract, positive-scale erasure,
+      CUDA device-side finite/nonzero assertion, shared fixed unitary rotation,
+      complex-linear retraction, and ambient residual-addition/retraction
+      properties. Compiled valid and zero probes passed on the RTX 3060; zero
+      terminates the disposable process with `cudaErrorAssert`.
+- [x] Add a distinct `unit_complex` attention/MLP/block transport to the live
+      hierarchical model without mutating the radius-carrying polar path. Each
+      layer applies its fixed shared unitary, Hermitian attention with optional
+      character-relative value rotation, and a complex gated MLP; both residual
+      sums globally renormalize. The decoder receives no magnitude channel.
+- [ ] Replace the mistakenly raw `ambient_complex` policy with a log-scaled
+      complex state `z = exp(s) u`, `||u||_2 = 1`. Implement stable max-factored
+      addition, linear maps, sigmoid logits/gates, value aggregation, residuals,
+      and a canonical zero at `s = -inf`; do not confuse this representation
+      with a log-normal distribution hypothesis.
+- [ ] Prove algebraic equivalence to ordinary complex arithmetic over a wide
+      safe range, plus finite behavior beyond raw `complex64` exponent range.
+      Exact cancellation must yield canonical zero in the log-scaled arm; the
+      unit arm must still device-fault if asked to normalize that zero.
+- [ ] Instrument the matched unit/log-scaled treatments at token entry,
+      post-attention, and post-MLP boundaries. Record log scale, sigmoid
+      saturation, invalid counts, loss/gradient statistics, and throughput.
+- [ ] Run the small matched unit-versus-log-scaled layer experiment with
+      identical mathematical operators, parameters, initialization, inputs,
+      training exposure, and decoder semantics.
+- [ ] Treat learned/derived output gain and separate scalar cross-write as later
+      extensions; the first persistent state remains unit norm.
+- [ ] Build a small matched layer experiment holding work, parameters, and
+      training exposure fixed; measure norm behavior, coordinate distribution,
+      information/gradient flow, loss, and throughput.
+- [ ] Keep the coprime/factor-order GPU bank-orbit microbenchmark separate and
+      run it only as a controlled systems follow-up after the layer map exists.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
@@ -22,13 +182,13 @@ only determine semantic class-run boundaries.
 - [x] Retract the misplaced data-library implementation non-destructively
       (`72e3bcd` reverts `445056f`).
 - [x] Implement the neutral transducer in the phase model-design library.
-- [x] Verify the model-owned library with the existing Unicode law tests.
+- [x] Verify the model-owned library with the existing Unicode property tests.
 - [x] Keep traversal, batching, persistence, caching, and model encoding outside
       the library transform.
 
 Non-goals: no grapheme vocabulary, no corpus re-encoding, no model-specific
 phase coordinates, no mandatory generated artifact, and no inherited `k=8`
-packet law.
+packet encoding.
 
 ## 2. Retire stale CP1252 code and launch paths — COMPLETE
 
@@ -44,13 +204,13 @@ packet law.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Recurrence and factorization tests — ACTIVE
+## 3. Recurrence and factorization tests — PENDING REPRODUCIBILITY GATE
 
 ### 3a. Shared-versus-unshared latent-carry calculator
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
-- [x] Match or explicitly separate train exposure, mutable state, and reuse law.
+- [x] Match or explicitly separate train exposure, mutable state, and parameter-sharing pattern.
 - [x] Train on the declared width range and evaluate unseen widths.
 - [x] Report in-range fit and out-of-range generalization separately.
 - [x] Add balanced local-exposure and transported/reused-cell controls.
@@ -73,11 +233,11 @@ packet law.
 
 - [x] Implement an exact CPU reference through length 256 before any CUDA work.
 - [x] Verify primitive-root, stage-factorization, exact inverse, and convolution
-      laws externally against direct definitions.
+      identities externally against direct definitions.
 - [x] Mirror the shared, transported, and stage-specific recurrence controls
       without importing floating-point error into the conclusion.
 - [ ] Run multiple fresh-root learned instances when learning is present.
-- [x] Keep graph-law evidence separate from item 5 hardware feasibility.
+- [x] Keep factorization-structure evidence separate from item 5 hardware feasibility.
 
 Current execution order is item 3 through Carter review, then item 4. The
 corrected item-4 instrument may be preserved in Git but must not be executed or
@@ -111,12 +271,12 @@ tuned while item 3 is active.
 
 ## 5. Minimal GF257 CUDA feasibility screen — PENDING
 
-- [ ] Inventory existing finite-field micro sources and verified laws.
+- [ ] Inventory existing finite-field micro sources and verified identities.
 - [ ] Implement or reuse GF257 shear, cubic shear, affine/cubic permutation,
       character materialization, and a fused block.
 - [ ] Compare matched wrapped FP32, paired-real/complex64, and comparable BF16
       paths.
-- [ ] Verify exact laws before benchmarking performance.
+- [ ] Verify exact identities before benchmarking performance.
 - [ ] Measure bytes moved, occupancy, launch count, achieved bandwidth, and
       end-to-end latency.
 - [ ] Kill production-kernel work unless the fused mechanism earns it.
@@ -126,9 +286,13 @@ tuned while item 3 is active.
 - [ ] Freeze corpus partitions, sampler stream, optimizer stream, parameter/state
       budget, and evaluation cadence.
 - [ ] Run baseline, identity carrier, affine carrier, keyed cubic carrier, and
-      support-matched destroyed-law control.
+      support-matched control with the group operation destroyed.
 - [ ] Measure BPB trajectory, throughput, memory, contribution RMS, character
       use, and OOD behavior.
+- [ ] Preserve exact prompt bytes, sampling configuration/root, and raw
+      completions; judge completion coherence alongside held-out BPB.
+- [ ] State the density denominator and include decoder, routing, and
+      representation-transfer costs in its resource budget.
 - [ ] Change one mechanism at a time and publish complete trajectories.
 - [ ] Promote only if the exact carrier earns its memory and compute.
 
@@ -157,6 +321,37 @@ tuned while item 3 is active.
 
 ## Execution log
 
+- 2026-08-18: Corrected “log normals” to Carter's intended log-scale
+  coefficient encoding, not a log-normal distribution hypothesis. Removed the
+  mistakenly raw ambient transport surface. Added canonical-zero log-scaled
+  complex vectors, max-factored stable addition, log-scale-preserving complex
+  linear maps, and overflow-free signed log-scaled sigmoid evaluation. Exact
+  cancellation yields `log_scale=-inf` with canonical first-basis direction;
+  the unit arm retains device-fault semantics for normalization of zero. The
+  unit-complex block now uses masked sigmoid rather than softmax attention.
+  Repository-wide Ruff lint/format, strict Pyright, and all 260 tests passed in
+  32.64 seconds with unchanged Git status and patch witnesses.
+
+- 2026-08-18: Added the native-complex unit-vector state and explicit
+  `unit_complex` hierarchical backbone. One global feature-axis norm is
+  persistent; positive scale is erased and global phase is retained. Compiled
+  CUDA normalization asserts finite/nonzero norms on device. The RTX 3060 valid
+  probe preserved unit norm and the disposable zero probe terminated with
+  `cudaErrorAssert`. Native-complex fixed-unitary, attention, rotated-value,
+  gated-MLP, two-residual, decoder, loss, and gradient properties pass. The
+  repository-wide non-mutating gate passed Ruff lint/format, strict Pyright, and
+  253 tests in 42.48 seconds.
+
+- 2026-08-18: Result `63c4775680ca` measured the actual three-layer
+  phase-coupled block under eager/compiled crossed with native-complex/paired-
+  real projection execution. Native/paired mean throughput was `1.373x` eager
+  and `1.202x` compiled across three fresh roots. The older synthetic residual
+  hashes `772f5f01ce75`, `ecd42146a70d`, and `a90f1ddbe75b` are preserved failed
+  diagnostics, not model-math measurements. Unit-complex normalization now uses
+  a compiled CUDA device-side finite/nonzero assertion. The valid RTX 3060 probe
+  preserved unit norm; the zero probe terminated its disposable process with
+  `cudaErrorAssert` and the declared invariant message.
+
 - 2026-08-15: Item 3c treatment specified before implementation. `GF(257)`
   uses primitive generator `3`, exact direct definitions, and an iterative
   radix-2 factorization through length 256. Exact field system identification
@@ -170,7 +365,9 @@ tuned while item 3 is active.
   agrees with the independent quadratic NTT at every radix-2 length through
   256; inverse, direct cyclic convolution, arbitrary-bank inverse, root order,
   identification exposure, and first-untouched-stage localization pass. This
-  is CPU graph-law work, not item-5 CUDA evidence. No 3c execution exists yet.
+  is CPU factorization-structure work, not item-5 CUDA evidence. Superseding v2
+  evidence and exact replay were published and verified on 2026-08-16 as part
+  of the reproducibility vertical slice (`55f8cdaab6ab`, `d22f5dae8f7f`).
 
 - 2026-08-15: Item 3b completed through Carter review from clean pushed commit
   `c4e1c55`. Three paired v2 replays of the motivating v1 roots and three fresh
@@ -184,7 +381,7 @@ tuned while item 3 is active.
   complex64 factorization sits near `1.9e-7`. Higher-precision training targets
   explain most paired v1-to-v2 improvement; training-loss selection separately
   protects new roots from fixed-rate Adam tail excursions. The supported claim
-  is reuse of one learned butterfly under an analytic twiddle/topology law, not
+  is reuse of one learned butterfly under an analytic twiddle/topology definition, not
   learned twiddles, topology, or a generic Fourier learner. Item 3c is next.
 
 - 2026-08-15: Item 3b v1 ran three fresh-root full instances from clean pushed
@@ -196,7 +393,7 @@ tuned while item 3 is active.
   DFT imposed a `~2.4e-5` length-256 oracle floor. Carter received the results
   and proposed repair before the plan changed. The v2 instrument now preserves
   training-loss-selected and final states/evaluations and uses a complex128
-  external DFT; 23 focused laws, Ruff, strict Pyright, CLI preflights, and v1
+  external DFT; 23 focused property tests, Ruff, strict Pyright, CLI preflights, and v1
   summarizer compatibility pass. This pre-execution entry is superseded by the
   completed v2 evidence above.
 
@@ -205,7 +402,7 @@ tuned while item 3 is active.
   experiment library owns split-root panels, training, accounting, and forward,
   inverse, Parseval, direct-convolution, and stagewise metrics. The thin runner
   writes start/checkpoint/result/source/bundle artifacts, and the independent
-  verifier recomputes checkpoint semantics. Exact laws through length 256 and
+  verifier recomputes checkpoint semantics. Exact identities through length 256 and
   the zero-gradient held-out-stage boundary pass 21 focused tests; the expanded
   calculator/Fourier verification set passes 40 tests. No learned Fourier run
   has started.
@@ -237,7 +434,7 @@ tuned while item 3 is active.
 - 2026-08-14: Ownership corrected again: tokenization is a model-design choice,
   not a corpus-data-library concern. The misplaced training-data commit was
   reverted as `72e3bcd`; the neutral transducer now lives in the phase monolib
-  and passes six focused Unicode law tests.
+  and passes six focused Unicode property tests.
 - 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
   not an architecture requirement.
 - 2026-08-14: Item 2 started. The model-side semantic-coordinate adapter now
@@ -281,7 +478,7 @@ tuned while item 3 is active.
   teacher class, nuisance atoms, and eight separate illegal-signature
   sentinels. Illegal atoms fail before execution. The full-width OS-CSPRNG root
   is `c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
-  Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence law tests
+  Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence property tests
   pass. Controllers and recovery measurements have not run.
 - 2026-08-14: Item 4 common evaluation substrate added. Initial states, depths,
   and target noise use independent named SHA3-derived streams; enabling noise
@@ -289,13 +486,13 @@ tuned while item 3 is active.
   credit one declared rotated-basis alias, but penalize redundant aliases and
   illegal sentinels. Ruff, strict Pyright, and 10 focused tests pass. No
   controller result exists yet.
-- 2026-08-14: RNG execution law corrected. New executions elect fresh named
+- 2026-08-14: RNG initialization procedure corrected. New executions elect fresh named
   256-bit roots from OS CSPRNG entropy and log roots plus provenance. Training
   and initialization are separated from evaluation, diagnostics, proposals,
   and other uses. The Fourier comparison runner no longer contains a default
   root; it elects distinct training/evaluation roots on each launch and writes
   them to a durable start record before training. Historical result
-  `c022b85ecc98` remains unchanged under its actual single-root law. RNG library
+  `c022b85ecc98` remains unchanged under its actual single-root execution. RNG library
   and affected experiment gates: Ruff clean, Pyright zero, 26 tests passed.
 - 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
   Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
@@ -322,7 +519,7 @@ tuned while item 3 is active.
   endpoint task; dense typed and MLP allocations are exactly 128 scalars. Ruff
   and strict Pyright pass; 24 focused tests pass. The alternate paired-real/view
   control and clean-commit runner remain; no recovery measurement exists yet.
-- 2026-08-14: Item 4 matched controls complete at the implementation/law-test
+- 2026-08-14: Item 4 matched controls complete at the implementation/property-test
   level. The physical typed execution is paired-real; its same-budget
   native-complex parameter view matches forward and VJP bitwise and one SGD
   update within `1e-19` absolute / `2e-16` relative tolerance. The observed
@@ -360,7 +557,7 @@ tuned while item 3 is active.
   Typed recovery remained at five of six (`F1=0.8333`)
   but its repaired evidence stayed finite and used 83 probes. The final six
   events repeatedly proposed replacements for a correct family after rejection
-  while an incorrect family survived. Add and law-test post-rejection family
+  while an incorrect family survived. Add and property-test post-rejection family
   cooldown before a third exploratory calibration; confirmation and sample
   efficiency remain pending.
 - 2026-08-14: Item 4 typed-family starvation repair implemented. A failed
@@ -379,8 +576,8 @@ tuned while item 3 is active.
   probes are candidate blocks, not 440 per-example birth VJPs, and 72 deletion
   interventions are currently omitted. No further typed tuning is admitted
   from this seed without a separately declared mechanistic hypothesis.
-- 2026-08-14: Carter rejected the five-event cooldown as scheduling
-  choreography without a model or evidence law. Calibration three used fresh
+- 2026-08-14: Carter rejected the five-event cooldown as proposal ordering
+  choreography without a model or evidence model. Calibration three used fresh
   roots rather than replaying the instances that motivated the change, so its
   three-of-six outcome is not a causal comparison with prior five-of-six runs.
   Remove the cooldown code and preserve its bundled execution. Every future

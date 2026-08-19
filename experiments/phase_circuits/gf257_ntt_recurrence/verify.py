@@ -1,232 +1,509 @@
-"""Independently regenerate and verify one GF(257) NTT recurrence artifact."""
+"""Verify GF(257) v2 evidence and replay its bundled exact implementation."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import zipfile
+import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from typing import cast
 
-import torch
-
-from phase_the_first.gf257_ntt_experiment import (
-    config_from_json_value,
-    derive_seed,
-    evaluate_gf257_ntt,
-    train_gf257_ntt,
+from phase_the_first.evidence import (
+    CheckpointHeader,
+    SourceClosure,
+    atomic_write,
+    canonical_json_bytes,
+    read_bundle,
+    require_content_addressed_name,
+    sha3_bytes,
+)
+from phase_the_first.toolchains import (
+    admit_local_patched_torch,
+    validate_patched_torch_admission,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
-ROOT_NAMES = (
-    "prefix_initialization",
-    "balanced_initialization",
-    "training_panels",
-    "evaluation_panels",
-)
-SOURCE_PATHS = (
-    Path(__file__).resolve().with_name("run.py"),
-    Path(__file__).resolve(),
-    Path(__file__).resolve().with_name("README.md"),
-    ROOT / "src/phase_the_first/gf257_ntt.py",
-    ROOT / "src/phase_the_first/gf257_ntt_experiment.py",
-    ROOT / "src/phase_the_first/randomness.py",
-    ROOT / "tests/test_gf257_ntt.py",
-    ROOT / "tests/test_gf257_ntt_experiment.py",
-)
+START_FORMAT = "gf257_ntt_recurrence_start.v2"
+RESULT_FORMAT = "gf257_ntt_recurrence_result.v2"
+ARTIFACT_VERSION = 2
+MAXIMUM_BUNDLE_MEMBERS = 128
+MAXIMUM_BUNDLE_BYTES = 64 * 1024 * 1024
+REPLAY_MODULE_PATHS = {
+    "phase_the_first.gf257_ntt": "src/phase_the_first/gf257_ntt.py",
+    "phase_the_first.gf257_ntt_experiment": (
+        "src/phase_the_first/gf257_ntt_experiment.py"
+    ),
+    "phase_the_first.randomness": "src/phase_the_first/randomness.py",
+}
 
 
-def sha3_bytes(payload: bytes) -> str:
-    return hashlib.sha3_256(payload).hexdigest()
-
-
-def sha3_file(path: Path) -> str:
-    digest = hashlib.sha3_256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(1024 * 1024):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def require_content_name(path: Path, digest: str) -> None:
-    if not path.name.endswith(f"_{digest[:12]}{path.suffix}"):
-        raise ValueError(f"content hash in artifact name differs: {path.name}")
-
-
-def json_object(payload: bytes, *, label: str) -> dict[str, object]:
+def _json_object(payload: bytes, *, label: str) -> dict[str, object]:
     value = cast(object, json.loads(payload))
     if not isinstance(value, dict):
         raise TypeError(f"{label} must be a JSON object")
     return cast(dict[str, object], value)
 
 
-def derived_seeds(config: object) -> dict[str, object]:
-    parsed = config_from_json_value(config)
-    return {
-        "prefix_initialization": parsed.prefix_initialization_seed,
-        "balanced_initialization": parsed.balanced_initialization_seed,
-        "training_panels": {
-            str(length): derive_seed(
-                parsed.training_root_seed_hex,
-                f"local-identification/length-{length}",
-            )
-            for length in parsed.training_lengths
-        },
-        "evaluation_left_panels": {
-            str(length): derive_seed(
-                parsed.evaluation_root_seed_hex,
-                f"left-operands/length-{length}",
-            )
-            for length in parsed.evaluation_lengths
-        },
-        "evaluation_right_panels": {
-            str(length): derive_seed(
-                parsed.evaluation_root_seed_hex,
-                f"right-operands/length-{length}",
-            )
-            for length in parsed.evaluation_lengths
-        },
-    }
-
-
 def _normalized(value: object) -> object:
-    return cast(object, json.loads(json.dumps(value, sort_keys=True)))
+    return cast(object, json.loads(json.dumps(value, allow_nan=False, sort_keys=True)))
 
 
-def _source_snapshot_name(source: Path, names: set[str], digest: str) -> str:
-    relative = source.relative_to(ROOT).with_suffix("").as_posix().replace("/", "_")
-    prefix = f"gf257_ntt_source_{relative}_v1_"
-    matches = [
-        name
-        for name in names
-        if name.startswith(prefix) and name.endswith(f"_{digest[:12]}{source.suffix}")
-    ]
-    if len(matches) != 1:
-        raise ValueError(f"bundle source member differs for {source.relative_to(ROOT)}")
-    return matches[0]
+def _required_string(record: dict[str, object], key: str, *, label: str) -> str:
+    value = record.get(key)
+    if not isinstance(value, str) or not value:
+        raise TypeError(f"{label}.{key} must be a nonempty string")
+    return value
 
 
-def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
-    torch.set_num_threads(1)
-    torch.use_deterministic_algorithms(True)
-    result_path = result_path.resolve()
-    bundle_path = bundle_path.resolve()
-    result_payload = result_path.read_bytes()
-    result_digest = sha3_bytes(result_payload)
-    bundle_digest = sha3_file(bundle_path)
-    require_content_name(result_path, result_digest)
-    require_content_name(bundle_path, bundle_digest)
-    result = json_object(result_payload, label="result")
-    if result.get("format") != "gf257_ntt_recurrence_result.v1":
-        raise ValueError("GF257 result format differs")
-    if result.get("status") != "complete":
-        raise ValueError("GF257 result lifecycle is incomplete")
-    config_value = result.get("experiment_config")
-    config = config_from_json_value(config_value)
-    expected_roots = {
-        "prefix_initialization": config.prefix_initialization_root_seed_hex,
-        "balanced_initialization": config.balanced_initialization_root_seed_hex,
-        "training_panels": config.training_root_seed_hex,
-        "evaluation_panels": config.evaluation_root_seed_hex,
+def _admission_digest(record: dict[str, object]) -> str:
+    validated = validate_patched_torch_admission(record)
+    digest = validated.get("admission_identity_sha3_256")
+    if not isinstance(digest, str):
+        raise TypeError("patched-Torch admission digest must be a string")
+    return digest
+
+
+def _scientific_identity(result: dict[str, object]) -> dict[str, object]:
+    training_value = result.get("training")
+    if not isinstance(training_value, dict):
+        raise TypeError("GF257 training record must be a JSON object")
+    training = cast(dict[str, object], training_value)
+    toolchain_value = result.get("toolchain_admission")
+    if not isinstance(toolchain_value, dict):
+        raise TypeError("GF257 toolchain admission must be a JSON object")
+    toolchain = validate_patched_torch_admission(
+        cast(dict[str, object], toolchain_value)
+    )
+    return {
+        "experiment_config": result.get("experiment_config"),
+        "treatment": result.get("treatment"),
+        "seed_roots": result.get("seed_roots"),
+        "derived_seeds": result.get("derived_seeds"),
+        "runtime_policy": result.get("runtime_policy"),
+        "toolchain_admission_sha3_256": _admission_digest(toolchain),
+        "observation_counts": training.get("observation_counts"),
+        "evaluation": result.get("evaluation"),
     }
-    if result.get("seed_roots") != expected_roots:
-        raise ValueError("GF257 result roots differ from its config")
-    if result.get("derived_seeds") != derived_seeds(config_value):
-        raise ValueError("GF257 derived seeds differ")
 
-    source_hash_value = result.get("source_hashes")
-    if not isinstance(source_hash_value, dict):
-        raise TypeError("GF257 source_hashes must be an object")
-    source_hashes = cast(dict[str, object], source_hash_value)
-    expected_source_keys = {
-        source.relative_to(ROOT).as_posix() for source in SOURCE_PATHS
+
+def _verify_expected_replay(
+    replay: dict[str, object], original_path: Path
+) -> dict[str, object]:
+    original_path = original_path.resolve(strict=True)
+    original_payload = original_path.read_bytes()
+    require_content_addressed_name(original_path, original_payload)
+    original_digest = sha3_bytes(original_payload)
+    if replay.get("replay_parent_artifact_sha3_256") != original_digest:
+        raise ValueError("GF257 replay parent does not identify expected original")
+    original = _json_object(original_payload, label="original result")
+    if original.get("format") != RESULT_FORMAT or original.get("status") != "complete":
+        raise ValueError("GF257 expected original format or lifecycle differs")
+    original_identity = _scientific_identity(original)
+    replay_identity = _scientific_identity(replay)
+    if replay_identity != original_identity:
+        raise ValueError("GF257 same-input replay scientific payload differs")
+    identity_digest = sha3_bytes(canonical_json_bytes(replay_identity))
+    return {
+        "status": "exact match",
+        "original_result_sha3_256": original_digest,
+        "scientific_identity_sha3_256": identity_digest,
     }
-    if set(source_hashes) != expected_source_keys:
-        raise ValueError("GF257 source set differs")
-    for source in SOURCE_PATHS:
-        relative = source.relative_to(ROOT).as_posix()
-        if source_hashes[relative] != sha3_file(source):
-            raise ValueError(f"current GF257 source digest differs: {relative}")
 
+
+def _source_closure_from_header(
+    result: dict[str, object],
+) -> tuple[CheckpointHeader, SourceClosure]:
+    header = CheckpointHeader.from_payload(result.get("checkpoint_header"))
+    if header.format_id != RESULT_FORMAT:
+        raise ValueError("GF257 checkpoint format ID differs")
+    if header.format_version != ARTIFACT_VERSION:
+        raise ValueError("GF257 checkpoint format version differs")
+    if header.checkpoint_kind != "evidence_snapshot":
+        raise ValueError("GF257 result must be an evidence snapshot")
+    if not header.git_unchanged_during_execution:
+        raise ValueError("GF257 Git checkout changed during execution")
+    if not header.source_unchanged_during_execution:
+        raise ValueError("GF257 causal source changed during execution")
+    parent = result.get("replay_parent_artifact_sha3_256")
+    if parent != header.parent_checkpoint_sha3_256:
+        raise ValueError("GF257 replay parent differs from checkpoint header")
+    return header, header.publication_source_closure
+
+
+def _verify_start(
+    result_path: Path,
+    result: dict[str, object],
+    members: dict[str, bytes],
+    header: CheckpointHeader,
+) -> tuple[Path, bytes, dict[str, object]]:
     start_value = result.get("start_record")
     if not isinstance(start_value, dict):
-        raise TypeError("GF257 start_record must be an object")
+        raise TypeError("GF257 start_record must be a JSON object")
     start_record = cast(dict[str, object], start_value)
-    start_name = start_record.get("filename")
-    start_digest = start_record.get("sha3_256")
-    if not isinstance(start_name, str) or not isinstance(start_digest, str):
-        raise TypeError("GF257 start record identity is malformed")
+    start_name = _required_string(start_record, "filename", label="start_record")
+    if Path(start_name).name != start_name:
+        raise ValueError("GF257 start_record filename must be a basename")
+    start_digest = _required_string(start_record, "sha3_256", label="start_record")
     start_path = result_path.with_name(start_name)
     start_payload = start_path.read_bytes()
+    require_content_addressed_name(start_path, start_payload)
     if sha3_bytes(start_payload) != start_digest:
         raise ValueError("GF257 start record digest differs")
-    require_content_name(start_path, start_digest)
-    start = json_object(start_payload, label="start record")
-    if start.get("format") != "gf257_ntt_recurrence_start.v1":
-        raise ValueError("GF257 start format differs")
+    archive_name = f"artifacts/{start_name}"
+    if members.get(archive_name) != start_payload:
+        raise ValueError("bundled GF257 start record differs")
+    start = _json_object(start_payload, label="start record")
+    if start.get("format") != START_FORMAT or start.get("status") != "started":
+        raise ValueError("GF257 start lifecycle differs")
     for field in (
         "author",
         "experiment_config",
         "seed_roots",
         "seed_provenance",
         "derived_seeds",
-        "git_commit",
-        "source_hashes",
+        "toolchain_admission",
+        "runtime_policy",
+        "replay_parent_artifact_sha3_256",
     ):
         if start.get(field) != result.get(field):
             raise ValueError(f"GF257 start/result mismatch for {field}")
+    if start.get("execution") != header.execution.payload():
+        raise ValueError("GF257 start execution differs from checkpoint header")
+    return start_path, start_payload, start
 
-    outcome = train_gf257_ntt(config)
-    regenerated_evaluation = _normalized(evaluate_gf257_ntt(outcome, config))
-    if result.get("evaluation") != regenerated_evaluation:
-        raise ValueError("GF257 regenerated evaluation differs")
+
+def _verify_sources(
+    result_path: Path,
+    result: dict[str, object],
+    members: dict[str, bytes],
+    closure: SourceClosure,
+) -> dict[str, bytes]:
+    snapshots_value = result.get("source_snapshots")
+    if not isinstance(snapshots_value, list):
+        raise TypeError("GF257 source_snapshots must be a JSON array")
+    snapshot_by_path: dict[str, dict[str, object]] = {}
+    for index, item in enumerate(cast(list[object], snapshots_value)):
+        if not isinstance(item, dict):
+            raise TypeError(f"GF257 source snapshot {index} must be an object")
+        snapshot = cast(dict[str, object], item)
+        repository_path = _required_string(
+            snapshot,
+            "repository_path",
+            label=f"source_snapshots[{index}]",
+        )
+        if repository_path in snapshot_by_path:
+            raise ValueError(f"duplicate GF257 source snapshot: {repository_path}")
+        snapshot_by_path[repository_path] = snapshot
+    expected_paths = {binding.path for binding in closure.files}
+    if set(snapshot_by_path) != expected_paths:
+        raise ValueError("GF257 source snapshot set differs from source closure")
+
+    source_payloads: dict[str, bytes] = {}
+    for binding in closure.files:
+        snapshot = snapshot_by_path[binding.path]
+        filename = _required_string(
+            snapshot, "artifact_filename", label=f"snapshot {binding.path}"
+        )
+        if Path(filename).name != filename:
+            raise ValueError("GF257 source artifact filename must be a basename")
+        if snapshot.get("sha3_256") != binding.sha3_256:
+            raise ValueError(f"GF257 source snapshot digest differs: {binding.path}")
+        if snapshot.get("size_bytes") != binding.size_bytes:
+            raise ValueError(f"GF257 source snapshot size differs: {binding.path}")
+        individual_path = result_path.with_name(filename)
+        individual_payload = individual_path.read_bytes()
+        require_content_addressed_name(individual_path, individual_payload)
+        if (
+            len(individual_payload) != binding.size_bytes
+            or sha3_bytes(individual_payload) != binding.sha3_256
+        ):
+            raise ValueError(f"individual GF257 source differs: {binding.path}")
+        archive_name = f"source/{binding.path}"
+        if members.get(archive_name) != individual_payload:
+            raise ValueError(f"bundled GF257 source differs: {binding.path}")
+        source_payloads[binding.path] = individual_payload
+    return source_payloads
+
+
+def _write_replay_tree(source_root: Path, source_payloads: dict[str, bytes]) -> None:
+    for relative, payload in source_payloads.items():
+        target = (source_root / Path(relative)).resolve()
+        if not target.is_relative_to(source_root):
+            raise ValueError(f"GF257 replay source path escapes root: {relative}")
+        atomic_write(target, payload)
+
+
+def _run_bundled_regeneration(
+    result_path: Path,
+    source_payloads: dict[str, bytes],
+    *,
+    scratch_parent: Path,
+) -> dict[str, object]:
+    scratch_parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="gf257_v2_replay_", dir=scratch_parent
+    ) as temporary_name:
+        source_root = Path(temporary_name) / "source"
+        source_root.mkdir()
+        _write_replay_tree(source_root, source_payloads)
+        worker = (
+            source_root / "experiments/phase_circuits/gf257_ntt_recurrence/verify.py"
+        )
+        environment = os.environ.copy()
+        environment["PYTHONPATH"] = str(source_root / "src")
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        completed = subprocess.run(
+            (
+                sys.executable,
+                "-P",
+                "-B",
+                str(worker),
+                "--regenerate-only",
+                str(result_path),
+                "--source-root",
+                str(source_root),
+            ),
+            cwd=source_root,
+            env=environment,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10 * 60,
+        )
+        if completed.returncode != 0:
+            raise RuntimeError(
+                "bundled GF257 regeneration failed "
+                f"with exit code {completed.returncode}: {completed.stderr.strip()}"
+            )
+        return _json_object(
+            completed.stdout.encode("utf-8"), label="bundled regeneration"
+        )
+
+
+def _verify_regeneration(
+    result: dict[str, object],
+    regenerated: dict[str, object],
+    toolchain: dict[str, object],
+) -> None:
+    if regenerated.get("evaluation") != result.get("evaluation"):
+        raise ValueError("GF257 bundled regenerated evaluation differs")
     training_value = result.get("training")
     if not isinstance(training_value, dict):
-        raise TypeError("GF257 training record must be an object")
+        raise TypeError("GF257 training record must be a JSON object")
     training = cast(dict[str, object], training_value)
-    if training.get("observation_counts") != _normalized(outcome.observation_counts):
-        raise ValueError("GF257 observation counts differ")
+    if regenerated.get("observation_counts") != training.get("observation_counts"):
+        raise ValueError("GF257 bundled observation counts differ")
+    if regenerated.get("derived_seeds") != result.get("derived_seeds"):
+        raise ValueError("GF257 bundled derived seeds differ")
+    if regenerated.get("runtime_policy") != result.get("runtime_policy"):
+        raise ValueError("GF257 bundled runtime policy differs")
+    if regenerated.get("loaded_sources") != REPLAY_MODULE_PATHS:
+        raise ValueError("GF257 regeneration did not load the bundled modules")
+    identity_value = toolchain.get("admission_identity")
+    if not isinstance(identity_value, dict):
+        raise TypeError("patched-Torch admission identity must be an object")
+    identity = cast(dict[str, object], identity_value)
+    if regenerated.get("torch_version") != identity.get("torch_version"):
+        raise ValueError("GF257 replay Torch version differs from admission")
+    if regenerated.get("torch_git_commit") != identity.get("git_commit"):
+        raise ValueError("GF257 replay Torch commit differs from admission")
 
-    with zipfile.ZipFile(bundle_path, "r") as archive:
-        bad_member = archive.testzip()
-        if bad_member is not None:
-            raise ValueError(f"GF257 bundle CRC failure: {bad_member}")
-        names = set(archive.namelist())
-        if archive.read(result_path.name) != result_payload:
-            raise ValueError("bundled GF257 result differs")
-        if archive.read(start_name) != start_payload:
-            raise ValueError("bundled GF257 start record differs")
-        for source in SOURCE_PATHS:
-            relative = source.relative_to(ROOT).as_posix()
-            digest = cast(str, source_hashes[relative])
-            snapshot_name = _source_snapshot_name(source, names, digest)
-            payload = archive.read(snapshot_name)
-            if sha3_bytes(payload) != digest:
-                raise ValueError(f"bundled GF257 source differs: {relative}")
-        if len(names) != len(SOURCE_PATHS) + 2:
-            raise ValueError("GF257 bundle member count differs")
 
+def verify(
+    result_path: Path,
+    bundle_path: Path,
+    *,
+    toolchain_root: Path,
+    expected_replay_of: Path | None = None,
+) -> dict[str, object]:
+    result_path = result_path.resolve(strict=True)
+    bundle_path = bundle_path.resolve(strict=True)
+    result_payload = result_path.read_bytes()
+    require_content_addressed_name(result_path, result_payload)
+    result = _json_object(result_payload, label="result")
+    if result.get("format") != RESULT_FORMAT or result.get("status") != "complete":
+        raise ValueError("GF257 result format or lifecycle differs")
+    header, closure = _source_closure_from_header(result)
+
+    members = read_bundle(
+        bundle_path,
+        maximum_members=MAXIMUM_BUNDLE_MEMBERS,
+        maximum_total_uncompressed_bytes=MAXIMUM_BUNDLE_BYTES,
+    )
+    result_archive_name = f"artifacts/{result_path.name}"
+    if members.get(result_archive_name) != result_payload:
+        raise ValueError("bundled GF257 result differs")
+    _start_path, _start_payload, _start = _verify_start(
+        result_path, result, members, header
+    )
+    source_payloads = _verify_sources(result_path, result, members, closure)
+    expected_members = {
+        result_archive_name,
+        f"artifacts/{cast(dict[str, object], result['start_record'])['filename']}",
+        *(f"source/{binding.path}" for binding in closure.files),
+    }
+    if set(members) != expected_members:
+        raise ValueError("GF257 bundle member set differs")
+
+    recorded_toolchain_value = result.get("toolchain_admission")
+    if not isinstance(recorded_toolchain_value, dict):
+        raise TypeError("GF257 toolchain admission must be a JSON object")
+    recorded_toolchain = validate_patched_torch_admission(
+        cast(dict[str, object], recorded_toolchain_value)
+    )
+    current_toolchain = admit_local_patched_torch(toolchain_root)
+    if _admission_digest(current_toolchain) != _admission_digest(recorded_toolchain):
+        raise ValueError("current patched-Torch admission differs from GF257 result")
+
+    regenerated = _run_bundled_regeneration(
+        result_path,
+        source_payloads,
+        scratch_parent=toolchain_root / ".local-artifacts" / "verification-tmp",
+    )
+    _verify_regeneration(result, regenerated, recorded_toolchain)
+    replay_comparison = (
+        None
+        if expected_replay_of is None
+        else _verify_expected_replay(result, expected_replay_of)
+    )
     return {
         "status": "verified",
-        "result_sha3_256": result_digest,
-        "bundle_sha3_256": bundle_digest,
-        "bundle_members": len(SOURCE_PATHS) + 2,
+        "result_sha3_256": sha3_bytes(result_payload),
+        "bundle_sha3_256": sha3_bytes(bundle_path.read_bytes()),
+        "bundle_members": len(members),
+        "execution_id": header.execution.execution_id,
+        "execution_git_head": header.execution.git.head_commit,
+        "execution_git_clean": header.execution.git.clean,
+        "toolchain_admission_sha3_256": _admission_digest(recorded_toolchain),
         "regenerated_evaluation": "exact match",
+        "regeneration_source": "verified bundled source closure",
         "start_result_identity": "passed",
+        "same_input_replay": replay_comparison,
+    }
+
+
+def _regenerate_only(result_path: Path, source_root: Path) -> dict[str, object]:
+    import torch
+
+    import phase_the_first.gf257_ntt as ntt_module
+    import phase_the_first.gf257_ntt_experiment as experiment_module
+    import phase_the_first.randomness as randomness_module
+    from phase_the_first.gf257_ntt_experiment import (
+        config_from_json_value,
+        derive_seed,
+        evaluate_gf257_ntt,
+        train_gf257_ntt,
+    )
+
+    source_root = source_root.resolve(strict=True)
+    loaded_modules = {
+        "phase_the_first.gf257_ntt": ntt_module,
+        "phase_the_first.gf257_ntt_experiment": experiment_module,
+        "phase_the_first.randomness": randomness_module,
+    }
+    loaded_sources: dict[str, str] = {}
+    for name, module in loaded_modules.items():
+        module_file_value = module.__file__
+        if module_file_value is None:
+            raise RuntimeError(f"GF257 replay module has no source path: {name}")
+        module_file = Path(module_file_value).resolve(strict=True)
+        try:
+            relative = module_file.relative_to(source_root).as_posix()
+        except ValueError as error:
+            raise RuntimeError(
+                f"GF257 replay loaded non-bundled module: {name}"
+            ) from error
+        if relative != REPLAY_MODULE_PATHS[name]:
+            raise RuntimeError(f"GF257 replay module path differs: {name}")
+        loaded_sources[name] = relative
+
+    result = _json_object(result_path.read_bytes(), label="replay result")
+    config = config_from_json_value(result.get("experiment_config"))
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
+    outcome = train_gf257_ntt(config)
+    evaluation = _normalized(evaluate_gf257_ntt(outcome, config))
+    derived_seeds: dict[str, object] = {
+        "prefix_initialization": config.prefix_initialization_seed,
+        "balanced_initialization": config.balanced_initialization_seed,
+        "training_panels": {
+            str(length): derive_seed(
+                config.training_root_seed_hex,
+                f"local-identification/length-{length}",
+            )
+            for length in config.training_lengths
+        },
+        "evaluation_left_panels": {
+            str(length): derive_seed(
+                config.evaluation_root_seed_hex,
+                f"left-operands/length-{length}",
+            )
+            for length in config.evaluation_lengths
+        },
+        "evaluation_right_panels": {
+            str(length): derive_seed(
+                config.evaluation_root_seed_hex,
+                f"right-operands/length-{length}",
+            )
+            for length in config.evaluation_lengths
+        },
+    }
+    return {
+        "evaluation": evaluation,
+        "observation_counts": _normalized(outcome.observation_counts),
+        "derived_seeds": derived_seeds,
+        "loaded_sources": loaded_sources,
+        "runtime_policy": {
+            "device": "cpu",
+            "torch_intraop_threads": torch.get_num_threads(),
+            "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        },
+        "torch_version": torch.__version__,
+        "torch_git_commit": torch.version.git_version,
     }
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("result", type=Path)
-    parser.add_argument("bundle", type=Path)
+    parser.add_argument("result", nargs="?", type=Path)
+    parser.add_argument("bundle", nargs="?", type=Path)
+    parser.add_argument("--toolchain-root", type=Path, default=ROOT)
+    parser.add_argument("--expected-replay-of", type=Path)
+    parser.add_argument("--regenerate-only", type=Path)
+    parser.add_argument("--source-root", type=Path)
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    report = verify(cast(Path, args.result), cast(Path, args.bundle))
+    regenerate_path = cast(Path | None, args.regenerate_only)
+    source_root = cast(Path | None, args.source_root)
+    if regenerate_path is not None:
+        if source_root is None:
+            raise ValueError("--regenerate-only requires --source-root")
+        print(
+            json.dumps(
+                _regenerate_only(regenerate_path.resolve(strict=True), source_root),
+                allow_nan=False,
+                sort_keys=True,
+            )
+        )
+        return
+    result_path = cast(Path | None, args.result)
+    bundle_path = cast(Path | None, args.bundle)
+    if result_path is None or bundle_path is None:
+        raise ValueError("verification requires RESULT.json and BUNDLE.zip")
+    if source_root is not None:
+        raise ValueError("--source-root is only valid with --regenerate-only")
+    report = verify(
+        result_path,
+        bundle_path,
+        toolchain_root=cast(Path, args.toolchain_root),
+        expected_replay_of=cast(Path | None, args.expected_replay_of),
+    )
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

@@ -208,9 +208,7 @@ def load_admitted_journal(label: str, path: Path) -> AdmittedJournal:
             f"{label}: expected exactly one terminal checkpoint event"
         )
     checkpoint = checkpoints[0]
-    checkpoint_hash = _required_string(
-        checkpoint, "sha3_256", f"{label}.checkpoint"
-    )
+    checkpoint_hash = _required_string(checkpoint, "sha3_256", f"{label}.checkpoint")
     complete_hash = _required_string(
         complete, "checkpoint_sha3_256", f"{label}.complete"
     )
@@ -316,8 +314,7 @@ def _validate_matched_panel(journals: Sequence[AdmittedJournal]) -> str:
             for field in _MATCHED_MEASUREMENT_FIELDS:
                 if measurement.get(field) != baseline_measurement.get(field):
                     raise JournalAdmissionError(
-                        f"{journal.label}: schedule mismatch at step {step} "
-                        f"for {field}"
+                        f"{journal.label}: schedule mismatch at step {step} for {field}"
                     )
     if not baseline_validation_steps:
         raise JournalAdmissionError("journals contain no complete validation points")
@@ -331,18 +328,14 @@ def _arm_provenance(journal: AdmittedJournal) -> dict[str, object]:
         f"{journal.label}.input_byte_codebook",
     )
     return {
-        "byte_input": _required_string(
-            start, "byte_input", f"{journal.label}.start"
-        ),
+        "byte_input": _required_string(start, "byte_input", f"{journal.label}.start"),
         "checkpoint_path": str(journal.checkpoint_path),
         "checkpoint_sha3_256": _required_string(
             journal.terminal_checkpoint,
             "sha3_256",
             f"{journal.label}.checkpoint",
         ),
-        "git_commit": _required_string(
-            start, "git_commit", f"{journal.label}.start"
-        ),
+        "git_commit": _required_string(start, "git_commit", f"{journal.label}.start"),
         "input_byte_codebook": copy.deepcopy(codebook),
         "journal_path": str(journal.path),
         "journal_sha3_256": journal.sha3_256,
@@ -384,9 +377,7 @@ def _validation_trajectory(
             iid = _metric(measurement, "bpb/validation_iid", journal.label, step)
             ood = _metric(measurement, "bpb/validation_ood", journal.label, step)
             arms[journal.label] = {
-                "bpb_train": _metric(
-                    measurement, "bpb/train", journal.label, step
-                ),
+                "bpb_train": _metric(measurement, "bpb/train", journal.label, step),
                 "bpb_validation_iid": iid,
                 "bpb_validation_ood": ood,
                 "delta_iid_vs_baseline": iid - baseline_iid,
@@ -401,7 +392,9 @@ def _trapezoidal_average(points: Sequence[tuple[int, float]]) -> float:
         return points[0][1]
     span = points[-1][0] - points[0][0]
     if span <= 0:
-        raise JournalAdmissionError("validation steps do not span positive training time")
+        raise JournalAdmissionError(
+            "validation steps do not span positive training time"
+        )
     integral = sum(
         (right_step - left_step) * (left_value + right_value) / 2.0
         for (left_step, left_value), (right_step, right_value) in pairwise(points)
@@ -608,7 +601,9 @@ def main() -> None:
         description=cast(str, arguments.description),
         version=cast(int, arguments.version),
     )
-    print(json.dumps({"bundle": str(artifacts.bundle), "result": str(artifacts.result)}))
+    print(
+        json.dumps({"bundle": str(artifacts.bundle), "result": str(artifacts.result)})
+    )
 
 
 if __name__ == "__main__":

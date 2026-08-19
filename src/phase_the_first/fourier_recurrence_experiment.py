@@ -1,4 +1,4 @@
-"""Experiment laws for learned radix-2 Fourier recurrence.
+"""Training panels, coefficient recovery, and transform comparisons.
 
 The transform mechanisms live in ``fourier_recurrence``. This module owns the
 declared treatment configuration, deterministic panels, training objectives,

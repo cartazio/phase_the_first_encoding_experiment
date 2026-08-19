@@ -1,12 +1,23 @@
+"""Exact, derivative, and explicit benchmark checks for phase-measure memory.
+
+Author: Carter Schonwald
+"""
+
 from __future__ import annotations
 
+import argparse
 import csv
+import io
+import json
 import math
-from pathlib import Path
 import time
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
+from functools import partial
+from pathlib import Path
+from typing import cast
 
 import torch
-
 from phase_measure import (
     PhaseMeasureConfig,
     PhaseMeasureMemory,
@@ -17,161 +28,451 @@ from phase_measure import (
     translate,
 )
 
+from phase_the_first.evidence import (
+    atomic_write,
+    content_addressed_path,
+    timestamp_nyc,
+)
+
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "results"
-OUT.mkdir(parents=True, exist_ok=True)
-torch.manual_seed(20260804)
-torch.set_num_threads(5)
+DEFAULT_OUTPUT_ROOT = ROOT.parent / "runs/phase_measure"
+ARTIFACT_VERSION = 1
 
 
 def relative_error(x: torch.Tensor, y: torch.Tensor) -> float:
-    return float(((x - y).abs().norm() / y.abs().norm().clamp_min(1e-30)).detach())
+    relative = cast(
+        torch.Tensor,
+        ((x - y).abs().norm() / y.abs().norm().clamp_min(1e-30)).detach(),
+    )
+    return cast(float, relative.item())
 
 
-def median_time(fn, repeats: int = 7) -> float:
-    xs = []
+def median_time(function: Callable[[], object], repeats: int = 7) -> float:
+    elapsed: list[float] = []
     for _ in range(repeats):
-        t0 = time.perf_counter()
-        fn()
-        xs.append(time.perf_counter() - t0)
-    return sorted(xs)[len(xs) // 2]
+        started = time.perf_counter()
+        function()
+        elapsed.append(time.perf_counter() - started)
+    return sorted(elapsed)[len(elapsed) // 2]
 
 
-# Exact algebra against dense circular convolution on a small cyclic group.
-N_small = 105
-K = N_small
-S = 7
-points_x = torch.randperm(N_small)[:S]
-points_y = torch.randperm(N_small)[:S]
-weights_x = torch.randn(S, dtype=torch.float64)
-weights_y = torch.randn(S, dtype=torch.float64)
-mx = encode_measure(points_x, weights_x, None, K, N_small, dtype=torch.complex128)
-my = encode_measure(points_y, weights_y, None, K, N_small, dtype=torch.complex128)
+@contextmanager
+def _torch_threads(count: int) -> Generator[None, None, None]:
+    previous = torch.get_num_threads()
+    torch.set_num_threads(count)
+    try:
+        yield
+    finally:
+        torch.set_num_threads(previous)
 
-x_dense = torch.zeros(N_small, dtype=torch.float64)
-y_dense = torch.zeros(N_small, dtype=torch.float64)
-x_dense[points_x] = weights_x
-y_dense[points_y] = weights_y
-conv_dense = torch.zeros(N_small, dtype=torch.float64)
-for i in range(N_small):
-    for j in range(N_small):
-        conv_dense[(i + j) % N_small] += x_dense[i] * y_dense[j]
-conv_moments = encode_measure(torch.arange(N_small), conv_dense, None, K, N_small, dtype=torch.complex128)
-assert relative_error(bind(mx, my), conv_moments) < 2e-12
 
-shift = 17
-shifted_dense = torch.roll(x_dense, shift)
-shifted_moments = encode_measure(torch.arange(N_small), shifted_dense, None, K, N_small, dtype=torch.complex128)
-assert relative_error(translate(mx, shift, N_small), shifted_moments) < 2e-12
+def exact_algebra_checks() -> dict[str, float]:
+    generator = torch.Generator(device="cpu").manual_seed(20260804)
+    modulus = 105
+    moments = modulus
+    support = 7
+    points_x = torch.randperm(modulus, generator=generator)[:support]
+    points_y = torch.randperm(modulus, generator=generator)[:support]
+    weights_x = torch.randn(support, generator=generator, dtype=torch.float64)
+    weights_y = torch.randn(support, generator=generator, dtype=torch.float64)
+    measure_x = encode_measure(
+        points_x,
+        weights_x,
+        None,
+        moments,
+        modulus,
+        dtype=torch.complex128,
+    )
+    measure_y = encode_measure(
+        points_y,
+        weights_y,
+        None,
+        moments,
+        modulus,
+        dtype=torch.complex128,
+    )
 
-diff_dense = shifted_dense - x_dense
-diff_moments = encode_measure(torch.arange(N_small), diff_dense, None, K, N_small, dtype=torch.complex128)
-assert relative_error(finite_difference(mx, shift, N_small), diff_moments) < 2e-12
+    dense_x = torch.zeros(modulus, dtype=torch.float64)
+    dense_y = torch.zeros(modulus, dtype=torch.float64)
+    dense_x[points_x] = weights_x
+    dense_y[points_y] = weights_y
+    dense_convolution = torch.zeros(modulus, dtype=torch.float64)
+    for left in range(modulus):
+        for right in range(modulus):
+            dense_convolution[(left + right) % modulus] += (
+                dense_x[left] * dense_y[right]
+            )
+    convolution_moments = encode_measure(
+        torch.arange(modulus),
+        dense_convolution,
+        None,
+        moments,
+        modulus,
+        dtype=torch.complex128,
+    )
 
-# Vectorized and streaming implementations agree.
-T, D, K, N_large = 257, 32, 64, 1_133_927
-points = torch.randint(0, N_large, (T,), dtype=torch.int64)
-weights = torch.randn(T, dtype=torch.float64, requires_grad=True)
-values = torch.randn(T, D, dtype=torch.float64, requires_grad=True)
-cell = PhaseMeasureMemory(PhaseMeasureConfig(N_large, K, D, torch.complex128))
-vectorized = cell(points, weights, values)
-streamed = cell.stream(points, weights, values)
-stream_error = relative_error(vectorized, streamed)
-assert stream_error < 5e-14
+    shift = 17
+    shifted_dense = torch.roll(dense_x, shift)
+    shifted_moments = encode_measure(
+        torch.arange(modulus),
+        shifted_dense,
+        None,
+        moments,
+        modulus,
+        dtype=torch.complex128,
+    )
+    difference_moments = encode_measure(
+        torch.arange(modulus),
+        shifted_dense - dense_x,
+        None,
+        moments,
+        modulus,
+        dtype=torch.complex128,
+    )
+    return {
+        "dense_convolution_relative_error": relative_error(
+            bind(measure_x, measure_y), convolution_moments
+        ),
+        "translation_relative_error": relative_error(
+            translate(measure_x, shift, modulus), shifted_moments
+        ),
+        "finite_difference_relative_error": relative_error(
+            finite_difference(measure_x, shift, modulus), difference_moments
+        ),
+    }
 
-# Gradient and HVP checks with a continuous semantic translation.
-theta = torch.tensor(1234.25, dtype=torch.float64, requires_grad=True)
-target = torch.randn(D, dtype=torch.complex128)
 
-def loss_fn(w: torch.Tensor, v: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
-    state = cell(points, w, v)
-    moved = translate(state, h, N_large)
-    out = query(moved, 7777.5, N_large)
-    return ((out - target).abs() ** 2).mean()
+def derivative_checks() -> dict[str, float]:
+    generator = torch.Generator(device="cpu").manual_seed(20260805)
+    tokens, width, moments, modulus = 257, 32, 64, 1_133_927
+    points = torch.randint(
+        0,
+        modulus,
+        (tokens,),
+        generator=generator,
+        dtype=torch.int64,
+    )
+    weights = torch.randn(
+        tokens,
+        generator=generator,
+        dtype=torch.float64,
+        requires_grad=True,
+    )
+    values = torch.randn(
+        tokens,
+        width,
+        generator=generator,
+        dtype=torch.float64,
+        requires_grad=True,
+    )
+    cell = PhaseMeasureMemory(
+        PhaseMeasureConfig(modulus, moments, width, torch.complex128)
+    )
+    vectorized = cell(points, weights, values)
+    streamed = cell.stream(points, weights, values)
+    stream_error = relative_error(vectorized, streamed)
 
-loss = loss_fn(weights, values, theta)
-grads = torch.autograd.grad(loss, (weights, values, theta), create_graph=True)
+    theta = torch.tensor(1234.25, dtype=torch.float64, requires_grad=True)
+    target = torch.randn(width, generator=generator, dtype=torch.complex128)
 
-# Directional derivative against centered finite difference.
-dw = torch.randn_like(weights)
-dv = torch.randn_like(values)
-dh = torch.randn_like(theta)
-analytic_jvp = (grads[0] * dw).sum() + (grads[1] * dv).sum() + grads[2] * dh
-step = 2e-5
-with torch.no_grad():
-    plus = loss_fn(weights + step * dw, values + step * dv, theta + step * dh)
-    minus = loss_fn(weights - step * dw, values - step * dv, theta - step * dh)
-finite_jvp = (plus - minus) / (2 * step)
-jvp_error = float(((analytic_jvp - finite_jvp).abs() / finite_jvp.abs().clamp_min(1e-30)).detach())
-assert jvp_error < 2e-6
+    def loss_fn(
+        current_weights: torch.Tensor,
+        current_values: torch.Tensor,
+        translation: torch.Tensor,
+    ) -> torch.Tensor:
+        state = cell(points, current_weights, current_values)
+        moved = translate(state, translation, modulus)
+        output = query(moved, 7777.5, modulus)
+        return ((output - target).abs() ** 2).mean()
 
-# HVP against finite difference of gradients.
-hvp = torch.autograd.grad(analytic_jvp, (weights, values, theta), retain_graph=False)
-with torch.no_grad():
-    wp = (weights + step * dw).requires_grad_(True)
-    vp = (values + step * dv).requires_grad_(True)
-    hp = (theta + step * dh).requires_grad_(True)
-    wm = (weights - step * dw).requires_grad_(True)
-    vm = (values - step * dv).requires_grad_(True)
-    hm = (theta - step * dh).requires_grad_(True)
-gp = torch.autograd.grad(loss_fn(wp, vp, hp), (wp, vp, hp))
-gm = torch.autograd.grad(loss_fn(wm, vm, hm), (wm, vm, hm))
-fd_hvp = tuple((a - b) / (2 * step) for a, b in zip(gp, gm))
-hvp_num = math.sqrt(sum(float((a - b).square().sum()) for a, b in zip(hvp, fd_hvp)))
-hvp_den = math.sqrt(sum(float(b.square().sum()) for b in fd_hvp))
-hvp_error = hvp_num / max(hvp_den, 1e-30)
-assert hvp_error < 5e-5
+    loss = loss_fn(weights, values, theta)
+    gradients = torch.autograd.grad(
+        loss,
+        (weights, values, theta),
+        create_graph=True,
+    )
+    direction_weights = torch.randn_like(weights)
+    direction_values = torch.randn_like(values)
+    direction_theta = torch.randn_like(theta)
+    analytic_jvp = (
+        (gradients[0] * direction_weights).sum()
+        + (gradients[1] * direction_values).sum()
+        + gradients[2] * direction_theta
+    )
+    step = 2e-5
+    with torch.no_grad():
+        plus = loss_fn(
+            weights + step * direction_weights,
+            values + step * direction_values,
+            theta + step * direction_theta,
+        )
+        minus = loss_fn(
+            weights - step * direction_weights,
+            values - step * direction_values,
+            theta - step * direction_theta,
+        )
+    finite_jvp = (plus - minus) / (2 * step)
+    jvp_error = float(
+        ((analytic_jvp - finite_jvp).abs() / finite_jvp.abs().clamp_min(1e-30)).detach()
+    )
 
-# Timing forward, backward, and HVP across lengths.
-rows = []
-for T in (128, 512, 2048, 8192):
-    points_t = torch.randint(0, N_large, (T,), dtype=torch.int64)
-    w_t = torch.randn(T, dtype=torch.float32, requires_grad=True)
-    v_t = torch.randn(T, D, dtype=torch.float32, requires_grad=True)
-    cell_t = PhaseMeasureMemory(PhaseMeasureConfig(N_large, K, D, torch.complex64))
-    target_t = torch.randn(D, dtype=torch.complex64)
+    hessian_vector = torch.autograd.grad(
+        analytic_jvp,
+        (weights, values, theta),
+        retain_graph=False,
+    )
+    with torch.no_grad():
+        weights_plus = (weights + step * direction_weights).requires_grad_(True)
+        values_plus = (values + step * direction_values).requires_grad_(True)
+        theta_plus = (theta + step * direction_theta).requires_grad_(True)
+        weights_minus = (weights - step * direction_weights).requires_grad_(True)
+        values_minus = (values - step * direction_values).requires_grad_(True)
+        theta_minus = (theta - step * direction_theta).requires_grad_(True)
+    gradient_plus = torch.autograd.grad(
+        loss_fn(weights_plus, values_plus, theta_plus),
+        (weights_plus, values_plus, theta_plus),
+    )
+    gradient_minus = torch.autograd.grad(
+        loss_fn(weights_minus, values_minus, theta_minus),
+        (weights_minus, values_minus, theta_minus),
+    )
+    finite_hessian_vector = tuple(
+        (plus_value - minus_value) / (2 * step)
+        for plus_value, minus_value in zip(
+            gradient_plus,
+            gradient_minus,
+            strict=True,
+        )
+    )
+    numerator = math.sqrt(
+        sum(
+            float((actual - expected).square().sum())
+            for actual, expected in zip(
+                hessian_vector,
+                finite_hessian_vector,
+                strict=True,
+            )
+        )
+    )
+    denominator = math.sqrt(
+        sum(float(expected.square().sum()) for expected in finite_hessian_vector)
+    )
+    return {
+        "stream_vectorized_relative_error": stream_error,
+        "jvp_relative_error": jvp_error,
+        "hvp_relative_error": numerator / max(denominator, 1e-30),
+    }
 
-    def forward_only():
-        state = cell_t(points_t, w_t, v_t)
-        out = query(state, 4000.0, N_large)
-        return ((out - target_t).abs() ** 2).mean()
 
-    forward_only()  # warmup
-    fwd = median_time(lambda: forward_only(), 9)
+def benchmark_rows() -> list[tuple[int, float, float, float]]:
+    generator = torch.Generator(device="cpu").manual_seed(20260806)
+    width, moments, modulus = 32, 64, 1_133_927
+    rows: list[tuple[int, float, float, float]] = []
+    for tokens in (128, 512, 2048, 8192):
+        points = torch.randint(
+            0,
+            modulus,
+            (tokens,),
+            generator=generator,
+            dtype=torch.int64,
+        )
+        weights = torch.randn(
+            tokens,
+            generator=generator,
+            dtype=torch.float32,
+            requires_grad=True,
+        )
+        values = torch.randn(
+            tokens,
+            width,
+            generator=generator,
+            dtype=torch.float32,
+            requires_grad=True,
+        )
+        cell = PhaseMeasureMemory(
+            PhaseMeasureConfig(modulus, moments, width, torch.complex64)
+        )
+        target = torch.randn(width, generator=generator, dtype=torch.complex64)
 
-    def forward_backward():
-        loss_t = forward_only()
-        torch.autograd.grad(loss_t, (w_t, v_t), create_graph=False)
+        forward_only = partial(
+            _benchmark_loss,
+            cell,
+            points,
+            weights,
+            values,
+            target,
+            modulus,
+        )
+        forward_only()
+        forward_seconds = median_time(forward_only, 9)
+        backward_seconds = median_time(
+            partial(_benchmark_backward, forward_only, weights, values),
+            7,
+        )
+        direction_weights = torch.randn_like(weights)
+        direction_values = torch.randn_like(values)
+        hessian_seconds = median_time(
+            partial(
+                _benchmark_hvp,
+                forward_only,
+                weights,
+                values,
+                direction_weights,
+                direction_values,
+            ),
+            5,
+        )
+        rows.append((tokens, forward_seconds, backward_seconds, hessian_seconds))
+    return rows
 
-    bwd = median_time(forward_backward, 7)
 
-    direction_w = torch.randn_like(w_t)
-    direction_v = torch.randn_like(v_t)
+def _assert_checks(checks: dict[str, float]) -> None:
+    assert checks["dense_convolution_relative_error"] < 2e-12
+    assert checks["translation_relative_error"] < 2e-12
+    assert checks["finite_difference_relative_error"] < 2e-12
+    assert checks["stream_vectorized_relative_error"] < 5e-14
+    assert checks["jvp_relative_error"] < 2e-6
+    assert checks["hvp_relative_error"] < 5e-5
 
-    def forward_hvp():
-        loss_t = forward_only()
-        g = torch.autograd.grad(loss_t, (w_t, v_t), create_graph=True)
-        directional = (g[0] * direction_w).sum() + (g[1] * direction_v).sum()
-        torch.autograd.grad(directional, (w_t, v_t), create_graph=False)
 
-    hvp_t = median_time(forward_hvp, 5)
-    rows.append((T, fwd, bwd, hvp_t))
+def test_exact_phase_measure_algebra() -> None:
+    with _torch_threads(1):
+        checks = exact_algebra_checks()
+    assert checks["dense_convolution_relative_error"] < 2e-12
+    assert checks["translation_relative_error"] < 2e-12
+    assert checks["finite_difference_relative_error"] < 2e-12
 
-with (OUT / "torch_phase_measure_timings.csv").open("w", newline="") as f:
-    writer = csv.writer(f)
-    writer.writerow(["tokens", "forward_seconds", "forward_backward_seconds", "forward_hvp_seconds"])
+
+def test_phase_measure_streaming_jvp_and_hvp() -> None:
+    with _torch_threads(1):
+        checks = derivative_checks()
+    assert checks["stream_vectorized_relative_error"] < 5e-14
+    assert checks["jvp_relative_error"] < 2e-6
+    assert checks["hvp_relative_error"] < 5e-5
+
+
+def _benchmark_loss(
+    cell: PhaseMeasureMemory,
+    points: torch.Tensor,
+    weights: torch.Tensor,
+    values: torch.Tensor,
+    target: torch.Tensor,
+    modulus: int,
+) -> torch.Tensor:
+    state = cell(points, weights, values)
+    output = query(state, 4000.0, modulus)
+    return ((output - target).abs() ** 2).mean()
+
+
+def _benchmark_backward(
+    forward: Callable[[], torch.Tensor],
+    weights: torch.Tensor,
+    values: torch.Tensor,
+) -> None:
+    loss = forward()
+    torch.autograd.grad(loss, (weights, values), create_graph=False)
+
+
+def _benchmark_hvp(
+    forward: Callable[[], torch.Tensor],
+    weights: torch.Tensor,
+    values: torch.Tensor,
+    direction_weights: torch.Tensor,
+    direction_values: torch.Tensor,
+) -> None:
+    loss = forward()
+    gradients = torch.autograd.grad(
+        loss,
+        (weights, values),
+        create_graph=True,
+    )
+    directional = (gradients[0] * direction_weights).sum() + (
+        gradients[1] * direction_values
+    ).sum()
+    torch.autograd.grad(
+        directional,
+        (weights, values),
+        create_graph=False,
+    )
+
+
+def _csv_bytes(header: Sequence[str], rows: Sequence[Sequence[object]]) -> bytes:
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(header)
     writer.writerows(rows)
+    return stream.getvalue().encode("utf-8")
 
-with (OUT / "torch_phase_measure_checks.csv").open("w", newline="") as f:
-    writer = csv.writer(f)
-    writer.writerow(["metric", "value"])
-    writer.writerow(["dense_convolution_relative_error", relative_error(bind(mx, my), conv_moments)])
-    writer.writerow(["translation_relative_error", relative_error(translate(mx, shift, N_small), shifted_moments)])
-    writer.writerow(["finite_difference_relative_error", relative_error(finite_difference(mx, shift, N_small), diff_moments)])
-    writer.writerow(["stream_vectorized_relative_error", stream_error])
-    writer.writerow(["jvp_relative_error", jvp_error])
-    writer.writerow(["hvp_relative_error", hvp_error])
 
-print("phase-measure autograd checks PASS")
-print("stream error", stream_error, "JVP", jvp_error, "HVP", hvp_error)
-print(rows)
+def _write_csv(
+    output_root: Path,
+    *,
+    description: str,
+    stamp: str,
+    payload: bytes,
+) -> Path:
+    path = content_addressed_path(
+        output_root,
+        description=description,
+        format_version=ARTIFACT_VERSION,
+        stamp=stamp,
+        payload=payload,
+        suffix=".csv",
+    )
+    atomic_write(path, payload)
+    return path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    output_root = Path(args.output_root).resolve()
+    with _torch_threads(1):
+        checks = exact_algebra_checks() | derivative_checks()
+        _assert_checks(checks)
+        timings = benchmark_rows()
+    stamp = timestamp_nyc()
+    check_payload = _csv_bytes(
+        ("metric", "value"),
+        tuple(sorted(checks.items())),
+    )
+    timing_payload = _csv_bytes(
+        (
+            "tokens",
+            "forward_seconds",
+            "forward_backward_seconds",
+            "forward_hvp_seconds",
+        ),
+        timings,
+    )
+    check_path = _write_csv(
+        output_root,
+        description="torch_phase_measure_checks",
+        stamp=stamp,
+        payload=check_payload,
+    )
+    timing_path = _write_csv(
+        output_root,
+        description="torch_phase_measure_timings",
+        stamp=stamp,
+        payload=timing_payload,
+    )
+    print(
+        json.dumps(
+            {
+                "checks": str(check_path),
+                "status": "passed",
+                "timings": str(timing_path),
+            },
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -38,10 +38,7 @@ class RunStoreJournalDiscoveryTest(unittest.TestCase):
             )
             self.assertTrue(all(run["last_step"] == 1 for run in runs))
             self.assertTrue(
-                all(
-                    "bpb/train" in cast(list[str], run["metrics"])
-                    for run in runs
-                )
+                all("bpb/train" in cast(list[str], run["metrics"]) for run in runs)
             )
 
 

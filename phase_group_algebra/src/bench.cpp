@@ -314,7 +314,7 @@ int main(int argc, char** argv) {
         const uint32_t multiplier = chi == 0 ? field_modulus - 1 : chi - 1;
         const uint32_t expected = static_cast<uint64_t>(left_check[index]) * multiplier % field_modulus;
         if (diff_dense[index] != expected) {
-            std::cerr << "finite-difference spectral law failed at " << index
+            std::cerr << "finite-difference spectral identity failed at " << index
                       << " expected=" << expected << " got=" << diff_dense[index] << "\n";
             return 7;
         }
@@ -347,20 +347,20 @@ int main(int argc, char** argv) {
     summary << "openmp_threads," << threads << '\n';
     summary.close();
 
-    std::ofstream laws(out_dir + "/laws.txt");
-    laws << "CRT codepoint roundtrip: PASS\n";
-    laws << "pure bind/unbind: PASS\n";
-    laws << "finite difference support law: PASS\n";
-    laws << "exact sparse mixture distinction: PASS\n";
-    laws << "three coordinate-character witness collision distance: " << std::setprecision(18)
+    std::ofstream checks(out_dir + "/exact_checks.txt");
+    checks << "CRT codepoint roundtrip: PASS\n";
+    checks << "pure bind/unbind: PASS\n";
+    checks << "finite difference support identity: PASS\n";
+    checks << "exact sparse mixture distinction: PASS\n";
+    checks << "three coordinate-character witness collision distance: " << std::setprecision(18)
          << std::sqrt(sketch_distance_sq) << "\n";
-    laws << "full exact spectrum different coordinates: " << spectral_difference_count << " / "
+    checks << "full exact spectrum different coordinates: " << spectral_difference_count << " / "
          << unicode.size() << "\n";
-    laws << "full Unicode-torus NTT convolution equals sparse convolution: PASS\n";
-    laws << "finite difference becomes pointwise character multiplier: PASS\n";
-    laws.close();
+    checks << "full Unicode-torus NTT convolution equals sparse convolution: PASS\n";
+    checks << "finite difference becomes pointwise character multiplier: PASS\n";
+    checks.close();
 
-    std::cout << "all laws PASS; sink=" << sink << "\n";
+    std::cout << "all exact checks PASS; sink=" << sink << "\n";
     std::cout << "exact full-group convolution seconds="
               << left_forward_s + right_forward_s + pointwise_s + inverse_s << "\n";
     return 0;

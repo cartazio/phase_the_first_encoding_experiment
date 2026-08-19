@@ -98,9 +98,7 @@ class TypedProgramDictionary:
     def legal_atoms_in_family(self, family: str) -> tuple[TypedOperatorAtom, ...]:
         if family not in self.family_names:
             raise ValueError(f"unknown typed atom family: {family}")
-        return tuple(
-            atom for atom in self.legal_atoms if atom.family == family
-        )
+        return tuple(atom for atom in self.legal_atoms if atom.family == family)
 
 
 @dataclass(frozen=True)
@@ -204,10 +202,7 @@ def derive_seed(root_seed_hex: str, domain: str) -> int:
     validate_seed_root_hex(root_seed_hex)
     root = bytes.fromhex(root_seed_hex)
     digest = hashlib.sha3_256(
-        b"typed-program-recovery/v1\0"
-        + domain.encode("utf-8")
-        + b"\0"
-        + root
+        b"typed-program-recovery/v1\0" + domain.encode("utf-8") + b"\0" + root
     ).digest()
     return int.from_bytes(digest[:8], "little") & ((1 << 63) - 1)
 
@@ -220,9 +215,7 @@ def _shuffled_prefix[T](
 ) -> tuple[T, ...]:
     if count > len(values):
         raise ValueError("requested more unique typed layouts than exist")
-    order = cast(
-        list[int], torch.randperm(len(values), generator=generator).tolist()
-    )
+    order = cast(list[int], torch.randperm(len(values), generator=generator).tolist())
     return tuple(values[index] for index in order[:count])
 
 
@@ -335,9 +328,7 @@ def _bases_for_family(
     )
     return [
         _real_block_basis(source, target)
-        for source, target in _shuffled_prefix(
-            layouts, spec.count, generator=generator
-        )
+        for source, target in _shuffled_prefix(layouts, spec.count, generator=generator)
     ]
 
 
@@ -425,7 +416,9 @@ def validate_legal_support(
         if atom is None:
             raise ValueError(f"unknown typed atom identity: {atom_id}")
         if not atom.legal:
-            raise ValueError(f"illegal signature sentinel cannot become live: {atom_id}")
+            raise ValueError(
+                f"illegal signature sentinel cannot become live: {atom_id}"
+            )
 
 
 def operator_matrix(atom: TypedOperatorAtom, parameters: Tensor) -> Tensor:
@@ -462,9 +455,7 @@ def program_slots_matrix(
     family_names = dictionary.family_names
     if len(slots) != len(family_names):
         raise ValueError("typed program must contain one slot per atom family")
-    atom_ids = tuple(
-        atom_id for slot in slots for atom_id, _parameters in slot
-    )
+    atom_ids = tuple(atom_id for slot in slots for atom_id, _parameters in slot)
     validate_legal_support(dictionary, atom_ids)
     identity = torch.eye(STATE_WIDTH, dtype=torch.float64)
     result = identity.clone()

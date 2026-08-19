@@ -109,9 +109,10 @@ def test_teacher_uses_six_distinct_equivalence_classes_and_is_depth_stable() -> 
     dictionary = build_typed_program_dictionary(ROOT_SEED)
     assert len(dictionary.teacher_atom_ids) == 6
     assert len(dictionary.teacher_equivalence_classes) == 6
-    assert equivalence_aware_support(
-        dictionary, dictionary.teacher_atom_ids
-    ) == dictionary.teacher_equivalence_classes
+    assert (
+        equivalence_aware_support(dictionary, dictionary.teacher_atom_ids)
+        == dictionary.teacher_equivalence_classes
+    )
 
     transition = teacher_matrix(dictionary)
     induced_infinity_norm = transition.abs().sum(dim=1).max()
@@ -157,9 +158,7 @@ def test_typed_slots_preserve_family_order_and_allow_dense_superposition() -> No
     )
     hard_slots = tuple(
         ((atom_id, block),)
-        for atom_id, block in zip(
-            dictionary.teacher_atom_ids, blocks, strict=True
-        )
+        for atom_id, block in zip(dictionary.teacher_atom_ids, blocks, strict=True)
     )
     dense_slots = tuple(
         (*slot, (dictionary.teacher_atom_ids[index] + 2, torch.zeros(2)))

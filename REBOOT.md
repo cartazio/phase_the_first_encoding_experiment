@@ -8,6 +8,85 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-18 — CORRECTED: unnormalized means log-scaled complex state
+
+The briefly added raw `ambient_complex` policy was based on a misunderstanding
+and is not the requested unnormalized treatment. Carter specified a log-scale
+coefficient encoding for arithmetic stability: `z = exp(s) u`, with unit complex
+direction `u` and log norm `s`. Stable sums factor out the largest log scale;
+linear scale changes accumulate in log space. This is not a log-normal
+distribution claim. The raw ambient policy must be removed or retained only as
+an explicitly different baseline; it cannot satisfy the requested treatment.
+
+The log-scaled representation also needs a canonical zero (`s = -inf`, ignored
+direction), because exact cancellation is valid in `C^d`. The unit arm keeps its
+different semantics: normalization of zero is undefined and faults on device.
+Sigmoid attention is selected, but stable log-domain content scores, coordinate
+scores, value sums, MLP gates, and residual sums remain to be implemented and
+tested before claiming a matched unnormalized model.
+
+## 2026-08-18 — Unit-complex-vector semantics selected and implemented
+
+Queue item 0b now uses globally unit-normalized native-complex Cartesian vectors.
+Positive scale is discarded; global complex phase is retained. This state is
+neither a coordinatewise unit-phasor torus nor a global-phase projective quotient.
+`src/phase_the_first/unit_complex_vector.py` implements the smart constructor,
+shared fixed unitary rotation, complex-Gaussian QR sampler with phase correction,
+native-complex linear renormalization, and ambient residual addition followed by
+one global normalization. Finite, nonzero norms are enforced by a CUDA device-side
+asynchronous assertion rather than a tensor-to-host branch. On the RTX 3060,
+the fullgraph-compiled valid probe preserved unit norm and the zero probe died
+with `cudaErrorAssert`; the disposable process printed the declared invariant.
+Ruff, formatting, strict Pyright, and all nine focused properties pass.
+
+The actual model-math representation benchmark is result `63c4775680ca`: a
+three-layer phase-coupled block stack with 18 complex projections, Hermitian
+attention, phase coupling, radial/phase MLP, residuals, final norm/gauge,
+backward, clipping, and AdamW. Across three fresh roots, native/paired throughput
+averaged `1.373x` eager and `1.202x` compiled. The older hashes `772f5f01ce75`,
+`ecd42146a70d`, and `a90f1ddbe75b` are withdrawn synthetic diagnostics and must
+not be cited as model-math measurements.
+
+TurboQuant v1 uses iid-normal QR for a dense real orthogonal rotation. Current
+TurboVec has moved to two permutation/sign/block-Hadamard rounds; its older dense
+code used ChaCha8 Gaussian QR with diagonal-sign correction. Code reachability
+shows the hierarchical suite and separate polar-cone experiment are both live.
+The cumulative model now exposes a distinct `unit_complex` transport. Each layer
+applies a fixed shared unitary, native-complex Hermitian attention, optional
+character-relative score and value rotation, a complex gated MLP, and global
+renormalization after both residual sums. The token embedding's scale is erased
+on entry and the decoder receives no magnitude channel. The existing polar paths
+remain unchanged. Continue by extracting the reusable machinery still embedded
+in `polar_cone_and_angle`, then build the matched unit-vector layer experiment.
+
+## 2026-08-16 — Reproducible-execution substrate active; GF257 v2 passes
+
+The working branch is `carters_intern/durable-todo-queue`, HEAD `28725251c654`,
+with substantial preserved dirty/untracked work. Do not clean or reset it. The
+forward-only `phase_the_first.evidence` package captures current Git (including
+untracked status), source closure, command/runtime/distribution inventory, and
+typed checkpoint headers; its artifact layer publishes canonical JSON,
+content-addressed individual sources, atomic outputs, and deterministic bounded
+ZIPs. `phase_the_first.toolchains` invokes the non-building patched-Torch gate.
+
+The actual local Torch admission digest is `ba4c9511eccb`; all 12,404 wheel
+`RECORD` entries / 1,992,988,398 installed bytes matched. GF257 fresh result
+`55f8cdaab6ab` and linked replay `d22f5dae8f7f` both verify by reconstructing
+their bundled source. Their exact scientific identity is `29c6ab501cb0`, while
+their execution identities remain distinct. Evidence lives under
+`runs/gf257_ntt_recurrence/v2_reproducibility_witness` and
+`runs/gf257_ntt_recurrence/v2_reproducibility_replay`.
+
+Repository verification is now strict and non-mutating across `src/`,
+`experiments/`, `tests/`, and `scripts/`. Ruff lint/format, strict Pyright, and
+all 219 tests passed in 41.98 seconds; before/after Git status and tracked-patch
+digests were identical. The 54 formatter failures were fixed globally rather
+than grandfathered behind a baseline.
+
+Next: classify active versus historical entrypoints and port or fail-close
+them. Do not launch an unmigrated runner. The remaining scientific queue stays
+ordered by `TODO_QUEUE.md`.
+
 ## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
 
 Item 3c is implemented as reusable exact GF257 transform and treatment
@@ -20,7 +99,7 @@ Exact local observations at lengths 2–16 identify one shared butterfly, four
 prefix cores, and four cyclically exposure-balanced seen cores. Prefix and
 balanced stages four through seven retain separate random invertible
 initializations with zero observations. A transported arm copies the shared
-law into eight distinct storage objects. The arbitrary banks use their own true
+computation into eight distinct storage objects. The arbitrary banks use their own true
 inverse, so roundtrip success cannot be mistaken for NTT identity. Ruff,
 strict Pyright, and 20 focused algebra/control tests pass. Commit and push the
 instrument, run a small fresh-root smoke and independently verify it, then run
@@ -34,7 +113,7 @@ Three paired v2 replays and three fresh v2 executions all passed dual-state
 semantic verification. One learned complex butterfly, under analytic twiddles
 and topology, executed four held-out stages at the complex64 arithmetic floor.
 Both untied banks broke exactly at their first untouched random core. The claim
-is deliberately narrow: reusable butterfly law, not learned twiddles,
+is deliberately narrow: reusable butterfly computation, not learned twiddles,
 factorization topology, or generic Fourier learning.
 
 The six result hashes begin `ee9430caef72`, `a01875274e6e`, `e83dcdda97da`,
@@ -43,7 +122,7 @@ agreement is about `4e-14`; complex64 factorization error is about `1.9e-7`.
 Higher-precision targets explain most paired v1-to-v2 improvement, while
 training-loss selection independently protects fresh runs from Adam tail
 excursions. Next inspect existing exact GF257 sources and specify item 3c before
-implementation. Keep graph-law evidence separate from item-5 CUDA feasibility;
+implementation. Keep factorization-structure evidence separate from item-5 CUDA feasibility;
 item 4 remains dormant.
 
 ## 2026-08-15 — Item 3b v2 correction ready for clean-commit smoke
@@ -61,7 +140,7 @@ and evaluates both. Selection is uniform across trained arms and uses no
 evaluation data. The independent DFT now computes in complex128; model storage
 and execution remain complex64. Its verifier regenerates selected/final
 training objectives and both complete evaluations. Ruff, strict Pyright, 23
-focused Fourier laws, CLI preflights, and v1 summarizer compatibility pass.
+focused Fourier identities, CLI preflights, and v1 summarizer compatibility pass.
 Commit and push, run a small fresh-root v2 smoke, verify it independently, then
 run three full fresh-root v2 instances. Item 3c and item 4 remain untouched.
 
@@ -76,7 +155,7 @@ bitwise untouched during training. Exact, shared, prefix-stage, balanced-seen-
 stage, and transported arms are separate.
 
 Ruff and strict Pyright pass. Exact DFT/factorization, inverse, Parseval, direct
-circular convolution, transport, and held-out-gradient laws pass, with 40
+circular convolution, transport, and held-out-gradient computations pass, with 40
 focused calculator/Fourier/artifact tests total. Commit and push the runner,
 then run a fresh-root smoke and require checkpoint semantic recomputation before
 any full instances.
@@ -92,7 +171,7 @@ all 4,096 sampled width-30 pairs in every run. Prefix-only unshared remained
 broken beyond its exposed cells.
 
 Verifier commit `44b4a03` additionally restricted-loaded every checkpoint and
-recomputed all evaluation and coefficient-law metrics for all four runs; each
+recomputed all evaluation and coefficient-recovery metrics for all four runs; each
 matched its result artifact. It also corrects teacher-path census and sampled
 width-30 wording.
 
@@ -128,10 +207,10 @@ multiple new root panels, and report per-position input support, coefficient
 movement, and physical parameter use. Item 4 likewise proceeds through paired
 transactional swap diagnostics rather than scoreboards.
 
-## 2026-08-14 — Carter rejected cooldown; paired replay law restored
+## 2026-08-14 — Carter rejected cooldown; paired replay proposal procedure restored
 
 The five-event cooldown at `6c0bc0c` was fitted to one trace and had no causal
-or statistical derivation. Carter rejected the scheduling choreography. Its
+or statistical derivation. Carter rejected the proposal ordering choreography. Its
 implementation, CLI axis, event fields, and forced-visitation test are removed.
 Calibration three remains preserved with its bundled source. Ruff and strict
 Pyright pass; all 26 focused typed-program tests and the no-training runner CLI
@@ -160,7 +239,7 @@ and deletion-intervention fields while preserving the compatibility counter.
 Then freeze a comparison designed to distinguish mechanism, task mismatch, and
 test mismatch; do not presume a typed-controller promotion result.
 
-## 2026-08-14 — Typed family starvation bound implemented and law-tested
+## 2026-08-14 — Typed family starvation bound implemented and property-tested
 
 The typed atom controller now gives a rejected family a five-event cooldown,
 leaving one full opportunity window for the other slots. Retirement and birth
@@ -168,14 +247,14 @@ evidence remain separate; accepted swaps receive no cooldown. Controller events
 log family index and exact cooldown expiry. Random birth/death remains uniform.
 
 Ruff lint and strict Pyright pass. All 27 focused typed-program tests pass,
-including a forced-rejection law that visits each of six families exactly once
+including a forced-rejection check that visits each of six families exactly once
 before any retry; the runner CLI smoke passes. Targeted Ruff format-check still
 reports broad pre-existing layout drift under the current formatter, so no bulk
 format rewrite was admitted. Commit and push this repair from a clean tree,
 then run calibration three with 12 events, cooldown 5, and group shrinkage
 `0.01` using newly elected named entropy roots.
 
-## 2026-08-14 — Second typed-recovery calibration exposes family scheduling stall
+## 2026-08-14 — Second typed-recovery calibration exposes family proposal ordering stall
 
 The clean pushed `ef827eb` wind tunnel completed with twelve sparse events and
 group shrinkage `0.01`. The committed verifier passed result/checkpoint/bundle
@@ -190,7 +269,7 @@ and selector work fell
 to 83 probes, but events six through eleven repeatedly attacked already-correct
 family-four alias 49 after rejected probations while wrong family-two atom 32
 survived. Before another run, add a declared post-rejection family cooldown,
-law-test the scheduling transition, commit and push from a clean tree, then run
+property-test the proposal-state transition, commit and push from a clean tree, then run
 one more exploratory calibration. Do not freeze confirmation yet.
 
 ## 2026-08-14 — Second typed-recovery wind tunnel ready to commit
@@ -242,7 +321,7 @@ and push this harness, then execute from that clean commit.
 ## 2026-08-14 — Item-4 matched control implementations are installed
 
 The paired-real typed word now has a native-complex parameter view with the same
-twelve real mutable scalars. Its focused law test found bit-exact forward and
+twelve real mutable scalars. Its focused property test found bit-exact forward and
 VJP equality; one SGD coordinate differed by `5.421010862427522e-20`
 (`1.6889360357857395e-16` relative), inside the frozen `1e-19` absolute and
 `2e-16` relative optimizer-step tolerances. This is an alternate representation
@@ -303,7 +382,7 @@ Next install typed intervention search and genuinely distinct matched controls.
 
 ## 2026-08-14 — Fresh execution entropy replaces source-fixed roots
 
-Carter corrected the RNG law: every new program execution elects fresh 256-bit
+Carter corrected the RNG initialization procedure: every new program execution elects fresh 256-bit
 roots from the OS CSPRNG and durably logs the named roots and provenance.
 Training/initialization is separate from evaluation, diagnostics, proposals,
 and other uses. Matched arms share a training root only for the same logical
@@ -320,7 +399,7 @@ evaluation-data, controller, and diagnostic roots as used. The completed
 `c022b85ecc98` artifact remains preserved with its historical single-root
 record.
 
-## 2026-08-14 — Typed six-of-64 substrate passes its first laws
+## 2026-08-14 — Typed six-of-64 substrate passes its first property tests
 
 Queue item 4 is active. `src/phase_the_first/typed_program_recovery.py` now
 defines a reusable product-state dictionary with 64 legal two-coordinate atoms,
@@ -426,7 +505,7 @@ The shuffled dense control's terminal train/IID/OOD BPB is
 `4.0610029452 / 4.1213064092 / 4.0508467635`, worse than the structured
 full-character arm by `0.0817629600 / 0.0655032525 / 0.0807614295`.  Its
 validation-trajectory trapezoidal mean is worse than the structured arm by
-`0.0401287897` IID and `0.0413561671` OOD.  Thus the `C257` character law has
+`0.0401287897` IID and `0.0413561671` OOD.  Thus the `C257` character representation has
 measurable value beyond dense support and identical per-lane marginals, but not
 enough to rescue the ordinary-`S1` representation.  Both dense arms learn
 faster than the `C2^8` control from steps 25 through 100; the control overtakes
@@ -448,7 +527,7 @@ sources-union-output bundle are under
 `f4057e863663`; the earlier two-arm artifacts with hashes `fc390ce6aba0` and
 `0fe6f63002ea` remain valid.  Separately, the mathematically complete real
 `C257` basis is 129 bins (DC plus 128 conjugate pairs), not 129 attention lanes;
-its projective complex-cone update laws have CPU proofs but are not yet a
+its projective complex-cone update distributions have CPU proofs but are not yet a
 language-training result.
 
 ## 2026-08-11 08:00 NYC — Wrapped coordinate match is terminal; phase calculator induced
@@ -570,7 +649,7 @@ restricted-checkpoint evidence are in
 Carter disambiguated the next cell: retain the ordered 256 byte points at roots
 1 through 256 of the order-257 input circle, then use the historical basic
 Phase joint categorical decoder. That decoder is the learned 526-to-8 phase
-observer followed by the fixed projective eight-bit 256-way categorical law;
+observer followed by the fixed projective eight-bit 256-way categorical distribution;
 it is not the future direct-last-eight decoder. Historical source commit
 `bc3a57b` initialized the observer matrix Xavier-normal, while the currently
 prepared branch initializes it to zero. Make initialization explicit and use
@@ -670,7 +749,7 @@ Current treatment, in plain language: each of 263 final residual phases emits a
 full 256-byte circular distance-mass vector; those vectors sum pointwise; the
 resulting category mass is normalized directly. Multimodality remains in the
 categorical distribution until sampling or argmax. The stable centered
-`logmeanexp` implementation is mathematically this same law, not phase-location
+`logmeanexp` implementation is mathematically this same computation, not phase-location
 averaging. `softmax(beta*C)` is a different future branch; the double-nested
 design remains outside the present grid. Governing clarification:
 `notes/root257_category_mass_combination_clarification_v1_20260808T230933NYC_95b42d00c7be.md`,
@@ -729,7 +808,7 @@ checkpoint step 2,896 hashes to
 Next cell, descriptively: preserve the repeated root-257 input across 260
 mutable lanes plus three semantic facts, but restore the previous learned
 `526 -> 8` phase projection and joint projective-bit byte decoder. This changes
-only the output law relative to the killed diagonal and directly tests the
+only the output parameterization relative to the killed diagonal and directly tests the
 root-257 input hypothesis. It requires its own
 `carter/wip/productofmadnese/...` branch, admission, board row, preflight, and
 run identity.
@@ -806,7 +885,7 @@ The active branch remains
 `carter/wip/productofmadnese/root257-singleton-summed-circular-logits`.
 Verified model/oracle commit `f6bbb0a` implements the independent root-257 input
 and summed circular output axes. Commit `df9eed8` adds the named
-`learned_raw_inverse_residual` scale law, codebook hashes, atomic experiment
+`learned_raw_inverse_residual` scale parameterization, codebook hashes, atomic experiment
 board, UV-only treatment launcher, UV-active dashboard launcher, and board unit
 tests. The tracked tree was clean after `df9eed8`; generated prepared-input data
 and the uncommitted Haskell oracle package remain deliberately excluded.
@@ -850,10 +929,10 @@ named and live on exactly one dedicated branch.
 
 ### Governing artifacts, newest correction first
 
-- [Product-of-Madness Treatment Identity and Branch Law](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md),
+- [Product-of-Madness Treatment Identity and Branch Computation](notes/productofmadnese_treatment_identity_v1_20260808T205840NYC_5cd746626d91.md),
   SHA3-256
   `5cd746626d91a05afe6fa35a3c7e2209228e14b905f57822f1fbd38a749d1ca1`.
-- [Root-257 Input/Output Axes and Exact Resultant Law](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md),
+- [Root-257 Input/Output Axes and Exact Resultant Computation](notes/root257_input_output_axes_and_resultant_v1_20260808T205328NYC_f8c90e0bde94.md),
   SHA3-256
   `f8c90e0bde94b602cccb8621b7362932293cae2814c999f9557139921217a2c1`.
 - [Root-257 Vote-Aggregation Product Grid](notes/root257_vote_aggregation_grid_v1_20260808T205040NYC_8d309cbae072.md),
@@ -866,7 +945,7 @@ named and live on exactly one dedicated branch.
 The newer treatment-identity note supersedes firm-count and old branch-namespace
 language in its parents without erasing their product-space content.
 
-### Hard accepted laws
+### Hard accepted design decisions
 
 - Branch per treatment:
   `carter/wip/productofmadnese/<descriptive-treatment-slug>`.
@@ -879,7 +958,7 @@ language in its parents without erasing their product-space content.
   presumed wasted. Available exposure is expected to be sufficient to learn
   coherence.
 - Summed circular logits and accumulated positive circular votes are separate
-  treatments, not one prematurely chosen law.
+  treatments, not one prematurely chosen parameterization.
 - The summed circular treatment admits an exact `O(R+V)` resultant reduction:
   `A=sum cos(phi_j)`, `B=sum sin(phi_j)`,
   `V(x)=kappa*(A*cos(theta_x)+B*sin(theta_x))`, then byte softmax.
@@ -938,7 +1017,7 @@ data/qwen3_pretrained_inputs_v1/
    `prime_phase_training.py`, checkpoint primitives, CLI, metadata, and launcher.
 2. Return readout telemetry through the compiled objective and log coherence,
    concentration, logit RMS, entropy, and scale every update.
-3. Add exact tests: 257-root law, root-0 exclusion, repeated layout, independent
+3. Add exact tests: 257-root identity, root-0 exclusion, repeated layout, independent
    input/output cells, explicit-vote versus resultant equality, probability sum,
    gradients, and checkpoint configuration.
 4. Run UV Ruff, Ruff format-check, strict Pyright, CPU forward/backward, CUDA

@@ -103,13 +103,9 @@ def main() -> None:
         "parameterization": args.parameterization,
         "boundary_distance": {
             "minimum": float(boundary_distance.min()),
-            "fraction_below_0.1": np.count_nonzero(
-                boundary_distance < 0.1
-            )
+            "fraction_below_0.1": np.count_nonzero(boundary_distance < 0.1)
             / boundary_distance.size,
-            "fraction_below_0.01": np.count_nonzero(
-                boundary_distance < 0.01
-            )
+            "fraction_below_0.01": np.count_nonzero(boundary_distance < 0.01)
             / boundary_distance.size,
         },
         "branch_occupancy": {

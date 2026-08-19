@@ -57,7 +57,9 @@ def circular_distance(left: Tensor, right: Tensor) -> Tensor:
     return torch.minimum(remainder, math.tau - remainder)
 
 
-def tensor_distance(left: Sequence[Tensor], right: Sequence[Tensor]) -> dict[str, float]:
+def tensor_distance(
+    left: Sequence[Tensor], right: Sequence[Tensor]
+) -> dict[str, float]:
     difference_square_sum = torch.zeros((), device=left[0].device)
     left_square_sum = torch.zeros((), device=left[0].device)
     right_square_sum = torch.zeros((), device=left[0].device)
@@ -137,7 +139,10 @@ def main() -> None:
         layers.append(
             {
                 "boundary": layer,
-                "compiled_gradient_rms": compiled_state.grad.square().mean().sqrt().item(),
+                "compiled_gradient_rms": compiled_state.grad.square()
+                .mean()
+                .sqrt()
+                .item(),
                 "eager_gradient_rms": eager_state.grad.square().mean().sqrt().item(),
                 "gradient_cosine": F.cosine_similarity(
                     eager_state.grad.flatten(), compiled_state.grad.flatten(), dim=0

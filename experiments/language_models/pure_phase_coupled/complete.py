@@ -52,9 +52,7 @@ def source_sha3() -> str:
     return hashlib.sha3_256(Path(__file__).read_bytes()).hexdigest()
 
 
-def prompt_sampling_seed(
-    secure_random_number: int, prompt: bytes
-) -> tuple[int, str]:
+def prompt_sampling_seed(secure_random_number: int, prompt: bytes) -> tuple[int, str]:
     """Derive one recorded uint64 seed from fresh entropy and prompt bytes."""
     secure_random_bytes = secure_random_number.to_bytes(
         SECURE_RANDOM_BITS // 8, byteorder="big"
@@ -103,9 +101,9 @@ def autoregressive_completion(
     sequence = bytearray(prompt)
     for _ in range(generated_bytes):
         tokens = torch.tensor(sequence, device=device, dtype=torch.long)[None, :]
-        positions = torch.arange(
-            len(sequence), device=device, dtype=torch.long
-        )[None, :]
+        positions = torch.arange(len(sequence), device=device, dtype=torch.long)[
+            None, :
+        ]
         documents = torch.full((1,), document, device=device, dtype=torch.long)
         with torch.autocast(
             device.type,

@@ -90,7 +90,7 @@ def _validate_partition(
     if bool(np.any(starts[1:] != ends[:-1])):
         raise ValueError(f"{name} spans must be contiguous")
     if bool(np.any(kinds > ClassRunKind.OTHER)):
-        raise ValueError(f"{name} kind lies outside the declared four-state law")
+        raise ValueError(f"{name} kind lies outside the declared four-state definition")
 
 
 def classify_grapheme(grapheme: str) -> ClassRunKind:

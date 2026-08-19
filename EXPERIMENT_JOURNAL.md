@@ -9,6 +9,82 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-18 22:27 NYC — Native complex wins the actual phase-block calculation
+
+Result `63c4775680ca` ran the same three-layer phase-coupled block stack in four
+execution/representation treatments: eager or compiled crossed with native
+complex64 or explicit float32 real/imaginary projection lowering. Each update
+executed 18 complex projections, Hermitian attention, phase coupling,
+radial/phase feed-forward operations, residuals, final normalization/gauge, a
+fixed VJP, backward, gradient clipping, and AdamW. Each of three fresh roots
+measured 30 updates per treatment, for 360 measured updates total. Both
+representations had 486,828 represented real parameters and 1,947,312 parameter
+bytes. The declared projection count is 5,690,621,952 real FLOPs per update.
+
+Across roots, eager paired-real and native-complex means were respectively
+`0.083550` and `0.114704` TFLOP/s; native/paired averaged `1.37342`. Compiled
+means were `0.181771` and `0.218293` TFLOP/s; native/paired averaged `1.20171`.
+Forward relative L2 error was `9.237e-8`, input-VJP error `1.028e-7`, parameter-
+gradient error `4.341e-7`, post-Adam parameter error `7.844e-7`, and post-Adam
+output error `4.612e-7`. Inductor still warned that it does not code-generate
+complex operators, but fusion of surrounding work made both compiled treatments
+faster. The source/result bundle is `ad7486cff906`.
+
+## 2026-08-18 21:54 NYC — RETRACTED synthetic Cartesian residual diagnostic
+
+This three-root diagnostic did run and its artifacts remain byte-preserved, but
+it did not execute the requested model calculation. Its throughput values must
+not be cited as representation performance for the phase block. It is retained
+below only as the failed experiment that motivated result `63c4775680ca`.
+
+Three fresh-root executions on the RTX 3060 with official Torch
+`2.15.0.dev20260818+cu132` measured the same real computation in two storage
+forms. Each update applied `y=(x+Wx)/sqrt(2)` to `24*64` normalized tokens with
+48 complex lanes, evaluated real/imaginary-coordinate MSE, differentiated the
+activation and dense unitary-initialized weight, and updated the weight with
+unfused, non-foreach AdamW. The paired arm used four real `linear` contractions;
+the native arm used one complex `linear`. Each arm/mode had 20 warmup updates
+and 30 interleaved raw timing rounds of 10 updates. Forward maximum error was at
+most `1.49e-7`, weight-gradient relative L2 error at most `1.86e-6`, and
+post-Adam weight relative L2 error at most `3.89e-8`.
+
+Eager native complex ran at `1,539–1,568` updates/second versus `722–741` for
+paired real: native throughput was `2.115–2.132` times paired in all three
+executions. Compiled native ran at `1,127–1,142` versus `1,146–1,156` for paired:
+native retained `0.979–0.988` of paired throughput, a `1.22–2.13%` deficit.
+Inductor explicitly reported that it does not generate complex operators; the
+compiled path accelerated the four-real-contraction arm and slowed the native
+arm relative to its eager execution. Result hashes are `772f5f01ce75`,
+`ecd42146a70d`, and `a90f1ddbe75b`; corresponding source/result bundles are
+`3146203b8662`, `8ec3e158f406`, and `93407bb25381`. This kills the claim that
+native Cartesian complex itself caused the historical roughly `2.2x` slowdown.
+It does not compare a future fused or three-real-GEMM paired lowering. A
+post-run generated-wrapper inspection found no graph break: native forward and
+backward retained respectively one and two direct complex
+`torch.ops.aten.mm.default` calls, whereas paired forward used four real
+`extern_kernels.mm` calls and Triton-fused surrounding pointwise work.
+
+## 2026-08-16 — GF257 v2 exact replay proves the evidence vertical slice
+
+One fresh-root GF257 v2 execution and one explicitly linked same-input replay
+ran on dirty HEAD `28725251c654` only after the local patched-Torch byte gate
+passed. Their distinct execution IDs begin `0f181bb8d231` and `f767277cad90`;
+result hashes begin `55f8cdaab6ab` and `d22f5dae8f7f`. Each result captures the
+exact Git status, 25-file source closure, Python/platform identity, 45 installed
+distribution records, runtime policy, and path-independent Torch admission
+`ba4c9511eccb`. Both 27-member bundles pass individual-source hashes, bounded
+ZIP validation, start/result identity, and exact regeneration in a temporary
+tree populated from the bundle rather than today's GF257 imports.
+
+The linked replay identifies the complete original result digest and matches
+its canonical scientific identity exactly (`29c6ab501cb0`); wall timings and
+execution identity are deliberately excluded. In both runs the analytic,
+shared-inferred, and transported-shared arms pass every exact check. Prefix and
+balanced stagewise controls first diverge at held-out stage four: at length 32
+they mismatch 254 and 256 values respectively, while the reusable arms mismatch
+zero. This reproduces the existing narrow factorization result; it is an
+instrument/reproducibility witness, not a new CUDA or optimization claim.
+
 ## 2026-08-15 — Fourier v2 recovers one reusable butterfly at arithmetic floor
 
 From clean pushed commit `c4e1c55`, three paired replays of the v1 root sets and
@@ -72,11 +148,11 @@ The balanced arm cyclically exposed all 30 physical cells to every logical role
 and all eight local input triples, using 480 parameters and 10,080 whole-target
 queries per step versus the shared arm's 16 parameters and 336 queries. It
 therefore shows that the old collapse came from absent exposure, not that an
-untied cell cannot learn the local law. Because width-30 physical positions
+untied cell cannot learn the shared local computation. Because width-30 physical positions
 were themselves exposed, this is not unseen-position extrapolation. Transport
 copied the learned shared cell into untied storage with zero coefficient or
 output difference. Post-hoc verifier commit `44b4a03` restricted-loaded each
-checkpoint and recomputed every reported evaluation and coefficient-law metric;
+checkpoint and recomputed every reported evaluation and coefficient-recovery metric;
 all four matched. The compact summarizer is committed at `8212e80`.
 
 ## 2026-08-14 — Calculator control audit narrows the preserved result
@@ -138,7 +214,7 @@ exploding ratios and reduced typed selector probes from 463 in eight events to
 trying to replace correct alias 49 while the wrong family-two atom 32 remained.
 Every probation was rejected, including two zero-birth candidates. The typed
 arm therefore remains outside the confirmation gate; its next change is family
-scheduling, not evidence-unit recombination. Artifact verification passed all
+proposal ordering, not evidence-unit recombination. Artifact verification passed all
 hash, source, root, restricted-load, and start/result checks. Full report:
 [second typed six-of-64 exploratory result](notes/typed_six_of_64_exploratory_result_v1_20260814T214648NYC_5628185522d6.md).
 
@@ -260,7 +336,7 @@ $env:VIRTUAL_ENV='C:\tmp\phase_prime_1k_worktree\.venv'; uv run --active --no-sy
 ## 2026-08-10 — Matched byte-input micro-Qwen3 control completed
 
 The compiled FP32 byte-input control completed 1,000 updates on the same
-Math+SciFi source corpus, split law, seed `5024853525237355514`, 12-layer
+Math+SciFi source corpus, split definition, seed `5024853525237355514`, 12-layer
 width-352 backbone, batch size 32, sequence length 64, eight evaluation
 batches, and 25-update validation interval as the recorded pretrained-input
 arm. The run used the preserved patched Torch `2.14.0a0+gitb1b3de0` build at
@@ -325,16 +401,16 @@ fixed sin/cos byte observation: with a learned bias-free input projection
 3.0465 (94,781), vs 2.9058 for the learned-embedding cell and 3.0673 for
 phase_realQK (`results/replication_20260810/microbench_qwen_encoding_matched.jsonl`).
 Corrected fully-matched decomposition: the fixed input encoding costs ~0.13
-even on a standard backbone; routing/positional law ~0.22; and given equal
+even on a standard backbone; routing/positional computation ~0.22; and given equal
 encoding and routing, the compact toroidal residual itself costs only ~0.04.
 The earlier 0.161 "state" gap was mostly encoding. The core compact-phase
 state is nearly free; the peripherals (frozen codes at input and output, and
-the score/clock law) carry the cost, and each has a demonstrated or specified
+the score/clock computation) carry the cost, and each has a demonstrated or specified
 fix.
 
-## 2026-08-10 — First parameter-matched Qwen-law control
+## 2026-08-10 — First parameter-matched Qwen-architecture control
 
-`qwen_micro_matched` (full Qwen law at width 48 / intermediate 128, 97,560
+`qwen_micro_matched` (full Qwen architecture at width 48 / intermediate 128, 97,560
 parameters — within 1.1% of the 96,519-parameter phase arms) ran against
 `phase_original` and `phase_realQK` in one same-seed invocation: 2.9058 vs
 3.2902 vs 3.0673 eval BPB at 500 steps
@@ -408,7 +484,7 @@ steps; the box+phase8 arm is missing), and one-command replication live in
 `experiments/compact_support/README.md`, results in `results/compact_support/`.
 
 Together with the parameter-matched attention audit below, the short-horizon
-deficit stack is ordered: projective-8 head (~1.7) >> routing/position law
+deficit stack is ordered: projective-8 head (~1.7) >> routing/position computation
 (~0.22) > compact-support weights (~0.16).
 
 ## 2026-08-10 — Attention audit imported with corrected provenance
@@ -418,12 +494,12 @@ with its ablation lab, byte microbench, deterministic 23M-parameter init audit,
 and results (`results/attention_apeshit/`). The parameter-matched phase-arm
 panel (96,519 params, 500 steps, prose corpus) verifies exactly: phase score
 with the broadcast clock 3.290 BPB, geometric clock bank 3.188, real RMS Q/K
-with RoPE 3.067 — routing and the positional clock law dominate the phase-arm
+with RoPE 3.067 — routing and the positional clock computation dominate the phase-arm
 gap, while the toroidal residual, coherent value transport, and byte-bit input
 are exonerated. The Qwen rows are NOT parameter-matched (+26%/+43%) and three
 figures in the note have no backing artifact; the import annotations section
-lists them. The harness's order-dependent per-variant seed law was replaced at
-landing with a same-seed-for-every-variant law, and records now carry seed,
+lists them. The harness's order-dependent per-variant seed-selection procedure was replaced at
+landing with a same seed for every variant, and records now carry seed,
 learning rate, corpus SHA3, Torch version, and Git commit.
 
 The 2026-08-08 pretrained-input micro-Qwen3 entry below remains a singleton:

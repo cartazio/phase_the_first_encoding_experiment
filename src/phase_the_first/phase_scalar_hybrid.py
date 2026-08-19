@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Amplitude-free phase/scalar transformer and its experiment runner.
 
-``phase_scalar_hybrid.v0`` carries one logical residual with two distinct laws:
+``phase_scalar_hybrid.v0`` carries one logical residual with two distinct parameterizations:
 literal S1 angles for the phase component and ordinary Euclidean addition for
 the scalar component.  No radius or persistent amplitude is attached to a
 phase coordinate.  Input tokens enter only through four concatenated phase
@@ -247,7 +247,7 @@ class PhaseInputEmbedding(nn.Module):
 
 
 class PhaseAttention(nn.Module):
-    """Independent cosine attention with a branchless Kuramoto tangent value law."""
+    """Independent cosine attention with a branchless Kuramoto tangent value computation."""
 
     def __init__(self, phase_dimensions: int, heads: int, max_step: float) -> None:
         super().__init__()

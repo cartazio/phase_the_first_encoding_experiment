@@ -45,12 +45,15 @@ class SparseFitConfig:
     exhaustive_swap_diagnostics: bool = False
 
     def __post_init__(self) -> None:
-        if min(
-            self.initial_steps,
-            self.probation_steps,
-            self.final_steps,
-            self.event_count,
-        ) < 0:
+        if (
+            min(
+                self.initial_steps,
+                self.probation_steps,
+                self.final_steps,
+                self.event_count,
+            )
+            < 0
+        ):
             raise ValueError("sparse fit step and event counts cannot be negative")
         if self.learning_rate <= 0.0:
             raise ValueError("sparse fit learning rate must be positive")
@@ -128,14 +131,17 @@ class ScalarCMLConfig:
     keep_epsilon: float = 1.0e-4
 
     def __post_init__(self) -> None:
-        if min(
-            self.initial_steps,
-            self.collection_steps,
-            self.final_steps,
-            self.event_count,
-            self.candidate_probe_count,
-            self.protection_events,
-        ) < 0:
+        if (
+            min(
+                self.initial_steps,
+                self.collection_steps,
+                self.final_steps,
+                self.event_count,
+                self.candidate_probe_count,
+                self.protection_events,
+            )
+            < 0
+        ):
             raise ValueError("scalar CML counts cannot be negative")
         if self.candidate_probe_count < 1:
             raise ValueError("scalar CML must probe at least one candidate")
@@ -302,7 +308,9 @@ def zero_gate_birth_score(
         initial = dataset.initial[sample_index : sample_index + 1]
         depth = dataset.depths[sample_index : sample_index + 1]
         target = dataset.targets[sample_index : sample_index + 1]
-        loss = torch.mean((apply_transition_depths(initial, transition, depth) - target) ** 2)
+        loss = torch.mean(
+            (apply_transition_depths(initial, transition, depth) - target) ** 2
+        )
         gradient = torch.autograd.grad(loss, candidate_block)[0]
         squared_norms.append(torch.sum(gradient.square()))
     return math.sqrt(float(torch.stack(squared_norms).mean()))
@@ -317,13 +325,13 @@ def deletion_loss_delta(
 ) -> float:
     """Signed loss change from the actual identity-replacement intervention."""
     slots = tuple(
-        ()
-        if index == family_index
-        else ((atom_id, model.atom_parameters[index]),)
+        () if index == family_index else ((atom_id, model.atom_parameters[index]),)
         for index, atom_id in enumerate(model.support)
     )
     deleted_transition = program_slots_matrix(model.dictionary, slots)
-    deleted = apply_transition_depths(dataset.initial, deleted_transition, dataset.depths)
+    deleted = apply_transition_depths(
+        dataset.initial, deleted_transition, dataset.depths
+    )
     deleted_loss = torch.mean((deleted - dataset.targets) ** 2)
     return float(deleted_loss) - _loss_value(model, dataset)
 
@@ -395,7 +403,9 @@ def _random_proposal(
         and (model.support[family_index], atom.atom_id) not in rejected
     )
     if not candidates:
-        raise RuntimeError("random controller exhausted all legal replacement proposals")
+        raise RuntimeError(
+            "random controller exhausted all legal replacement proposals"
+        )
     candidate_index = int(torch.randint(len(candidates), (), generator=generator))
     return candidates[candidate_index]
 
@@ -442,9 +452,7 @@ def run_typed_controller(
         initial_support,
         training_root_seed_hex=training_root_seed_hex,
     )
-    optimizer = torch.optim.Adam(
-        model.parameters(), lr=config.learning_rate
-    )
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
     _fit_steps(model, training_dataset, optimizer, steps=config.initial_steps)
     events: list[ControllerEvent] = []
     rejected: set[tuple[int, int]] = set()
@@ -469,9 +477,7 @@ def run_typed_controller(
         retired = model.support[family_index]
         support_before_event = model.support
         before = _loss_value(model, validation_dataset)
-        incumbent_model, incumbent_optimizer = _clone_training_branch(
-            model, optimizer
-        )
+        incumbent_model, incumbent_optimizer = _clone_training_branch(model, optimizer)
         _fit_steps(
             incumbent_model,
             training_dataset,
@@ -495,9 +501,7 @@ def run_typed_controller(
             ]
         ] = []
         for trial_family_index, trial_candidate in trial_candidates:
-            trial_model, trial_optimizer = _clone_training_branch(
-                model, optimizer
-            )
+            trial_model, trial_optimizer = _clone_training_branch(model, optimizer)
             _replace_atom(
                 trial_model,
                 trial_optimizer,
@@ -563,9 +567,7 @@ def run_typed_controller(
                     else None
                 ),
                 oracle_proposed_atom_id=(
-                    ordered_trials[0][2]
-                    if config.exhaustive_swap_diagnostics
-                    else None
+                    ordered_trials[0][2] if config.exhaustive_swap_diagnostics else None
                 ),
                 oracle_paired_improvement=(
                     incumbent_after - ordered_trials[0][0]
@@ -610,8 +612,7 @@ def run_typed_controller(
             birth_vjp_evaluations + deletion_interventions * probe_samples
         ),
         admission_target_queries=(
-            (2 * config.event_count + candidate_branch_trials)
-            * admission_samples
+            (2 * config.event_count + candidate_branch_trials) * admission_samples
         ),
         training_target_exposures=attempted_optimizer_steps * training_samples,
         retained_training_target_exposures=(
@@ -627,9 +628,7 @@ def initial_scalar_support(
     live_count: int = 12,
 ) -> tuple[ScalarCoordinateKey, ...]:
     ambient = tuple(
-        (atom.atom_id, coordinate)
-        for atom in dictionary.atoms
-        for coordinate in (0, 1)
+        (atom.atom_id, coordinate) for atom in dictionary.atoms for coordinate in (0, 1)
     )
     if not 0 < live_count <= len(ambient):
         raise ValueError("scalar live count must fit inside the ambient coordinates")
@@ -666,9 +665,7 @@ def zero_gate_scalar_birth_score(
 class _ContributionRing:
     """Four-event newest-aligned Hamming energy history for live scalars."""
 
-    _kernel = torch.tensor(
-        (0.0471, 0.4529, 0.4529, 0.0471), dtype=torch.float64
-    )
+    _kernel = torch.tensor((0.0471, 0.4529, 0.4529, 0.0471), dtype=torch.float64)
 
     def __init__(self, live_count: int) -> None:
         self._events = torch.full((4, live_count), math.exp(-30.0), dtype=torch.float64)
@@ -679,9 +676,7 @@ class _ContributionRing:
             raise ValueError("contribution event has the wrong live width")
         if bool(torch.any(gradient_energy < 0.0)):
             raise ValueError("contribution energy cannot be negative")
-        self._events[self._head % 4].copy_(
-            gradient_energy.detach() + math.exp(-30.0)
-        )
+        self._events[self._head % 4].copy_(gradient_energy.detach() + math.exp(-30.0))
         self._head += 1
 
     def square_root_estimate(self) -> Tensor:
@@ -769,9 +764,7 @@ def run_scalar_cml(
     )
     ages = [config.protection_events] * model.mutable_parameter_count
     ambient = tuple(
-        (atom.atom_id, coordinate)
-        for atom in dictionary.atoms
-        for coordinate in (0, 1)
+        (atom.atom_id, coordinate) for atom in dictionary.atoms for coordinate in (0, 1)
     )
     generator = torch.Generator(device="cpu").manual_seed(
         derive_seed(controller_root_seed_hex, "scalar-cml-proposals")
@@ -790,24 +783,20 @@ def run_scalar_cml(
             ring.square_root_estimate() + config.keep_epsilon
         )
         eligible = tuple(
-            index
-            for index, age in enumerate(ages)
-            if age >= config.protection_events
+            index for index, age in enumerate(ages) if age >= config.protection_events
         )
         if not eligible:
             raise RuntimeError("scalar CML has no retirement-eligible coordinate")
         retired_index = min(eligible, key=lambda index: float(keep_scores[index]))
         dormant = tuple(key for key in ambient if key not in model.support)
         probe_count = min(config.candidate_probe_count, len(dormant))
-        proposal_indices = torch.randperm(
-            len(dormant), generator=generator
-        )[:probe_count]
+        proposal_indices = torch.randperm(len(dormant), generator=generator)[
+            :probe_count
+        ]
         candidates = tuple(dormant[int(index)] for index in proposal_indices)
         scored = tuple(
             (
-                zero_gate_scalar_birth_score(
-                    model, probe_dataset, candidate=candidate
-                ),
+                zero_gate_scalar_birth_score(model, probe_dataset, candidate=candidate),
                 candidate,
             )
             for candidate in candidates

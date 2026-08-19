@@ -105,7 +105,9 @@ class CompactBoxLinear(PhaseAngleParameterModule):
 
     theta: nn.Parameter
 
-    def __init__(self, in_features: int, out_features: int, radius: float = 3.0) -> None:
+    def __init__(
+        self, in_features: int, out_features: int, radius: float = 3.0
+    ) -> None:
         super().__init__()
         if in_features < 1 or out_features < 1:
             raise ValueError("compact box linear needs nonempty axes")
@@ -172,7 +174,9 @@ class CompactStiefelLinear(CompactIntervalParameterModule):
     scale: nn.Parameter
     triangle_mask: Tensor
 
-    def __init__(self, in_features: int, out_features: int, radius: float = 2.0) -> None:
+    def __init__(
+        self, in_features: int, out_features: int, radius: float = 2.0
+    ) -> None:
         super().__init__()
         if in_features < 1 or out_features < 1:
             raise ValueError("compact stiefel linear needs nonempty axes")

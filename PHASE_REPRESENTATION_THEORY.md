@@ -10,9 +10,19 @@ no timestamp or draft number.
 
 ## Thesis
 
-A phase-first transformer may do more than preserve exact token identity or
+The project objective is to understand how an LLM-type model can carry and use
+more information per declared unit of model resource. A phase-first transformer
+is one candidate route: it may do more than preserve exact token identity or
 route information through angular lanes. A vector of phases can support learned
 actions of the transformation algebras that underlie symbolic calculation.
+
+“Information density” is not a free-standing capacity claim. Each experiment
+must state the behavior through which usable information is observed and the
+fixed denominator—parameters, stored bytes, activation state, memory traffic,
+or compute—including decoding and routing costs. The primary applied behavior
+is decent held-out bits per byte together with highly coherent completions;
+exact mechanism probes explain how a candidate may achieve it. Exact code-space
+cardinality without held-out use does not establish increased density.
 
 The strongest version of the hypothesis is:
 
@@ -30,7 +40,7 @@ This thesis contains three distinct claims which must not be conflated:
 2. **Relational routing.** Relative phase provides useful addresses, roles, or
    attention affinities.
 3. **Transformation representation.** Learned phase-state transformations
-   approximately respect the composition law of a symbolic algebra.
+   approximately respect the composition operation of a symbolic algebra.
 
 Success at an earlier level does not establish a later one.
 
@@ -176,6 +186,51 @@ One plausible residual state is
 \[
 x=(z,s),\qquad z\in\mathbb T^{d_\phi},\quad s\in\mathbb R^{d_s}.
 \]
+
+### Direction quotient is not radial mass conservation
+
+There is a second lawful phase-like state space which must remain distinct from
+the coordinatewise torus. For a nonzero vector over the reals or complexes,
+
+\[
+v=r u,\qquad r=\lVert v\rVert>0,\qquad \lVert u\rVert=1,
+\]
+
+a layer may act on the direction class `[v] = {alpha v : alpha > 0}` rather
+than conserve `r`. The native bulk map can then be
+
+\[
+u' = Q u,\qquad Q^\mathsf{T}Q=I
+\]
+
+in the real case, or `Q* Q = I` in the complex case. Discarding the incoming
+radius is permitted because a neural layer need not conserve physical mass.
+The output may remain a unit direction, be normalized after a nonlinear map,
+receive a new learned or derived gain, or cross-write a scalar magnitude; these
+are different layer cells.
+
+In particular, an angle-only residual can use a dense unitary internally without
+retaining its magnitudes. With coordinatewise phase `theta`, define
+
+\[
+z=\exp(i\theta),\qquad w=Qz,\qquad \theta'=\operatorname{Arg}(w).
+\]
+
+The persistent output is only `theta'`; every coordinate magnitude `|w_j|` is
+quotiented away. Row-vector notation uses `w = z Q` instead. Row versus column
+selects the tensor axis and storage convention, not a different semantic law.
+An explicit policy is required at an exactly zero output coordinate, where
+`Arg` is undefined.
+
+This sphere/projective semantics is not automatically `T^d`: a unitary or
+orthogonal rotation preserves global norm but generally not unit magnitude in
+every coordinate. The projected map `theta -> Arg(Q exp(i theta))` is nevertheless
+a lawful nonlinear endomap of the torus away from its declared zero policy;
+phase projection, rather than `Q` alone, returns it to `T^d`. Naked angles,
+unit-complex pairs, and Cartesian vectors are possible persistent or transient
+realizations, not interchangeable semantic claims. The TurboQuant-inspired
+treatment must preserve this distinction while testing whether random rotation
+supplies a useful bulk coordinate distribution.
 
 The roles are not required to be exclusive, but the working decomposition is:
 
@@ -339,7 +394,7 @@ thesis. Its result neither supports nor refutes phase representation learning.
 
 ## Experiment ladder
 
-### 0. Algebraic implementation laws
+### 0. Algebraic implementation identities
 
 Before training, implement exact reference actions and property-test their
 relations:

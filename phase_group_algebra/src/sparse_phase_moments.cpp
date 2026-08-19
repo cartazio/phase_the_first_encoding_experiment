@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
     }
     csv.close();
 
-    // Recurrence-level translation law. If P(z) annihilates roots lambda_j,
+    // Recurrence-level translation identity. If P(z) annihilates roots lambda_j,
     // translating every atom by h multiplies every root by mu=omega^h, so
     // coefficient C[i] scales by mu^i. This updates the holonomic record in O(S).
     {
@@ -308,7 +308,7 @@ int main(int argc, char** argv) {
         for (size_t i = 0; i < C.size(); ++i) {
             const uint32_t expected = mul_mod(C[i], mu_power, p);
             if (moved_C[i] != expected) {
-                std::cerr << "recurrence translation coefficient law failed at " << i << "\n";
+                std::cerr << "recurrence translation coefficient map failed at " << i << "\n";
                 return 10;
             }
             mu_power = mul_mod(mu_power, mu, p);
@@ -325,7 +325,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Exact operational laws directly on a fixed moment budget.
+    // Exact operational identities directly on a fixed moment budget.
     constexpr size_t S = 32;
     const auto x = random_signal(S, N, p, rng);
     const auto y = random_signal(S, N, p, rng);
@@ -350,7 +350,7 @@ int main(int argc, char** argv) {
     for (auto& point : shifted_signal.support) point = (point + shift) % N;
     const auto shifted_reference = moments(shifted_signal, lambda_table, 2 * S, p);
     if (shifted != shifted_reference) {
-        std::cerr << "moment shift law failed\n";
+        std::cerr << "moment shift identity failed\n";
         return 3;
     }
 
@@ -384,7 +384,7 @@ int main(int argc, char** argv) {
     }
     const auto bound_reference = moments(convolution, lambda_table, 2 * S, p);
     if (bound != bound_reference) {
-        std::cerr << "moment convolution law failed\n";
+        std::cerr << "moment convolution identity failed\n";
         return 4;
     }
 
@@ -497,14 +497,14 @@ int main(int argc, char** argv) {
     }
     ops_csv.close();
 
-    std::ofstream laws(out_dir + "/moment_laws.txt");
-    laws << "2S phase moments recover every tested S-sparse mixture exactly: PASS\n";
-    laws << "shift/binding is pointwise phase multiplication: PASS\n";
-    laws << "finite difference is pointwise multiplication by phase-1: PASS\n";
-    laws << "moment sequence is C-finite of order equal to sparse support: PASS\n";
-    laws << "translation updates recurrence coefficients by geometric scaling: PASS\n";
-    laws << "finite difference along moment index preserves annihilator: PASS\n";
-    laws.close();
+    std::ofstream checks(out_dir + "/moment_exact_checks.txt");
+    checks << "2S phase moments recover every tested S-sparse mixture exactly: PASS\n";
+    checks << "shift/binding is pointwise phase multiplication: PASS\n";
+    checks << "finite difference is pointwise multiplication by phase-1: PASS\n";
+    checks << "moment sequence is C-finite of order equal to sparse support: PASS\n";
+    checks << "translation updates recurrence coefficients by geometric scaling: PASS\n";
+    checks << "finite difference along moment index preserves annihilator: PASS\n";
+    checks.close();
 
     std::cout << "sparse moment recovery PASS through S=256; timing_sink=" << timing_sink << "\n";
     return 0;

@@ -58,7 +58,9 @@ def relative(path: Path) -> str:
 
 
 def is_ignored(path: Path) -> bool:
-    return any(part in IGNORED_PARTS for part in path.relative_to(REPOSITORY_ROOT).parts)
+    return any(
+        part in IGNORED_PARTS for part in path.relative_to(REPOSITORY_ROOT).parts
+    )
 
 
 def has_main_guard(tree: ast.AST) -> bool:
