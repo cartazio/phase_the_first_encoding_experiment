@@ -1,0 +1,31 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "batch_size": 32,
+    "depth": 2,
+    "heads": 4,
+    "hidden_width": 64,
+    "learning_rate": 0.003,
+    "tokens": 24,
+    "updates": 512,
+    "vocab": 31,
+    "width": 32
+  },
+  "cuda_version": "13.2",
+  "derived_torch_seeds": {
+    "initialization": 5965638365194650747,
+    "training_batches": 2701646218192665988
+  },
+  "device": "cuda",
+  "device_name": "NVIDIA GeForce RTX 3060",
+  "git_commit": "54d6e547c6b7966ce24e3f72d3c2c72fa03e3dcc",
+  "git_status_before": "",
+  "roots": {
+    "initialization": "3db7d149bb176aa8ef16ba6010450b70776e7b7387a825cbbc062e31c481defa",
+    "provenance": "operating-system CSPRNG via secrets.token_hex",
+    "training_batches": "935561db912e2641dc9f366adc916863ce1a15b6f5becde9e04422610288307f"
+  },
+  "schema": "log_scaled_complex_training_start.v3",
+  "torch_git_version": "e0474491d782a73b73cf132f732a8513b3c9f49d",
+  "torch_version": "2.15.0.dev20260818+cu132"
+}

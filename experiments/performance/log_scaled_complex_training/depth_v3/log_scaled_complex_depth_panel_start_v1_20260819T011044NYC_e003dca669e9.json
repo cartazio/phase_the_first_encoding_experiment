@@ -1,0 +1,42 @@
+{
+  "author": "Carter Schonwald",
+  "depths": [
+    1,
+    2,
+    4
+  ],
+  "git_commit": "54d6e547c6b7966ce24e3f72d3c2c72fa03e3dcc",
+  "git_status_before": "",
+  "invocation": [
+    "experiments\\performance\\log_scaled_complex_training\\run_depth_panel.py",
+    "--updates",
+    "512",
+    "--depths",
+    "1",
+    "2",
+    "4",
+    "--replicates",
+    "3",
+    "--out",
+    "runs\\log_scaled_complex_training\\depth_v3"
+  ],
+  "replicate_roots": [
+    {
+      "initialization": "3db7d149bb176aa8ef16ba6010450b70776e7b7387a825cbbc062e31c481defa",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "935561db912e2641dc9f366adc916863ce1a15b6f5becde9e04422610288307f"
+    },
+    {
+      "initialization": "2bf493e58da411d9720fdf51deb1aa07e061377f5eb4858a52ab810aa10dc364",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "92799b381919c7ceb44ee15804c9927fd746d913e4da4d891491cc0b295e1876"
+    },
+    {
+      "initialization": "8123491065c8c802d38eeca83df69ecc6d7da30d84614e52cc705da554f8c85e",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "be6921797edc50c7930267a3cf98ff389706db84c079e84bac0c7968b31081ab"
+    }
+  ],
+  "schema": "log_scaled_complex_depth_panel_start.v1",
+  "updates": 512
+}

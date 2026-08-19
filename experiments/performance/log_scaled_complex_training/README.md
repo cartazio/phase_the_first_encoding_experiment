@@ -2,6 +2,56 @@
 
 Author: Carter Schonwald
 
+## V3 prefix-matched depth panel
+
+Clean commit `54d6e547c6b7966ce24e3f72d3c2c72fa03e3dcc` ran three
+fresh root pairs at depths one, two, and four for 512 updates per cell. Each
+depth uses distinct blocks and one fixed unitary rotation per block. Named
+initialization substreams make the embedding, readout, and every shared block
+prefix bit-identical across depths. Unit and log-scaled arms at one depth share
+the complete initial state and training batches. The vocabulary has 31 classes,
+so a uniform predictor has cross-entropy `ln(31) = 3.4339872`.
+
+| Depth | Unit first → final | Log-scaled first → final | Log − unit final | Log/unit time |
+|---:|---:|---:|---:|---:|
+| 1 | 3.440283 → 3.372768 | 3.440494 → 3.436481 | +0.063713 | 1.027733 |
+| 2 | 3.437855 → 3.431115 | 3.456570 → 3.436109 | +0.004993 | 1.010875 |
+| 4 | 3.440027 → 3.435833 | 4.052123 → 3.433287 | −0.002546 | 1.006096 |
+
+Only the depth-one unit arm fit the generated recurrence materially in this
+512-update screen. Both depth-two arms ended near uniform-predictor loss. At
+depth four, the log-scaled arm began badly miscalibrated and reduced loss by
+`0.618836`, but only returned to uniform-predictor performance; its tiny final
+advantage over unit is not task learning.
+
+The retained radial coordinate nevertheless changed gradient transport. Across
+the final 64 updates at depth four, the mean-of-replicate median block-gradient
+ratio, log-scaled divided by unit, was `9.43`, `16.50`, `17.13`, and `4.36`
+from blocks zero through three. Larger surviving gradients did not produce
+lower-than-chance loss. The log-scaled mean log-norm orbit at the final update
+was:
+
+| Block | Input | Post-attention | Post-MLP |
+|---:|---:|---:|---:|
+| 0 | −0.526237 | −0.416118 | −0.573995 |
+| 1 | −0.573995 | −0.379386 | −0.527368 |
+| 2 | −0.527368 | −0.217279 | −0.278494 |
+| 3 | −0.278494 | −0.330103 | −0.473904 |
+
+Every recorded state passed the finite/unit-direction validity predicate. Unit
+sigmoid saturation remained zero; the maximum log-scaled saturation fraction
+was `0.0062695` at depth four. Timing is sequential eager native-complex
+training with instrumentation and optimizer work included, not isolated kernel
+throughput.
+
+The self-contained verifier found all nine intended root/depth cells, verified
+every result hash and result-to-start-record digest, and recorded one unmatched
+start artifact: the healthy replicate-one depth-four cell interrupted by the
+orchestrating agent after mistaking buffered output for a stall. Its root pair
+was replayed exactly; the interrupted start is preserved but excluded from the
+nine completed cells. The machine-readable aggregate is
+`depth_v3/log_scaled_complex_depth_panel_summary_v1_20260819T012237NYC_6961c6ee2e79.json`.
+
 ## V2 boundary-instrumented fresh-root panel
 
 Commit `15d129f72808843bdbfc067bd567b319d3cd02c0` records log scale and
