@@ -3886,7 +3886,9 @@ def train_prose_model(
     return result
 
 
-def self_test_nested_coordinate_properties(device: torch.device) -> dict[str, float | bool]:
+def self_test_nested_coordinate_properties(
+    device: torch.device,
+) -> dict[str, float | bool]:
     parser_tokens = torch.tensor(list(b"A\nB\n\nC\nD"), dtype=torch.long)
     parser_flags = prose_context_flags(parser_tokens)
     parser_provenance = source_provenance_from_flags(parser_flags)
@@ -5311,11 +5313,15 @@ def self_test(device: torch.device) -> None:
             f"polar rotation changed radii by {lane_rotation_radius_error}"
         )
     if lane_rotation_value_error > 2e-5:
-        raise AssertionError(f"polar rotation identity error {lane_rotation_value_error}")
+        raise AssertionError(
+            f"polar rotation identity error {lane_rotation_value_error}"
+        )
     if polar_addition_error > 2e-5:
         raise AssertionError(f"polar addition identity error {polar_addition_error}")
     if polar_signed_scale_error > 2e-5:
-        raise AssertionError(f"polar signed-scale identity error {polar_signed_scale_error}")
+        raise AssertionError(
+            f"polar signed-scale identity error {polar_signed_scale_error}"
+        )
     if zero_rotate_phase_error != 0.0 or zero_scale_phase_error != 0.0:
         raise AssertionError("zero-radius state retained an observable phase")
     if unit_complex_modulus_error > 2e-6:
@@ -6964,7 +6970,9 @@ def run(
         coordinate_property_preflight: dict[str, float | bool] | None = None
         if nested_context:
             coordinate_contract = verified_coordinate_contract_payload()
-            coordinate_property_preflight = self_test_nested_coordinate_properties(device)
+            coordinate_property_preflight = self_test_nested_coordinate_properties(
+                device
+            )
             progress.emit(
                 "coordinate_property_preflight",
                 {
