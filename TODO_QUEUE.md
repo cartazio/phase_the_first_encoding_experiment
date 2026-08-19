@@ -141,8 +141,11 @@ residual sum returns to the sphere by an explicit global normalization.
       complex-linear retraction, and ambient residual-addition/retraction
       properties. Compiled valid and zero probes passed on the RTX 3060; zero
       terminates the disposable process with `cudaErrorAssert`.
-- [ ] Add a distinct unit-complex attention/MLP/block transport to the live
-      hierarchical model. Do not rename or mutate the radius-carrying polar path.
+- [x] Add a distinct `unit_complex` attention/MLP/block transport to the live
+      hierarchical model without mutating the radius-carrying polar path. Each
+      layer applies its fixed shared unitary, Hermitian attention with optional
+      character-relative value rotation, and a complex gated MLP; both residual
+      sums globally renormalize. The decoder receives no magnitude channel.
 - [ ] Treat learned/derived output gain and separate scalar cross-write as later
       extensions; the first persistent state remains unit norm.
 - [ ] Build a small matched layer experiment holding work, parameters, and
@@ -302,6 +305,16 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-18: Added the native-complex unit-vector state and explicit
+  `unit_complex` hierarchical backbone. One global feature-axis norm is
+  persistent; positive scale is erased and global phase is retained. Compiled
+  CUDA normalization asserts finite/nonzero norms on device. The RTX 3060 valid
+  probe preserved unit norm and the disposable zero probe terminated with
+  `cudaErrorAssert`. Native-complex fixed-unitary, attention, rotated-value,
+  gated-MLP, two-residual, decoder, loss, and gradient properties pass. The
+  repository-wide non-mutating gate passed Ruff lint/format, strict Pyright, and
+  253 tests in 42.48 seconds.
 
 - 2026-08-18: Result `63c4775680ca` measured the actual three-layer
   phase-coupled block under eager/compiled crossed with native-complex/paired-

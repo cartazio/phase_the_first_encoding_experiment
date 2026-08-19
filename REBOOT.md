@@ -34,8 +34,13 @@ TurboQuant v1 uses iid-normal QR for a dense real orthogonal rotation. Current
 TurboVec has moved to two permutation/sign/block-Hadamard rounds; its older dense
 code used ChaCha8 Gaussian QR with diagonal-sign correction. Code reachability
 shows the hierarchical suite and separate polar-cone experiment are both live.
-Continue by adding a distinct unit-complex attention/MLP/block transport; do not
-mutate the existing radius-carrying polar types in place.
+The cumulative model now exposes a distinct `unit_complex` transport. Each layer
+applies a fixed shared unitary, native-complex Hermitian attention, optional
+character-relative score and value rotation, a complex gated MLP, and global
+renormalization after both residual sums. The token embedding's scale is erased
+on entry and the decoder receives no magnitude channel. The existing polar paths
+remain unchanged. Continue by extracting the reusable machinery still embedded
+in `polar_cone_and_angle`, then build the matched unit-vector layer experiment.
 
 ## 2026-08-16 — Reproducible-execution substrate active; GF257 v2 passes
 
