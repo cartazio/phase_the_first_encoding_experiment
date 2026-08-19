@@ -9,6 +9,28 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
+## 0. Thin local checkpoint trajectories — COMPLETE
+
+Carter explicitly reprioritized checkpoint-retention maintenance on 2026-08-16.
+For each logical run, retain the latest checkpoint at or below every power-of-ten
+training-step milestone plus the terminal checkpoint. When no terminal artifact
+exists, retain the highest numbered checkpoint as the interrupted run's final
+available state. Preserve standalone checkpoints without trajectory siblings.
+
+- [x] Inventory the current `.pt` population under `runs/` and `logs/`.
+- [x] Verify that no active process is writing repository checkpoints.
+- [x] Publish content-hashed manifest `6313a5aea726` before deletion.
+- [x] Delete only manifest-listed intermediate trajectory checkpoints.
+- [x] Reconcile retained and deleted counts and bytes after deletion.
+
+2026-08-16 completion: manifest `6313a5aea726` partitioned 1,060
+checkpoints across 35 logical trajectories. The manifest-driven pass rehashed
+and removed exactly 894 numbered intermediates totaling 206,047,811,288 bytes
+(191.90 GiB). It retained 166 checkpoints totaling 32,366,988,374 bytes
+(30.14 GiB), then rehashed every survivor. Completion receipt
+`5a9fa22a06b8` records the reconciled result. No directories, standalone
+checkpoints, Git objects, experiments, or processes were removed or changed.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
