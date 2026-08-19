@@ -38,7 +38,7 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | `language_models/pure_phase_coupled/` | Can a pure-phase residual use immutable per-layer sequence characters and compact/circular harmonic score atoms? |
 | `language_models/polar_cone_and_angle/` | How do paired-real controls, an apex-safe polar cone, and literal scalar angles compare at matched language-model scale? |
 | `language_models/hierarchical_phase_token/` | Do typed token, sequence-arrival, and nested source-provenance phase coordinates help under a deterministic score-once protocol? |
-| `retrieval/synthetic_coordinate/` | Which relation law generalizes over held-out synthetic coordinate offsets? |
+| `retrieval/synthetic_coordinate/` | Which relation computation generalizes over held-out synthetic coordinate offsets? |
 | `language_models/context_phase_factors/` | Which of the 16 token/sequence/hierarchy/flag phase-factor arms contributes under a fixed prose protocol? |
 | `language_models/nested_provenance_phase_forecast/` | Is nested provenance merely decodable, or does its auxiliary objective shape the byte model? |
 | `language_models/projective_phase_readout/` | Does gauge-invariant Fubini--Study token readout improve over the ordinary readout path? |
@@ -80,11 +80,11 @@ typed, ordered comparison presets without copying training or evaluation code.
 These are observed recurrences, not requests for a generic framework:
 
 - The cumulative suite still contains about 2,700 lines of three concrete
-  self-test harnesses. Extract those tests next; do not invent a law framework.
+  self-test harnesses. Extract those tests next; do not invent a generic property framework.
 - `CausalByteTransformer` still stores tensor, native-polar, and magnitude-trace
   backbones together and narrows them repeatedly. A small backbone protocol is
   justified when that area is next changed.
-- `ModelKind` repeatedly decodes relation law, value rotation, and nonlinear
+- `ModelKind` repeatedly decodes relation computation, value rotation, and nonlinear
   phase coupling from strings. A frozen architecture-arm record is the next
   honest type boundary.
 - `coords` in the corpus path means a legacy four-column tensor, not the typed

@@ -35,7 +35,7 @@ from phase_the_first.pure_phase_language_model import (
 
 def _prediction_radians(prediction: object) -> Tensor:
     if not isinstance(prediction, OrthogonalRayBitCoordinates):
-        raise TypeError("smoke requires the orthogonal-ray prediction law")
+        raise TypeError("smoke requires the orthogonal-ray prediction parameterization")
     return prediction.radians
 
 

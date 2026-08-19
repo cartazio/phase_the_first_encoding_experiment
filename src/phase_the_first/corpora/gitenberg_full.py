@@ -410,7 +410,7 @@ def index_existing(output_root: Path) -> dict[str, object]:
 def repair_harvested_source(
     catalog_root: Path, output_root: Path, *, ebook_id: int
 ) -> dict[str, object]:
-    """Replace one harvested source after a selection-law correction."""
+    """Replace one harvested source after a selection-procedure correction."""
     books, repositories, _, _ = selected_books_and_repositories(catalog_root)
     matching_books = [book for book in books if book.ebook_id == ebook_id]
     if len(matching_books) != 1:

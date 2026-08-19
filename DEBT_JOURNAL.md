@@ -4,7 +4,7 @@ Author: Carter Schonwald
 
 Newest entries go first. Entries record evidenced implementation debt with its
 consequence and an executable discharge condition. This is not a general TODO
-list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted laws in
+list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted design decisions in
 `DESIGN_JOURNAL.md`, and measurements in `EXPERIMENT_JOURNAL.md`.
 
 ## 2026-08-10 — CP1252 byte classifier mislabels UTF-8 corpora
@@ -36,7 +36,7 @@ bypassed UV with hard-coded Python executables.
 
 Pay this debt by extracting a typed experiment-runtime library in which a model
 supplies batch preparation, forward loss, evaluation, and model-specific
-metadata while the library owns scheduling, journal publication, checkpointing,
+metadata while the library owns proposal ordering, journal publication, checkpointing,
 resume, build activity, and runtime/source provenance. The debt is discharged
 only when both PrimePhase and Qwen3 use the shared path and tests demonstrate:
 every-step measurements survive buffered publication; validation and checkpoint

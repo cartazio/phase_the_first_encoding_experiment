@@ -1,4 +1,4 @@
-"""Prove the root-257 repeated-input and circular-resultant readout laws.
+"""Prove the root-257 repeated-input and circular-resultant readout checks.
 
 Author: Carter Schonwald
 """
@@ -27,7 +27,7 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseByteInput,
     PrimePhaseByteOutput,
     PrimePhaseLanguageModel,
-    PrimePhaseRoot257ScaleLaw,
+    PrimePhaseRoot257ScaleParameterization,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
     accumulated_positive_vote_logits,
@@ -215,17 +215,17 @@ def check_axis_independence() -> None:
         ),
     )
     for byte_input, byte_output in combinations:
-        scale_law = (
-            PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+        scale_parameterization = (
+            PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION
             if byte_output
             is PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
-            else PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+            else PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
         )
         model = PrimePhaseLanguageModel(
             MatrixParameterization.EUCLIDEAN,
             byte_input,
             byte_output,
-            scale_law,
+            scale_parameterization,
         )
         if model.byte_input is not byte_input or model.byte_output is not byte_output:
             raise AssertionError("PrimePhase input/output axes were coupled")
@@ -235,18 +235,18 @@ def check_output_scale_optimizer_policy() -> None:
     treatments = (
         (
             Root257SummedCircularOutputHead(),
-            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL,
+            PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL,
             torch.tensor(1.0 / RESIDUAL_PHASES),
         ),
         (
             Root257AccumulatedPositiveCircularVoteOutputHead(),
-            PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION,
+            PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION,
             torch.tensor(1.0),
         ),
     )
-    for head, expected_law, expected_scale in treatments:
-        if head.scale_law is not expected_law:
-            raise AssertionError("root-257 output head lost its named scale law")
+    for head, expected_parameterization, expected_scale in treatments:
+        if head.scale_parameterization is not expected_parameterization:
+            raise AssertionError("root-257 output head lost its named scale parameterization")
         if not torch.allclose(
             torch.exp(head.logit_log_scale), expected_scale, rtol=1.0e-6, atol=0.0
         ):

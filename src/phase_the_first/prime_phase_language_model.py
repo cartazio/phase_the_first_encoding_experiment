@@ -80,14 +80,14 @@ class PrimePhaseByteOutput(str, Enum):
 
 
 class PrimePhaseProjectiveReadoutInitialization(str, Enum):
-    """Named initialization laws for the learned projective byte observer."""
+    """Named initialization distributions for the learned projective byte observer."""
 
     UNIFORM_LOGITS_ZERO = "uniform_logits_zero"
     HISTORICAL_XAVIER_NORMAL_SQRT2 = "historical_xavier_normal_sqrt2"
     SMALL_NONZERO_NORMAL_STD_1E3 = "small_nonzero_normal_std_1e3"
 
 
-class PrimePhaseRoot257ScaleLaw(str, Enum):
+class PrimePhaseRoot257ScaleParameterization(str, Enum):
     """Named scale parameterizations for root-257 circular candidate logits."""
 
     LEARNED_RAW_INVERSE_RESIDUAL = "learned_raw_inverse_residual"
@@ -359,7 +359,7 @@ def initialize_projective_readout_(
     output: PrimePhaseOutputHead,
     initialization: PrimePhaseProjectiveReadoutInitialization,
 ) -> None:
-    """Initialize the learned observer under one explicit treatment law."""
+    """Initialize the learned observer under one explicit treatment definition."""
     if (
         initialization
         is PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
@@ -386,14 +386,14 @@ class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
 
     def __init__(
         self,
-        scale_law: PrimePhaseRoot257ScaleLaw = (
-            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        scale_parameterization: PrimePhaseRoot257ScaleParameterization = (
+            PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
         ),
     ) -> None:
         super().__init__()
-        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL:
+        if scale_parameterization is not PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL:
             raise ValueError("summed root-257 logits require inverse-residual scale")
-        self.scale_law = scale_law
+        self.scale_parameterization = scale_parameterization
         angles = root257_ordered_byte_codebook().squeeze(-1)
         self.register_buffer("candidate_angles", angles, persistent=True)
         self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
@@ -453,16 +453,16 @@ class Root257AccumulatedPositiveCircularVoteOutputHead(
 
     def __init__(
         self,
-        scale_law: PrimePhaseRoot257ScaleLaw = (
-            PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+        scale_parameterization: PrimePhaseRoot257ScaleParameterization = (
+            PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION
         ),
     ) -> None:
         super().__init__()
-        if scale_law is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION:
+        if scale_parameterization is not PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION:
             raise ValueError(
                 "positive root-257 votes require learned unit concentration"
             )
-        self.scale_law = scale_law
+        self.scale_parameterization = scale_parameterization
         angles = root257_ordered_byte_codebook().squeeze(-1)
         self.register_buffer("candidate_angles", angles, persistent=True)
         self.register_buffer("candidate_cosine", torch.cos(angles), persistent=True)
@@ -514,8 +514,8 @@ class PrimePhaseLanguageModel(nn.Module):
         matrix_parameterization: MatrixParameterization = MatrixParameterization.EUCLIDEAN,
         byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS,
         byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS,
-        root257_scale_law: PrimePhaseRoot257ScaleLaw = (
-            PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        root257_scale_parameterization: PrimePhaseRoot257ScaleParameterization = (
+            PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
         ),
         projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
             PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
@@ -524,7 +524,7 @@ class PrimePhaseLanguageModel(nn.Module):
         super().__init__()
         self.byte_input = byte_input
         self.byte_output = byte_output
-        self.root257_scale_law = root257_scale_law
+        self.root257_scale_parameterization = root257_scale_parameterization
         self.projective_readout_initialization = projective_readout_initialization
         if byte_input is PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS:
             token_codebook = centered_orthogonal_bit_byte_codebook()
@@ -550,10 +550,10 @@ class PrimePhaseLanguageModel(nn.Module):
         if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
             self.output = PrimePhaseOutputHead()
         elif byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS:
-            self.output = Root257SummedCircularOutputHead(root257_scale_law)
+            self.output = Root257SummedCircularOutputHead(root257_scale_parameterization)
         else:
             self.output = Root257AccumulatedPositiveCircularVoteOutputHead(
-                root257_scale_law
+                root257_scale_parameterization
             )
         for module in self.blocks:
             if not isinstance(module, PrimePhaseBlock):

@@ -160,7 +160,7 @@ def recompute_semantic_metrics(
     if not isinstance(transported, PositionwisePhaseFullAdderCircuit):
         raise TypeError("restored transported model has the wrong type")
     expanded_shared = shared.coefficients.expand(config.maximum_width, -1, -1)
-    law_checks = {
+    property_checks = {
         "balanced_cloned_to_shared_coefficient_max_abs": (
             coefficient_max_abs_difference(
                 balanced_cloned.coefficients,
@@ -174,7 +174,7 @@ def recompute_semantic_metrics(
             )
         ),
     }
-    return evaluation, law_checks
+    return evaluation, property_checks
 
 
 def verify(
@@ -236,7 +236,7 @@ def verify(
         checkpoint.get("model_states"),
         maximum_width=config.maximum_width,
     )
-    recomputed_evaluation, recomputed_law_checks = recompute_semantic_metrics(
+    recomputed_evaluation, recomputed_property_checks = recompute_semantic_metrics(
         checkpoint.get("model_states"),
         config,
     )
@@ -246,9 +246,9 @@ def verify(
         label="evaluation",
     )
     require_semantic_match(
-        result.get("executable_law_checks"),
-        recomputed_law_checks,
-        label="executable_law_checks",
+        result.get("executable_property_checks"),
+        recomputed_property_checks,
+        label="executable_property_checks",
     )
 
     start_value = result.get("start_record")

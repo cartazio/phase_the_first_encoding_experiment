@@ -1,4 +1,4 @@
-"""Parameter-matched Qwen3-nano models with explicit input laws.
+"""Parameter-matched Qwen3-nano models with explicit input parameterizations.
 
 The Transformer backbone is intentionally identical between variants.  Only the
 map from byte/document coordinates into the real residual stream changes:
@@ -323,7 +323,7 @@ class Qwen3Block(nn.Module):
 
 
 def initialize_qwen3_module(module: nn.Module) -> None:
-    """Apply the Qwen-style normal law to trainable dense coefficients."""
+    """Apply the Qwen-style normal distribution to trainable dense coefficients."""
     if isinstance(module, nn.Linear):
         nn.init.normal_(module.weight, mean=0.0, std=0.02)
 

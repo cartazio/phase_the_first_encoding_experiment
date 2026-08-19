@@ -2,7 +2,7 @@
 
 The byte stream is segmented by a deterministic transducer: maximal runs of
 one semantic kind (alphanumeric / whitespace / symbolic / other, the repo's
-grapheme-aware UTF-8 class-run law), split at capacity ``k`` into continuation
+grapheme-aware UTF-8 class-run encoding), split at capacity ``k`` into continuation
 packets.  Because segmentation is a pure function of the bytes,
 p(bytes) factorizes exactly over per-byte conditionals with zero probability
 mass spent on boundaries: the global model consumes packets 1..t, and a causal

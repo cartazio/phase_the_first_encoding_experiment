@@ -37,7 +37,11 @@ from .corpus_sampling import (
     map_corpus,
 )
 from .packing import tensor_content_hash
-from .perturbation import UpdateConeLaw, UpdateConeResult, select_update_cone_candidate
+from .perturbation import (
+    UpdateConeDistribution,
+    UpdateConeResult,
+    select_update_cone_candidate,
+)
 from .phase_scalar_hybrid import (
     checkpoint_provenance,
     file_sha3_256,
@@ -116,7 +120,7 @@ class ProjectiveFourierTrainingConfig:
     block_attn_res: bool = False
     attn_res_block_size: int = 4
     update_cone_interval: int = 0
-    update_cone_law: str = "none"
+    update_cone_distribution: str = "none"
     update_cone_radial_sigma: float = 0.1
     update_cone_angular_sigma: float = 0.05
     update_cone_angular_aperture: float = 0.25
@@ -260,17 +264,17 @@ def validate_training_config(config: ProjectiveFourierTrainingConfig) -> None:
     ):
         if not math.isfinite(value) or value < 0.0 or (not allow_zero and value == 0.0):
             raise ValueError(f"{label} must be finite and {'nonnegative' if allow_zero else 'positive'}")
-    cone_enabled = config.update_cone_law != "none"
+    cone_enabled = config.update_cone_distribution != "none"
     if config.update_cone_interval < 0:
         raise ValueError("update-cone interval must be nonnegative")
     if cone_enabled != (config.update_cone_interval > 0):
-        raise ValueError("update-cone law and interval must be enabled together")
-    if config.update_cone_law not in {
+        raise ValueError("update-cone distribution and interval must be enabled together")
+    if config.update_cone_distribution not in {
         "none",
         "clipped_gaussian",
         "centered_binomial",
     }:
-        raise ValueError("unknown update-cone law")
+        raise ValueError("unknown update-cone distribution")
     if config.update_cone_candidate_count < 2:
         raise ValueError("update-cone candidates must include Adam plus a neighbor")
     if config.update_cone_eval_batches < 1:
@@ -572,7 +576,7 @@ def restore_checkpoint(
     torch.cuda.set_rng_state_all(cast(list[Tensor], payload["cuda_rng"]))
     random.setstate(cast(PythonRandomState, payload["python_rng"]))
     update_cone_state = cast(dict[str, Tensor], payload.get("update_cone", {}))
-    if config.update_cone_law != "none":
+    if config.update_cone_distribution != "none":
         if update_cone_probe is None or update_cone_generator is None:
             raise ValueError("enabled update cone requires resumable probe state")
         if set(update_cone_state) != {"probe_generator", "proposal_generator"}:
@@ -782,8 +786,8 @@ def run(
         },
         "optimizer": {"name": "AdamW", "betas": [0.9, 0.95], "fused": True},
         "update_cone": {
-            "enabled": config.update_cone_law != "none",
-            "law": config.update_cone_law,
+            "enabled": config.update_cone_distribution != "none",
+            "distribution": config.update_cone_distribution,
             "axis": "exact_adamw_parameter_displacement",
             "candidate_zero": "exact_adamw_update",
             "acceptance": "greedy_fixed_probe_rejection_not_hastings",
@@ -945,7 +949,7 @@ def run(
                         parameters,
                         pre_update_snapshots,
                         probe_objective,
-                        law=cast(UpdateConeLaw, config.update_cone_law),
+                        distribution=cast(UpdateConeDistribution, config.update_cone_distribution),
                         radial_sigma=config.update_cone_radial_sigma,
                         angular_sigma=config.update_cone_angular_sigma,
                         angular_aperture=config.update_cone_angular_aperture,
@@ -967,7 +971,7 @@ def run(
                 cone_record = {
                     "event": "update_cone",
                     "step": step,
-                    "law": latest_update_cone.law,
+                    "distribution": latest_update_cone.distribution,
                     "accepted": latest_update_cone.accepted,
                     "selected_candidate": latest_update_cone.selected_candidate,
                     "candidate_probe_bpb": latest_update_cone.candidate_losses,
@@ -1114,7 +1118,7 @@ def run(
                             ],
                             "proposal_generator": update_cone_generator.get_state(),
                         }
-                        if config.update_cone_law != "none"
+                        if config.update_cone_distribution != "none"
                         else None
                     ),
                 )
@@ -1171,7 +1175,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--block-attn-res", action="store_true")
     parser.add_argument("--attn-res-block-size", type=int, default=4)
     parser.add_argument(
-        "--update-cone-law",
+        "--update-cone-distribution",
         choices=("none", "clipped_gaussian", "centered_binomial"),
         default="none",
     )
@@ -1210,7 +1214,7 @@ def main() -> None:
         block_attn_res=cast(bool, args.block_attn_res),
         attn_res_block_size=cast(int, args.attn_res_block_size),
         update_cone_interval=cast(int, args.update_cone_every),
-        update_cone_law=cast(str, args.update_cone_law),
+        update_cone_distribution=cast(str, args.update_cone_distribution),
         update_cone_radial_sigma=cast(float, args.update_cone_radial_sigma),
         update_cone_angular_sigma=cast(float, args.update_cone_angular_sigma),
         update_cone_angular_aperture=cast(float, args.update_cone_angular_aperture),

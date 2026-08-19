@@ -48,7 +48,7 @@ from .prime_phase_language_model import (
     PrimePhaseLanguageModel,
     PrimePhaseOutputHead,
     PrimePhaseProjectiveReadoutInitialization,
-    PrimePhaseRoot257ScaleLaw,
+    PrimePhaseRoot257ScaleParameterization,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
 )
@@ -67,7 +67,7 @@ from .training_schedule import logarithmic_event_steps, periodic_event_steps
 
 
 class PrimePhaseMatrixOptimizerTreatment(str, Enum):
-    """Optimizer-coordinate law for compact matrix angles."""
+    """Optimizer-coordinate parameterization for compact matrix angles."""
 
     SHARED_ANGLE_STEP = "shared_angle_step"
     MATRIX_LEARNING_RATE_PI = "matrix_learning_rate_pi"
@@ -98,8 +98,8 @@ class PrimePhaseTrainingConfig:
     phase_dtype: str = "float32"
     byte_input: PrimePhaseByteInput = PrimePhaseByteInput.CENTERED_ORTHOGONAL_BITS
     byte_output: PrimePhaseByteOutput = PrimePhaseByteOutput.PROJECTIVE_BITS
-    root257_scale_law: PrimePhaseRoot257ScaleLaw = (
-        PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+    root257_scale_parameterization: PrimePhaseRoot257ScaleParameterization = (
+        PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
     )
     projective_readout_initialization: PrimePhaseProjectiveReadoutInitialization = (
         PrimePhaseProjectiveReadoutInitialization.HISTORICAL_XAVIER_NORMAL_SQRT2
@@ -126,15 +126,15 @@ def _validate_config(config: PrimePhaseTrainingConfig) -> None:
     _validate_matrix_optimizer_treatment(config)
     if (
         config.byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS
-        and config.root257_scale_law
-        is not PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL
+        and config.root257_scale_parameterization
+        is not PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
     ):
         raise ValueError("summed root-257 logits require inverse-residual scale")
     if (
         config.byte_output
         is PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
-        and config.root257_scale_law
-        is not PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION
+        and config.root257_scale_parameterization
+        is not PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION
     ):
         raise ValueError("positive root-257 votes require unit concentration")
     if (
@@ -417,7 +417,7 @@ def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, obje
     record["matrix_optimizer_treatment"] = config.matrix_optimizer_treatment.value
     record["byte_input"] = config.byte_input.value
     record["byte_output"] = config.byte_output.value
-    record["root257_scale_law"] = config.root257_scale_law.value
+    record["root257_scale_parameterization"] = config.root257_scale_parameterization.value
     record["projective_readout_initialization"] = (
         config.projective_readout_initialization.value
     )
@@ -570,7 +570,7 @@ def run(
         matrix_parameterization=config.matrix_parameterization,
         byte_input=config.byte_input,
         byte_output=config.byte_output,
-        root257_scale_law=config.root257_scale_law,
+        root257_scale_parameterization=config.root257_scale_parameterization,
         projective_readout_initialization=(config.projective_readout_initialization),
     ).to(device=device, dtype=phase_dtype)
     eager_objective = PrimePhaseTrainingObjective(model)
@@ -641,7 +641,7 @@ def run(
         },
         "byte_input": config.byte_input.value,
         "byte_output": config.byte_output.value,
-        "root257_scale_law": config.root257_scale_law.value,
+        "root257_scale_parameterization": config.root257_scale_parameterization.value,
         "projective_readout_initialization": (
             config.projective_readout_initialization.value
         ),
@@ -925,9 +925,9 @@ def arguments() -> argparse.Namespace:
         default=PrimePhaseByteOutput.PROJECTIVE_BITS.value,
     )
     parser.add_argument(
-        "--root257-scale-law",
-        choices=tuple(item.value for item in PrimePhaseRoot257ScaleLaw),
-        default=PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL.value,
+        "--root257-scale-parameterization",
+        choices=tuple(item.value for item in PrimePhaseRoot257ScaleParameterization),
+        default=PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL.value,
     )
     parser.add_argument(
         "--projective-readout-initialization",
@@ -956,7 +956,7 @@ def main() -> None:
         phase_dtype=cast(str, args.phase_dtype),
         byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
         byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
-        root257_scale_law=PrimePhaseRoot257ScaleLaw(cast(str, args.root257_scale_law)),
+        root257_scale_parameterization=PrimePhaseRoot257ScaleParameterization(cast(str, args.root257_scale_parameterization)),
         projective_readout_initialization=PrimePhaseProjectiveReadoutInitialization(
             cast(str, args.projective_readout_initialization)
         ),

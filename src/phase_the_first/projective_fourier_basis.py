@@ -1,4 +1,4 @@
-"""Half-restricted C257 Fourier bins and projective update laws.
+"""Half-restricted C257 Fourier bins and projective update distributions.
 
 The language candidate restricts the prime representation twice without
 changing its modulus: frequencies retain DC plus one of each of 128 conjugate
@@ -184,7 +184,7 @@ def projective_doubled_observations(amplitude: Tensor, phase: Tensor) -> Tensor:
     """Observe a half-circle phase without choosing an oriented lift.
 
     This is invariant under ``phase -> phase + pi`` with amplitude unchanged and
-    is the observation law for the half-restricted C257 language candidate.
+    is the observation map for the half-restricted C257 language candidate.
     """
 
     _real_same_shape("projective doubled observations", (amplitude, phase))
