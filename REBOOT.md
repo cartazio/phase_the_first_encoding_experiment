@@ -8,6 +8,27 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-18 — Matched unit/ambient native-complex scale axis implemented
+
+The hierarchical model now exposes `unit_complex` and `ambient_complex` through
+one `NativeComplexBlock` implementation. Both treatments have byte-identical
+named parameters and buffers under the same seeds and execute the same fixed
+unitary rotation, native-complex projections, causal sigmoid attention,
+coordinate relation score, optional value rotation, complex gated MLP,
+residuals, and magnitude-free decoder interface. The unit arm globally
+renormalizes at token entry and after each residual sum; the ambient arm does
+not. Focused tests distinguish sigmoid from softmax, prove exact initial-state
+matching, preserve the unit norm in the unit arm, preserve nonunit radius in a
+zero-update ambient witness, and run loss/backward through both full causal
+models.
+
+The ambient comparison adds a live distributional hypothesis: multiplicative
+layerwise norm gains may accumulate additively in log-radius and form a
+log-normal-like bulk, while radius-sensitive Hermitian logits may drive sigmoid
+saturation. No such distribution has been measured yet. The matched experiment
+must record per-boundary log norms and increments, sigmoid score/weight
+saturation, invalid counts, loss/gradient behavior, and throughput.
+
 ## 2026-08-18 — Unit-complex-vector semantics selected and implemented
 
 Queue item 0b now uses globally unit-normalized native-complex Cartesian vectors.
@@ -15,8 +36,8 @@ Positive scale is discarded; global complex phase is retained. This state is
 neither a coordinatewise unit-phasor torus nor a global-phase projective quotient.
 `src/phase_the_first/unit_complex_vector.py` implements the smart constructor,
 shared fixed unitary rotation, complex-Gaussian QR sampler with phase correction,
-native-complex linear retraction, and ambient residual addition followed by one
-global normalization. Finite, nonzero norms are enforced by a CUDA device-side
+native-complex linear renormalization, and ambient residual addition followed by
+one global normalization. Finite, nonzero norms are enforced by a CUDA device-side
 asynchronous assertion rather than a tensor-to-host branch. On the RTX 3060,
 the fullgraph-compiled valid probe preserved unit norm and the zero probe died
 with `cudaErrorAssert`; the disposable process printed the declared invariant.

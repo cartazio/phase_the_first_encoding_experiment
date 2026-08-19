@@ -146,6 +146,20 @@ residual sum returns to the sphere by an explicit global normalization.
       layer applies its fixed shared unitary, Hermitian attention with optional
       character-relative value rotation, and a complex gated MLP; both residual
       sums globally renormalize. The decoder receives no magnitude channel.
+- [x] Add a matched `ambient_complex` policy to the same native-complex block.
+      Same-seed parameters and buffers match the unit arm exactly; only token-
+      entry and post-residual global normalization boundaries differ. Both arms
+      now use masked sigmoid rather than softmax attention.
+- [ ] Instrument both native-complex policies at token entry, post-attention,
+      and post-MLP boundaries. Record radius/log-radius distributions,
+      layerwise log-radius increments, sigmoid logit/weight saturation, invalid
+      counts, loss/gradient statistics, and throughput. Test rather than assume
+      a log-normal ambient radius law.
+- [ ] Run the small matched unit-versus-ambient layer experiment with identical
+      inputs, initialization, work, parameter count, and magnitude-free decoder
+      interface. Keep raw Hermitian logits primary; cosine-normalized sigmoid
+      scoring is a separately labeled later ablation if radial feedback needs
+      isolation.
 - [ ] Treat learned/derived output gain and separate scalar cross-write as later
       extensions; the first persistent state remains unit norm.
 - [ ] Build a small matched layer experiment holding work, parameters, and

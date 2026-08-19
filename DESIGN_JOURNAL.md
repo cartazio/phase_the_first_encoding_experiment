@@ -7,6 +7,27 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-18 — Unit versus ambient scale is one matched native-complex axis
+
+The first layer comparison uses one native-complex block implementation and two
+persistent-scale policies. The `unit_complex` arm globally L2-normalizes at
+token entry and after each attention and MLP residual sum. The
+`ambient_complex` arm keeps the same inputs, fixed unitary rotations, sigmoid
+Hermitian attention, complex MLP, parameters, initialization, residuals, and
+decoder interface, but performs none of those normalizations. Both arms retain
+global complex phase and use no separate magnitude channel at readout.
+
+The ambient arm may develop a multiplicative radius process: layerwise positive
+norm gains add in log-radius coordinates and could produce a log-normal-like
+bulk. Raw Hermitian sigmoid logits also scale with query/key radii, so radial
+spread may couple to gate saturation. This is a hypothesis, not a selected
+distributional model. Measure per-boundary log norms, log-norm increments,
+sigmoid saturation, finite/overflow counts, loss, gradients, and throughput.
+The Hermitian content score is invariant to a shared unitary rotation of its
+projected query and key; sigmoid alone does not make the complete attention
+module radially symmetric, especially because coordinate modulation is a
+separate score term.
+
 ## 2026-08-18 22:47 NYC — Persistent phase state is a native-complex unit vector
 
 Each token state is `u in C^d` with one global constraint `||u||_2 = 1` across
@@ -17,7 +38,7 @@ the mathematical column-vector action `u' = Q u` executes as `F.linear(u, Q)`.
 
 The sphere is not closed under addition. Complex weights and intermediate
 activations instead live in the ambient vector space `C^d`; a nonunitary map or
-residual computes there and then globally normalizes its nonzero result. A
+residual computes there and then globally renormalizes its nonzero result. A
 unitary map stays on the sphere directly. Finite, nonzero norms are enforced in
 compiled CUDA by a device-side asynchronous assertion, not a host synchronization
 or fabricated fallback. Learned/derived gains and scalar cross-writes remain
