@@ -321,6 +321,17 @@ tuned while item 3 is active.
 
 ## Execution log
 
+- 2026-08-18: Corrected “log normals” to Carter's intended log-scale
+  coefficient encoding, not a log-normal distribution hypothesis. Removed the
+  mistakenly raw ambient transport surface. Added canonical-zero log-scaled
+  complex vectors, max-factored stable addition, log-scale-preserving complex
+  linear maps, and overflow-free signed log-scaled sigmoid evaluation. Exact
+  cancellation yields `log_scale=-inf` with canonical first-basis direction;
+  the unit arm retains device-fault semantics for normalization of zero. The
+  unit-complex block now uses masked sigmoid rather than softmax attention.
+  Repository-wide Ruff lint/format, strict Pyright, and all 260 tests passed in
+  32.64 seconds with unchanged Git status and patch witnesses.
+
 - 2026-08-18: Added the native-complex unit-vector state and explicit
   `unit_complex` hierarchical backbone. One global feature-axis norm is
   persistent; positive scale is erased and global phase is retained. Compiled
