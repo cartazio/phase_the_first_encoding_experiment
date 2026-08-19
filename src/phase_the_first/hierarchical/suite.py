@@ -996,7 +996,14 @@ def block_transport_from_cli(kind: BlockMagnitudeTransportKind) -> BlockTranspor
 
 def block_transport_payload(spec: BlockTransportSpec) -> dict[str, object]:
     payload: dict[str, object] = {"kind": spec.kind}
-    if isinstance(spec, ParameterMatchedNativePolarBlockTransport):
+    if isinstance(spec, UnitComplexBlockTransport):
+        payload.update(
+            {
+                "persistent_state": "unit_sphere_in_complex_vector_space",
+                "positive_scale": "discarded_at_entry_and_residual_boundaries",
+            }
+        )
+    elif isinstance(spec, ParameterMatchedNativePolarBlockTransport):
         payload.update(
             {
                 "reference": "paired_real_tensor",
@@ -2207,8 +2214,8 @@ class PolarNativeBlock(nn.Module):
         return state.add(self.feed_forward(self.norm2(state)))
 
 
-class UnitComplexAttention(nn.Module):
-    """Hermitian attention with native-complex projections and values."""
+class NativeComplexAttention(nn.Module):
+    """Sigmoid Hermitian attention with native-complex projections and values."""
 
     rotation_basis: nn.Parameter | None
     rotation_mix: nn.Parameter | None
@@ -2262,12 +2269,11 @@ class UnitComplexAttention(nn.Module):
 
     def forward(
         self,
-        state: UnitComplexVector,
+        value: Tensor,
         coords: Tensor | AttentionCoordinates,
     ) -> Tensor:
-        value = state.value
-        if state.axis != value.ndim - 1:
-            raise ValueError("unit-complex attention requires the final feature axis")
+        if not torch.is_complex(value):
+            raise TypeError("native-complex attention requires a complex tensor")
         batch, tokens, _ = value.shape
         heads = self.config.heads
         qkv = self.qkv(value).reshape(batch, tokens, 3, heads, self.head_width)
@@ -2311,7 +2317,7 @@ class UnitComplexAttention(nn.Module):
         else:
             forbidden = torch.eye(tokens, device=value.device, dtype=torch.bool)
         score = score.masked_fill(forbidden[None, None, :, :], float("-inf"))
-        attention = torch.softmax(score, dim=-1)
+        attention = torch.sigmoid(score)
         ordinary = torch.einsum(
             "bhij,bhjd->bhid", attention.to(transported_value.dtype), transported_value
         )
@@ -2335,7 +2341,7 @@ class UnitComplexAttention(nn.Module):
         return self.out(output)
 
 
-class UnitComplexFeedForward(nn.Module):
+class NativeComplexFeedForward(nn.Module):
     """Complex MLP whose real gate changes magnitude only inside the branch."""
 
     def __init__(self, complex_width: int, hidden_width: int) -> None:
@@ -2344,14 +2350,14 @@ class UnitComplexFeedForward(nn.Module):
         self.gate = NativeComplexLinear(complex_width, hidden_width)
         self.out = NativeComplexLinear(hidden_width, complex_width)
 
-    def forward(self, state: UnitComplexVector) -> Tensor:
-        content = self.content(state.value)
-        gate = torch.sigmoid(self.gate(state.value).real)
+    def forward(self, value: Tensor) -> Tensor:
+        content = self.content(value)
+        gate = torch.sigmoid(self.gate(value).real)
         return self.out(content * gate)
 
 
 class UnitComplexBlock(nn.Module):
-    """Rotate one unit vector, then retract complex attention and MLP residuals."""
+    """One native-complex block that globally renormalizes residual states."""
 
     def __init__(
         self,
@@ -2365,21 +2371,27 @@ class UnitComplexBlock(nn.Module):
         super().__init__()
         complex_width = config.d_model // 2
         self.rotation = FixedUnitaryRotation(rotation_matrix)
-        self.attention = UnitComplexAttention(
+        self.attention = NativeComplexAttention(
             config, relation, rotate_values=rotate_values, causal=causal
         )
-        self.feed_forward = UnitComplexFeedForward(
+        self.feed_forward = NativeComplexFeedForward(
             complex_width, config.ff_mult * complex_width
         )
 
+    def _state_boundary(self, value: Tensor) -> Tensor:
+        return UnitComplexVector.from_complex(value).value
+
     def forward(
         self,
-        state: UnitComplexVector,
+        state: Tensor,
         coords: Tensor | AttentionCoordinates,
-    ) -> UnitComplexVector:
-        rotated = self.rotation(state)
-        attended = rotated.add_and_retract(self.attention(rotated, coords))
-        return attended.add_and_retract(self.feed_forward(attended))
+    ) -> Tensor:
+        if not torch.is_complex(state):
+            raise TypeError("native-complex block requires a complex tensor")
+        normalized_entry = self._state_boundary(state)
+        rotated = self.rotation.rotate_tensor(normalized_entry)
+        attended = self._state_boundary(rotated + self.attention(rotated, coords))
+        return self._state_boundary(attended + self.feed_forward(attended))
 
 
 class TokenCodec(nn.Module, ABC):
@@ -3278,14 +3290,15 @@ class CausalByteTransformer(nn.Module):
             x = state.to_paired_real()
         elif isinstance(self.block_transport_spec, UnitComplexBlockTransport):
             token_state = self.token_codec(encoding_input)
-            unit_state = UnitComplexVector.from_complex(token_state.to_complex())
+            native_state = token_state.to_complex()
+            native_state = UnitComplexVector.from_complex(native_state).value
             for block in self.blocks:
                 if not isinstance(block, UnitComplexBlock):
                     raise TypeError(
-                        "unit-complex transformer contains a non-unit block"
+                        "native-complex transformer contains a non-complex block"
                     )
-                unit_state = block(unit_state, relation_coordinates)
-            paired = complex_to_paired_real(unit_state.value)
+                native_state = block(native_state, relation_coordinates)
+            paired = complex_to_paired_real(native_state)
             no_magnitude = torch.zeros(
                 *paired.shape[:-1], 1, dtype=paired.dtype, device=paired.device
             )
@@ -3391,6 +3404,7 @@ class CausalByteTransformer(nn.Module):
                         "complex_width": block.attention.complex_width,
                         "state_norm": "global_unit_l2",
                         "input_scale": "discarded",
+                        "attention_weighting": "sigmoid",
                     }
                 )
                 continue
