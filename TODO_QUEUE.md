@@ -9,7 +9,7 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
-## 0b. Live unit/log-scaled complex transport screen — ACTIVE
+## 0b. Live unit/log-scaled complex transport screen — COMPLETE
 
 - [x] Make the native-complex unit-sphere transport durable in the live
       hierarchical `CausalByteTransformer`; preserve global phase and erase
@@ -27,9 +27,9 @@ Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 - [x] Instrument boundary log scales and invalid counts, sigmoid saturation,
       per-layer/codec gradients, end-to-end timing, and transparently scoped
       forward contraction FLOPs.
-- [ ] Run and verify the frozen three-fresh-root, 512-update live-model screen
+- [x] Run and verify the frozen three-fresh-root, 512-update live-model screen
       at depth four and residual gain `0.25`.
-- [ ] Keep the coprime/factor-order GPU bank-orbit microbenchmark separate until
+- [x] Keep the coprime/factor-order GPU bank-orbit microbenchmark separate until
       this live semantic comparison is interpreted.
 
 ## 1. Grapheme classification with byte emission — COMPLETE

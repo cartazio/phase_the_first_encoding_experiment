@@ -1,0 +1,52 @@
+{
+  "author": "Carter Schonwald",
+  "config": {
+    "batch_size": 32,
+    "d_model": 64,
+    "ff_mult": 2,
+    "harmonics": 2,
+    "heads": 4,
+    "layers": 4,
+    "learning_rate": 0.003,
+    "moduli": [
+      3,
+      5,
+      7
+    ],
+    "residual_gain": 0.25,
+    "tokens": 24,
+    "updates": 512,
+    "vocab": 31
+  },
+  "cuda_version": "13.2",
+  "declared_forward_contraction_real_flops": {
+    "fixed_unitary": 25165824,
+    "per_layer_excluding_unitary": 324796416,
+    "tied_decode": 25165824,
+    "total": 375128064
+  },
+  "derived_torch_seeds": {
+    "initialization": 3630274797105904630,
+    "training_batches": 9080684451535588453
+  },
+  "device": "cuda",
+  "device_name": "NVIDIA GeForce RTX 3060",
+  "flop_scope": "dense projections, fixed unitary, attention QK/value/coordinate contractions, and tied decode; excludes nonlinear/pointwise, backward, clipping, and optimizer work",
+  "git_commit": "28737e5adefaf50f1359f950e7fbaade84b1334f",
+  "git_status_before": "",
+  "initial_state_sha3_256": "386870e4fcef345a84220a58dcc795305936fb58fabf331447c4e0e803470b14",
+  "loss_logit_slice": [
+    0,
+    31
+  ],
+  "model_kind": "phase_score",
+  "model_path": "phase_the_first.hierarchical.suite.CausalByteTransformer",
+  "roots": {
+    "initialization": "6f54c8ecfed627dd5c3c4470a6cec3f64ba0da5f6163d501d9179c439eb2a6da",
+    "provenance": "operating-system CSPRNG via secrets.token_hex",
+    "training_batches": "5d1f42e7e6d75aef724f18a599d9a5653abb29411fcb1bfdbfc5a3266a357e7d"
+  },
+  "schema": "live_complex_transport_training_start.v1",
+  "torch_git_version": "e0474491d782a73b73cf132f732a8513b3c9f49d",
+  "torch_version": "2.15.0.dev20260818+cu132"
+}

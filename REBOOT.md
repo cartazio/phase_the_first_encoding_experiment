@@ -8,7 +8,7 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
-## 2026-08-19 — Live unit/log transports ready for the fixed screen
+## 2026-08-19 — Live unit/log transport screen complete
 
 Clean branch `experiment/log-scaled-complex-sigmoid` now carries both state
 policies through the live hierarchical transformer. Commits `b174636` and
@@ -19,12 +19,22 @@ forward produced NaN early-layer gradients. Exact-root prefix bisection found
 57 finite and 58 failing; after the analytic zero-gradient repair, the exact
 58- and 64-update prefixes complete with zero invalid states.
 
-Next execute the committed panel driver: three fresh paired roots, 512 updates,
-depth four, residual gain `0.25`, eager native complex, actual
-`CausalByteTransformer` operators. Preserve the failed start and selected replay
-artifacts when archiving the panel. Do not reinterpret the generated recurrence
-as a corpus result or the explicit log arithmetic's eager overhead as an
-optimized-kernel limit.
+The committed panel driver then completed three fresh paired roots, 512 updates,
+depth four, residual gain `0.25`, eager native complex, and the actual
+`CausalByteTransformer` operators. Unit final loss averaged `3.033407` versus
+`3.433237` log-scaled and `ln(31) = 3.433987`; paired gaps were `+0.064111`,
+`+0.000922`, and `+1.134458`. The mean is dominated by one root, so retain the
+distribution: two unit roots learned below chance, one did not, while all three
+log-scaled roots stayed near chance. No invalid states or sigmoid saturation
+were recorded. Retained-scale late layer-gradient medians averaged only
+`1.2%`–`5.0%` of unit, while log radius remained contracted through the stack.
+
+Raw artifacts, the independently checked summary (`98007fb7ec90`), and the
+selected exact-zero failure/fix replay are archived under
+`experiments/performance/live_complex_transport_training/`. The measured
+`3.108x` eager time ratio belongs to the explicit log-domain implementation,
+not an optimized-kernel limit. Item 0b is complete; keep the separate
+coprime/factor-order GPU bank-orbit hypothesis separate when it is scheduled.
 
 ## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
 

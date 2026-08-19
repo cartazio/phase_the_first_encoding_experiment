@@ -9,6 +9,27 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-19 — Live hierarchy favors unit transport, heterogeneously
+
+From frozen commit `28737e5`, the live hierarchical `CausalByteTransformer`
+completed three paired fresh-root cells at four layers, residual gain `0.25`,
+and 512 updates. Unit final losses were `3.370200`, `3.434910`, and `2.295111`;
+paired retained-log-scale losses were `3.434312`, `3.435832`, and `3.429569`.
+All three paired differences favored unit transport (`+0.064111`, `+0.000922`,
+`+1.134458`), but the `+0.399830` mean is dominated by the third root; median
+gap was `+0.064111`. Unit mean final loss was `3.033407`, versus `3.433237`
+log-scaled and `ln(31) = 3.433987` chance.
+
+No invalid state or sigmoid saturation was recorded. The retained-scale arm's
+mean late layer-gradient medians were only `1.2%`–`5.0%` of unit, and its mean
+log radius remained contracted from `-1.264028` at layer-0 input to `-1.023995`
+after layer 3. Its `3.108x` eager time ratio measures explicit log arithmetic,
+not a fused limit. The verifier checked content hashes, schemas, commit/config/
+root identity, paired initial states, finite telemetry, completion membership,
+and declared work. Summary hash prefix: `98007fb7ec90`. The exact old-root
+update-57 NaN gradient and fixed same-root update-64 replay are archived beside
+the panel.
+
 ## 2026-08-19 — Unit-sphere advantage survives frozen depth-four confirmation
 
 From clean preregistration commit `19e11f9`, three fresh paired root sets ran

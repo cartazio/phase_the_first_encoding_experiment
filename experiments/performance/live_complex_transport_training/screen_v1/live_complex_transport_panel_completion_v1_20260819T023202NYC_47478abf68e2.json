@@ -1,0 +1,20 @@
+{
+  "author": "Carter Schonwald",
+  "git_commit": "28737e5adefaf50f1359f950e7fbaade84b1334f",
+  "panel_start_path": "runs\\live_complex_transport_training\\screen_v1\\live_complex_transport_panel_start_v1_20260819T022833NYC_b85a8a5acc90.json",
+  "results": [
+    {
+      "replicate": 0,
+      "result_path": "runs\\live_complex_transport_training\\screen_v1\\live_complex_transport_training_result_v1_20260819T022944NYC_62c8ab2e2ed1.json"
+    },
+    {
+      "replicate": 1,
+      "result_path": "runs\\live_complex_transport_training\\screen_v1\\live_complex_transport_training_result_v1_20260819T023053NYC_314b8f1bf75f.json"
+    },
+    {
+      "replicate": 2,
+      "result_path": "runs\\live_complex_transport_training\\screen_v1\\live_complex_transport_training_result_v1_20260819T023202NYC_e3b7cfa69f3d.json"
+    }
+  ],
+  "schema": "live_complex_transport_panel_completion.v1"
+}
