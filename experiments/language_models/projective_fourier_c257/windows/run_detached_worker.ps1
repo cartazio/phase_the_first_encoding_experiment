@@ -85,10 +85,10 @@ $exitCode = 1
 try {
     Set-Location -LiteralPath $repositoryRoot
     $pythonPath = Join-Path $repositoryRoot '.venv\Scripts\python.exe'
-    $verifierPath = Join-Path $repositoryRoot 'scripts\verify_patched_torch.py'
-    & $pythonPath $verifierPath --installed
+    $verifierPath = Join-Path $repositoryRoot 'scripts\verify_official_torch.py'
+    & $pythonPath $verifierPath
     if ($LASTEXITCODE -ne 0) {
-        throw "mandatory patched-Torch verification failed with exit code $LASTEXITCODE"
+        throw "official Torch nightly verification failed with exit code $LASTEXITCODE"
     }
     $arguments = @(
         $runnerPath,

@@ -8,12 +8,14 @@ requires-python = ">=3.12"
 dependencies = [
     "huggingface-hub>=0.36.2",
     "numpy>=2.0",
+    "packaging>=25.0",
     "regex>=2024.11.6",
     "safetensors>=0.8.0",
     "tensorboard>=2.21.0",
-    "torch>=2.13.0",
+    "torch>=2.15.0.dev20260818,<2.16.0.dev0",
     "torchlens>=2.33.0",
     "transformers>=4.51,<5",
+    "triton; sys_platform == 'linux' and python_full_version < '3.15'",
     "triton-windows==3.7.1.post27; sys_platform == 'win32'",
     "tzdata>=2026.3",
 ]
@@ -30,14 +32,14 @@ phase-cpu-run = "phase_the_first.cpu_budget:main"
 concurrent-builds = 1
 concurrent-installs = 8
 
+[[tool.uv.index]]
+name = "pytorch-nightly"
+url = "https://download.pytorch.org/whl/nightly/cu132"
+explicit = true
+
 [tool.uv.sources]
-torch = { git = "ssh://git@github.com/cartazio/pytorch.git", rev = "b1b3de07761d51bdaedde6ecb192761e40712cff" }
-
-[tool.uv.extra-build-dependencies]
-torch = ["ninja"]
-
-[tool.uv.extra-build-variables]
-torch = { MAX_JOBS = "8", CMAKE_BUILD_PARALLEL_LEVEL = "8" }
+torch = { index = "pytorch-nightly" }
+triton = { index = "pytorch-nightly", marker = "sys_platform == 'linux' and python_full_version < '3.15'" }
 
 [dependency-groups]
 dev = [
