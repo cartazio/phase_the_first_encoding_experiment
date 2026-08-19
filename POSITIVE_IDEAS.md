@@ -8,6 +8,29 @@ content-addressed file under `notes/` and leave a stable descriptive link here.
 An entry records a possibility, not an implemented mechanism or empirical
 result.
 
+## 2026-08-18 20:28 NYC — TurboQuant rotation distribution as a phase-layer bulk primitive
+
+TurboQuant normalizes each Euclidean vector, applies one shared random
+orthogonal rotation, and obtains a data-oblivious coordinate law: each rotated
+coordinate has a concentrated Beta distribution approaching `N(0, 1/d)`, with
+near-independence in high dimensions. Its purpose is scalar quantization. The
+phase-model hypothesis is different: quotient a layer input by positive radial
+scale, rotate its unit direction in bulk, and exploit the resulting structured
+coordinate distribution as the native per-layer operation. Quantization is not
+required for this hypothesis. A strict angle-only arm may instead use the
+induced map `theta -> Arg(Q exp(i theta))`: the unitary is an internal bulk
+operation and all output coordinate magnitudes are deliberately discarded.
+
+Fixed versus resampled versus learned rotation, dense Haar versus structured
+fast rotation, real sphere versus complex sphere versus unitary-then-phase
+projected torus, rotation sharing granularity, row/column application axis,
+zero-coordinate policy, and output-scale policy are separate axes. First
+compare lawful matched layer maps and distribution/information-flow statistics;
+only afterward ask whether layout factorization or nonresonant GPU resource
+orbits improve throughput. The coprime bank-orbit microbenchmark remains a
+separate falsifiable systems experiment, not evidence that this model primitive
+works.
+
 ## 2026-08-14 — Factored Fourier transforms as recurrence tests
 
 Train one shared butterfly family on small transforms, then execute more

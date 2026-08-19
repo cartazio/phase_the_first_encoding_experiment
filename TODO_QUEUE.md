@@ -104,6 +104,40 @@ the run had unchanged status digest `d1bacee4ad5b` and tracked-patch digest
 checkout. All 54 previously unformatted Python files were formatted rather than
 encoded as permanent exceptions.
 
+## 0b. Direction-quotiented phase-layer refactor — ACTIVE
+
+Carter reprioritized this refactor after the official Torch nightly migration
+on 2026-08-18. The governing semantics are direction first: layers need not
+conserve radial mass, so the internal primitive may discard an input scale and
+apply a shared random orthogonal/unitary rotation to unit directions. Output
+scale remains a treatment axis. A strict angle-only arm is explicitly lawful:
+lift `theta` to `exp(i theta)`, apply a unitary along a selected row/column axis,
+retain `Arg` of the result, and discard all generated coordinate magnitudes.
+Do not identify that projected torus map with an unprojected hypersphere map.
+
+- [x] Verify the public TurboQuant mechanism against the paper abstract and
+      TurboVec explanation: normalize, shared random rotation, concentrated
+      Beta coordinate law, then independent scalar operations.
+- [ ] Read and record the exact rotation construction and implementation from
+      the paper and code before choosing a matched layer operator.
+- [ ] Run the existing code-reachability analysis and classify active versus
+      historical polar/phase entrypoints before moving code.
+- [ ] Split reusable state, geometry, linear, attention, MLP, norm, and block
+      machinery out of the 1,828-line `polar_cone_and_angle/run.py`; leave
+      corpus, training, checkpoint, and CLI mechanics in an experiment harness.
+- [ ] Define representation-independent direction/rotation contracts with
+      explicit real-sphere, complex-sphere, and torus realizations where lawful;
+      treat Cartesian pairs as storage rather than semantics.
+- [ ] Implement matched output-scale policies: unit-direction output,
+      angle-only `Arg` projection with discarded magnitudes, reprojected output
+      after another nonlinearity, learned/derived gain, and separate scalar
+      cross-write. Do not silently select one.
+- [ ] Build a small matched layer experiment holding work, parameters, and
+      training exposure fixed; measure norm behavior, coordinate distribution,
+      information/gradient flow, loss, and throughput.
+- [ ] Keep the coprime/factor-order GPU bank-orbit microbenchmark separate and
+      run it only as a controlled systems follow-up after the layer map exists.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters

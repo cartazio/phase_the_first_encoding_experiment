@@ -7,6 +7,35 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-18 20:28 NYC — Phase-native layers may quotient radial scale before rotation
+
+Phase-native does not mean that bare angles must be the storage format. For a
+nonzero real or complex vector `v = r u`, the proposed layer semantics may act
+on the unit direction `u` and collapse the positive radial factor `r`. This is
+the important difference from TurboQuant: its index preserves a scalar norm
+because retrieval must reconstruct magnitude, while a neural layer has no mass-
+conservation requirement and need not return its incoming scale. The internal
+bulk operation can therefore be a shared random orthogonal/unitary rotation
+`u -> Q u`. In a strict angle-only treatment, the layer may transiently lift
+`theta` to `z = exp(i theta)`, compute `w = Q z` (or `z Q` along the selected
+tensor axis), retain `theta' = arg(w)`, and discard every output magnitude
+`|w_j|`. Unitarity of the internal operation does not oblige the persistent
+state to retain the rotated vector's magnitudes. Keeping a unit direction,
+reprojecting to coordinatewise phase, adding a learned/derived output gain, or
+writing scale into a separate scalar channel are distinct treatment axes.
+
+A globally unit-norm vector on a real or complex hypersphere must not be
+identified with the existing coordinatewise unit-complex torus. Nevertheless,
+`arg(Q exp(i theta))` is a lawful nonlinear torus endomap: `Q` need not itself
+preserve coordinatewise unit magnitude because phase projection is an explicit
+part of the layer. Angles are the persistent state in that treatment;
+real/imaginary or Cartesian coordinates may be transient implementation values.
+The refactor must expose direction/rotation/projection independently of storage,
+then test the sphere, complex-sphere, and projected-torus realizations explicitly.
+The 1,828-line polar cone/angle experiment currently entangles these semantics
+with corpus, training, checkpoint, and CLI code; reusable layer/state machinery
+belongs in library modules while the experiment harness remains outside them.
+
 ## 2026-08-16 — Usable information density is the project objective
 
 The project asks how an LLM-type model can carry and use more information per
