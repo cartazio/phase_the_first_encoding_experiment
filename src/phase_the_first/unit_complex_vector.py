@@ -17,10 +17,208 @@ from torch.nn import functional as F
 
 __all__ = (
     "FixedUnitaryRotation",
+    "LogScaledComplexVector",
     "NativeComplexLinear",
     "UnitComplexVector",
     "random_unitary_matrix",
+    "sigmoid_from_log_scaled_real",
 )
+
+
+def sigmoid_from_log_scaled_real(significand: Tensor, log_scale: Tensor) -> Tensor:
+    """Evaluate ``sigmoid(exp(log_scale) * significand)`` without overflow."""
+    if torch.is_complex(significand) or torch.is_complex(log_scale):
+        raise TypeError("log-scaled sigmoid requires real tensors")
+    log_absolute = log_scale + torch.log(significand.abs())
+    cap = torch.full_like(log_absolute, math.log(80.0))
+    magnitude = torch.exp(torch.minimum(log_absolute, cap))
+    return torch.sigmoid(torch.sign(significand) * magnitude)
+
+
+def _canonical_complex_direction(value: Tensor, axis: int) -> Tensor:
+    basis = torch.zeros(value.shape[axis], dtype=value.dtype, device=value.device)
+    basis[0] = 1.0
+    shape = [1] * value.ndim
+    shape[axis] = value.shape[axis]
+    return basis.reshape(shape).expand_as(value)
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class LogScaledComplexVector:
+    """A complex vector encoded as unit direction plus a real log norm.
+
+    Zero is ``log_scale == -inf`` with a canonical first-basis direction.
+    """
+
+    direction: Tensor
+    log_scale: Tensor
+    axis: int
+
+    @classmethod
+    def _from_canonical(
+        cls, direction: Tensor, log_scale: Tensor, axis: int
+    ) -> LogScaledComplexVector:
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "direction", direction)
+        object.__setattr__(instance, "log_scale", log_scale)
+        object.__setattr__(instance, "axis", axis)
+        return instance
+
+    @classmethod
+    def from_complex(cls, value: Tensor, *, axis: int = -1) -> LogScaledComplexVector:
+        if not torch.is_complex(value):
+            raise TypeError("log-scaled complex vector requires a complex tensor")
+        if value.ndim == 0:
+            raise ValueError("log-scaled complex vector requires at least one axis")
+        canonical_axis = axis % value.ndim
+        norm = cast(
+            Tensor,
+            torch.linalg.vector_norm(  # pyright: ignore[reportUnknownMemberType]
+                value, dim=canonical_axis, keepdim=True
+            ),
+        )
+        torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
+            torch.all(torch.isfinite(norm)),
+            "log-scaled complex input norm must be finite",
+        )
+        is_zero = norm == 0
+        safe_norm = torch.where(is_zero, torch.ones_like(norm), norm)
+        direction = value / safe_norm
+        direction = torch.where(
+            is_zero, _canonical_complex_direction(value, canonical_axis), direction
+        )
+        log_scale = torch.where(
+            is_zero,
+            torch.full_like(norm, float("-inf")),
+            torch.log(safe_norm),
+        )
+        return cls._from_canonical(direction, log_scale, canonical_axis)
+
+    @classmethod
+    def from_unit_direction_and_log_scale(
+        cls,
+        direction: Tensor,
+        log_scale: Tensor,
+        *,
+        axis: int = -1,
+    ) -> LogScaledComplexVector:
+        if not torch.is_complex(direction):
+            raise TypeError("log-scaled direction must be complex")
+        if torch.is_complex(log_scale):
+            raise TypeError("log scale must be real")
+        canonical_axis = axis % direction.ndim
+        expected_shape = list(direction.shape)
+        expected_shape[canonical_axis] = 1
+        if list(log_scale.shape) != expected_shape:
+            raise ValueError(
+                f"log-scale shape mismatch: {list(log_scale.shape)} != {expected_shape}"
+            )
+        norm = cast(
+            Tensor,
+            torch.linalg.vector_norm(  # pyright: ignore[reportUnknownMemberType]
+                direction, dim=canonical_axis, keepdim=True
+            ),
+        )
+        valid_scale = torch.isfinite(log_scale) | torch.isneginf(log_scale)
+        torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
+            torch.all(valid_scale & torch.isclose(norm, torch.ones_like(norm))),
+            "log-scaled direction must be unit and scale finite or -inf",
+        )
+        is_zero = torch.isneginf(log_scale)
+        return cls._from_canonical(
+            torch.where(
+                is_zero,
+                _canonical_complex_direction(direction, canonical_axis),
+                direction,
+            ),
+            log_scale,
+            canonical_axis,
+        )
+
+    def to_complex(self) -> Tensor:
+        scale = torch.where(
+            torch.isneginf(self.log_scale),
+            torch.zeros_like(self.log_scale),
+            torch.exp(self.log_scale),
+        )
+        return scale * self.direction
+
+    def add(self, other: LogScaledComplexVector) -> LogScaledComplexVector:
+        if self.axis != other.axis:
+            raise ValueError("log-scaled addition axes differ")
+        if self.direction.shape != other.direction.shape:
+            raise ValueError("log-scaled addition direction shapes differ")
+        maximum = torch.maximum(self.log_scale, other.log_scale)
+        safe_maximum = torch.where(
+            torch.isfinite(maximum), maximum, torch.zeros_like(maximum)
+        )
+        first_weight = torch.where(
+            torch.isneginf(self.log_scale),
+            torch.zeros_like(self.log_scale),
+            torch.exp(self.log_scale - safe_maximum),
+        )
+        second_weight = torch.where(
+            torch.isneginf(other.log_scale),
+            torch.zeros_like(other.log_scale),
+            torch.exp(other.log_scale - safe_maximum),
+        )
+        combined = first_weight * self.direction + second_weight * other.direction
+        combined_norm = cast(
+            Tensor,
+            torch.linalg.vector_norm(  # pyright: ignore[reportUnknownMemberType]
+                combined, dim=self.axis, keepdim=True
+            ),
+        )
+        is_zero = combined_norm == 0
+        safe_norm = torch.where(is_zero, torch.ones_like(combined_norm), combined_norm)
+        direction = torch.where(
+            is_zero,
+            _canonical_complex_direction(combined, self.axis),
+            combined / safe_norm,
+        )
+        log_scale = torch.where(
+            is_zero,
+            torch.full_like(maximum, float("-inf")),
+            safe_maximum + torch.log(safe_norm),
+        )
+        return LogScaledComplexVector._from_canonical(direction, log_scale, self.axis)
+
+    def linear(self, weight: Tensor) -> LogScaledComplexVector:
+        if not torch.is_complex(weight) or weight.ndim != 2:
+            raise TypeError("log-scaled complex linear weight must be a matrix")
+        if self.direction.shape[self.axis] != weight.shape[1]:
+            raise ValueError("log-scaled complex linear input width mismatch")
+        direction_last = self.direction.movedim(self.axis, -1)
+        mapped = F.linear(direction_last, weight).movedim(-1, self.axis)
+        local = LogScaledComplexVector.from_complex(mapped, axis=self.axis)
+        output_scale = local.log_scale + self.log_scale
+        output_scale = torch.where(
+            torch.isneginf(local.log_scale) | torch.isneginf(self.log_scale),
+            torch.full_like(output_scale, float("-inf")),
+            output_scale,
+        )
+        return LogScaledComplexVector.from_unit_direction_and_log_scale(
+            local.direction, output_scale, axis=self.axis
+        )
+
+    def scale(self, gain: float) -> LogScaledComplexVector:
+        if not math.isfinite(gain) or gain <= 0:
+            raise ValueError("log-scaled gain must be finite and positive")
+        return LogScaledComplexVector._from_canonical(
+            self.direction, self.log_scale + math.log(gain), self.axis
+        )
+
+    def scale_nonnegative(self, gain: Tensor) -> LogScaledComplexVector:
+        if torch.is_complex(gain):
+            raise TypeError("log-scaled gain tensor must be real")
+        output_scale = torch.where(
+            gain > 0,
+            self.log_scale + torch.log(gain),
+            torch.full_like(self.log_scale + gain, float("-inf")),
+        )
+        return LogScaledComplexVector.from_unit_direction_and_log_scale(
+            self.direction, output_scale, axis=self.axis
+        )
 
 
 @dataclass(frozen=True, slots=True, init=False)

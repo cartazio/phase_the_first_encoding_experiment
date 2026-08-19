@@ -10,10 +10,83 @@ import torch
 
 from phase_the_first.unit_complex_vector import (
     FixedUnitaryRotation,
+    LogScaledComplexVector,
     NativeComplexLinear,
     UnitComplexVector,
     random_unitary_matrix,
+    sigmoid_from_log_scaled_real,
 )
+
+
+def test_log_scaled_roundtrip_and_canonical_zero() -> None:
+    value = torch.tensor(
+        [[3.0 + 4.0j, 0.0 + 0.0j], [0.0 + 0.0j, 0.0 + 0.0j]],
+        dtype=torch.complex64,
+    )
+
+    state = LogScaledComplexVector.from_complex(value)
+
+    torch.testing.assert_close(state.to_complex(), value)
+    assert torch.isneginf(state.log_scale[1, 0])
+    torch.testing.assert_close(
+        state.direction[1],
+        torch.tensor([1.0 + 0.0j, 0.0 + 0.0j], dtype=torch.complex64),
+    )
+
+
+def test_log_scaled_addition_remains_finite_beyond_complex64_range() -> None:
+    first = LogScaledComplexVector.from_unit_direction_and_log_scale(
+        torch.tensor([[1.0 + 0.0j, 0.0 + 0.0j]], dtype=torch.complex64),
+        torch.tensor([[1000.0]]),
+    )
+    second = LogScaledComplexVector.from_unit_direction_and_log_scale(
+        torch.tensor([[0.0 + 0.0j, 1.0 + 0.0j]], dtype=torch.complex64),
+        torch.tensor([[999.0]]),
+    )
+
+    actual = first.add(second)
+
+    assert torch.isfinite(actual.direction).all()
+    assert torch.isfinite(actual.log_scale).all()
+    expected_scale = 1000.0 + 0.5 * torch.log1p(torch.exp(torch.tensor(-2.0)))
+    torch.testing.assert_close(actual.log_scale.squeeze(), expected_scale)
+
+
+def test_log_scaled_exact_cancellation_is_canonical_zero() -> None:
+    direction = torch.tensor([[0.6 + 0.0j, 0.0 + 0.8j]], dtype=torch.complex64)
+    first = LogScaledComplexVector.from_unit_direction_and_log_scale(
+        direction, torch.tensor([[700.0]])
+    )
+    second = LogScaledComplexVector.from_unit_direction_and_log_scale(
+        -direction, torch.tensor([[700.0]])
+    )
+
+    actual = first.add(second)
+
+    assert torch.isneginf(actual.log_scale).all()
+    torch.testing.assert_close(
+        actual.direction,
+        torch.tensor([[1.0 + 0.0j, 0.0 + 0.0j]], dtype=torch.complex64),
+    )
+
+
+def test_log_scaled_linear_and_sigmoid_match_safe_cartesian_arithmetic() -> None:
+    value = torch.tensor([[1.0 + 0.5j, -0.25 + 2.0j]], dtype=torch.complex64)
+    weight = torch.tensor(
+        [[1.0 + 0.5j, -0.25 + 0.0j], [0.0 + 1.0j, 2.0 - 0.5j]],
+        dtype=torch.complex64,
+    )
+    state = LogScaledComplexVector.from_complex(value)
+
+    torch.testing.assert_close(
+        state.linear(weight).to_complex(), torch.nn.functional.linear(value, weight)
+    )
+    significand = torch.tensor([-1.0, 0.0, 1.0, 0.5])
+    log_scale = torch.tensor([1000.0, 1000.0, 1000.0, -1000.0])
+    torch.testing.assert_close(
+        sigmoid_from_log_scaled_real(significand, log_scale),
+        torch.tensor([0.0, 0.5, 1.0, 0.5]),
+    )
 
 
 def test_positive_scale_is_erased_but_global_phase_is_retained() -> None:

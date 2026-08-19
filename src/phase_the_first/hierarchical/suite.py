@@ -79,9 +79,11 @@ from torch.nn import functional as F
 
 from ..unit_complex_vector import (
     FixedUnitaryRotation,
+    LogScaledComplexVector,
     NativeComplexLinear,
     UnitComplexVector,
     random_unitary_matrix,
+    sigmoid_from_log_scaled_real,
 )
 from .complex_polar import (
     DEFAULT_PHASE_APEX_POLICY,  # noqa: F401  # pyright: ignore[reportUnusedImport]
@@ -174,6 +176,7 @@ type MagnitudePowerMode = Literal["fixed", "learned"]
 type BlockMagnitudeTransportKind = Literal[
     "tensor",
     "unit_complex",
+    "log_scaled_complex",
     "native_polar",
     "native_polar_matched",
     "zero_signal",
@@ -509,6 +512,7 @@ PHASE_LANE_LAYOUT_KINDS: tuple[PhaseLaneLayoutKind, ...] = (
 BLOCK_MAGNITUDE_TRANSPORT_KINDS: tuple[BlockMagnitudeTransportKind, ...] = (
     "tensor",
     "unit_complex",
+    "log_scaled_complex",
     "native_polar",
     "native_polar_matched",
     "zero_signal",
@@ -934,9 +938,28 @@ class TensorBlockTransport:
 
 @dataclass(frozen=True)
 class UnitComplexBlockTransport:
+    residual_gain: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.residual_gain) or self.residual_gain <= 0:
+            raise ValueError("unit-complex residual gain must be positive and finite")
+
     @property
     def kind(self) -> Literal["unit_complex"]:
         return "unit_complex"
+
+
+@dataclass(frozen=True)
+class LogScaledComplexBlockTransport:
+    residual_gain: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.residual_gain) or self.residual_gain <= 0:
+            raise ValueError("log-scaled residual gain must be positive and finite")
+
+    @property
+    def kind(self) -> Literal["log_scaled_complex"]:
+        return "log_scaled_complex"
 
 
 @dataclass(frozen=True)
@@ -972,6 +995,7 @@ class ObservedMagnitudeTransport:
 type BlockTransportSpec = (
     TensorBlockTransport
     | UnitComplexBlockTransport
+    | LogScaledComplexBlockTransport
     | NativePolarBlockTransport
     | ParameterMatchedNativePolarBlockTransport
     | ZeroSignalMagnitudeTransport
@@ -985,6 +1009,8 @@ def block_transport_from_cli(kind: BlockMagnitudeTransportKind) -> BlockTranspor
         return TensorBlockTransport()
     if kind == "unit_complex":
         return UnitComplexBlockTransport()
+    if kind == "log_scaled_complex":
+        return LogScaledComplexBlockTransport()
     if kind == "native_polar":
         return NativePolarBlockTransport()
     if kind == "native_polar_matched":
@@ -1001,6 +1027,15 @@ def block_transport_payload(spec: BlockTransportSpec) -> dict[str, object]:
             {
                 "persistent_state": "unit_sphere_in_complex_vector_space",
                 "positive_scale": "discarded_at_entry_and_residual_boundaries",
+                "residual_gain": spec.residual_gain,
+            }
+        )
+    elif isinstance(spec, LogScaledComplexBlockTransport):
+        payload.update(
+            {
+                "persistent_state": "unit_direction_plus_log_norm",
+                "zero": "canonical_direction_with_negative_infinite_log_scale",
+                "residual_gain": spec.residual_gain,
             }
         )
     elif isinstance(spec, ParameterMatchedNativePolarBlockTransport):
@@ -2368,9 +2403,13 @@ class UnitComplexBlock(nn.Module):
         *,
         rotate_values: bool,
         causal: bool,
+        residual_gain: float = 1.0,
     ) -> None:
         super().__init__()
+        if not math.isfinite(residual_gain) or residual_gain <= 0:
+            raise ValueError("unit-complex residual gain must be positive and finite")
         complex_width = config.d_model // 2
+        self.residual_gain = residual_gain
         self.rotation = FixedUnitaryRotation(rotation_matrix)
         self.attention = NativeComplexAttention(
             config, relation, rotate_values=rotate_values, causal=causal
@@ -2392,8 +2431,265 @@ class UnitComplexBlock(nn.Module):
             raise TypeError("native-complex block requires a complex tensor")
         normalized_entry = self._state_boundary(state)
         rotated = self.rotation.rotate_tensor(normalized_entry)
-        attended = self._state_boundary(rotated + self.attention(rotated, coords))
-        return self._state_boundary(attended + self.feed_forward(attended))
+        attended = self._state_boundary(
+            rotated + self.residual_gain * self.attention(rotated, coords)
+        )
+        return self._state_boundary(
+            attended + self.residual_gain * self.feed_forward(attended)
+        )
+
+
+def _factor_log_scaled_with_base(
+    value: Tensor, base_log_scale: Tensor
+) -> LogScaledComplexVector:
+    local = LogScaledComplexVector.from_complex(value)
+    output_scale = local.log_scale + base_log_scale
+    output_scale = torch.where(
+        torch.isneginf(local.log_scale) | torch.isneginf(base_log_scale),
+        torch.full_like(output_scale, float("-inf")),
+        output_scale,
+    )
+    return LogScaledComplexVector.from_unit_direction_and_log_scale(
+        local.direction, output_scale
+    )
+
+
+def _stable_log_scaled_weighted_sum(
+    weights: Tensor, direction: Tensor, log_scale: Tensor
+) -> LogScaledComplexVector:
+    log_weight = torch.where(
+        weights > 0,
+        torch.log(weights),
+        torch.full_like(weights, float("-inf")),
+    )
+    term_scale = log_weight[..., None] + log_scale
+    maximum = term_scale.amax(dim=3, keepdim=True)
+    safe_maximum = torch.where(
+        torch.isfinite(maximum), maximum, torch.zeros_like(maximum)
+    )
+    coefficient = torch.where(
+        torch.isneginf(term_scale),
+        torch.zeros_like(term_scale),
+        torch.exp(term_scale - safe_maximum),
+    )
+    combined = torch.sum(coefficient * direction, dim=3)
+    return _factor_log_scaled_with_base(combined, safe_maximum.squeeze(3))
+
+
+def _join_log_scaled_heads(state: LogScaledComplexVector) -> LogScaledComplexVector:
+    direction = state.direction.permute(0, 2, 1, 3)
+    log_scale = state.log_scale.permute(0, 2, 1, 3)
+    maximum = log_scale.amax(dim=2, keepdim=True)
+    safe_maximum = torch.where(
+        torch.isfinite(maximum), maximum, torch.zeros_like(maximum)
+    )
+    coefficient = torch.where(
+        torch.isneginf(log_scale),
+        torch.zeros_like(log_scale),
+        torch.exp(log_scale - safe_maximum),
+    )
+    joined = (coefficient * direction).flatten(2)
+    return _factor_log_scaled_with_base(joined, safe_maximum.squeeze(2))
+
+
+def _stable_scaled_real_sum(
+    first_significand: Tensor,
+    first_log_scale: Tensor,
+    second_significand: Tensor,
+    second_log_scale: Tensor,
+) -> tuple[Tensor, Tensor]:
+    maximum = torch.maximum(first_log_scale, second_log_scale)
+    safe_maximum = torch.where(
+        torch.isfinite(maximum), maximum, torch.zeros_like(maximum)
+    )
+    first_weight = torch.where(
+        torch.isneginf(first_log_scale),
+        torch.zeros_like(first_log_scale),
+        torch.exp(first_log_scale - safe_maximum),
+    )
+    second_weight = torch.where(
+        torch.isneginf(second_log_scale),
+        torch.zeros_like(second_log_scale),
+        torch.exp(second_log_scale - safe_maximum),
+    )
+    return (
+        first_weight * first_significand + second_weight * second_significand,
+        safe_maximum,
+    )
+
+
+class LogScaledNativeComplexAttention(NativeComplexAttention):
+    """The same attention map with scale-preserving internal arithmetic."""
+
+    def forward_log_scaled(
+        self,
+        state: LogScaledComplexVector,
+        coords: Tensor | AttentionCoordinates,
+    ) -> tuple[LogScaledComplexVector, Tensor]:
+        batch, tokens, _ = state.direction.shape
+        heads = self.config.heads
+        qkv = self.qkv(state.direction).reshape(
+            batch, tokens, 3, heads, self.head_width
+        )
+        query_raw, key_raw, value_raw = (
+            item.transpose(1, 2) for item in qkv.unbind(dim=2)
+        )
+        head_base_scale = state.log_scale[:, None, :, :]
+        query = _factor_log_scaled_with_base(query_raw, head_base_scale)
+        key = _factor_log_scaled_with_base(key_raw, head_base_scale)
+        transported_value = _factor_log_scaled_with_base(value_raw, head_base_scale)
+
+        if self.rotate_values:
+            indices = self.rotary_character_indices
+            if indices is None:
+                raise AssertionError("log-scaled rotary lacks its schedule")
+            pairwise_phase = self.relation.pairwise_rotary_phase(coords)
+            expanded_phase = pairwise_phase[:, :, :, None, :].expand(
+                -1, -1, -1, heads, -1
+            )
+            gather_indices = indices[None, None, None, :, :].expand(
+                batch, tokens, tokens, -1, -1
+            )
+            rotary = expanded_phase.gather(-1, gather_indices).permute(0, 3, 1, 2, 4)
+            pair_content = (
+                query.direction[:, :, :, None, :].conj()
+                * key.direction[:, :, None, :, :]
+            )
+            content_significand = (pair_content * rotary).sum(dim=-1).real
+        else:
+            content_significand = torch.einsum(
+                "bhid,bhjd->bhij", query.direction.conj(), key.direction
+            ).real
+        content_significand = content_significand / math.sqrt(2 * self.head_width)
+        content_scale = (
+            query.log_scale.squeeze(-1)[:, :, :, None]
+            + (key.log_scale.squeeze(-1)[:, :, None, :])
+        )
+
+        relative = self.relation(coords)
+        selector_raw = self.reference_selector(state.direction).reshape(
+            batch, tokens, heads, self.relation.width
+        )
+        selector = _factor_log_scaled_with_base(
+            selector_raw.transpose(1, 2), head_base_scale
+        )
+        coordinate_significand = torch.einsum(
+            "bhir,bijr->bhij", selector.direction.real, relative
+        )
+        coordinate_significand = (
+            coordinate_significand
+            * self.relation_scale[None, :, None, None]
+            / math.sqrt(self.relation.width)
+        )
+        coordinate_scale = selector.log_scale.expand(-1, -1, -1, tokens)
+        score_significand, score_scale = _stable_scaled_real_sum(
+            content_significand,
+            content_scale,
+            coordinate_significand,
+            coordinate_scale,
+        )
+        attention = sigmoid_from_log_scaled_real(score_significand, score_scale)
+        if self.causal:
+            forbidden = torch.triu(
+                torch.ones(
+                    tokens, tokens, device=state.direction.device, dtype=torch.bool
+                ),
+                diagonal=1,
+            )
+        else:
+            forbidden = torch.eye(
+                tokens, device=state.direction.device, dtype=torch.bool
+            )
+        attention = attention.masked_fill(forbidden[None, None, :, :], 0.0)
+
+        ordinary = _stable_log_scaled_weighted_sum(
+            attention,
+            transported_value.direction[:, :, None, :, :],
+            transported_value.log_scale[:, :, None, :, :],
+        )
+        mixed = ordinary
+        if self.rotate_values:
+            if self.rotation_basis is None or self.rotation_mix is None:
+                raise RuntimeError("log-scaled value rotation lacks parameters")
+            raw_rotation = torch.einsum(
+                "bijr,hrpc->bhijpc", relative, self.rotation_basis
+            )
+            rotation = bounded_unitary_turn(raw_rotation)
+            rotated = _stable_log_scaled_weighted_sum(
+                attention,
+                rotation * transported_value.direction[:, :, None, :, :],
+                transported_value.log_scale[:, :, None, :, :],
+            )
+            mix = torch.sigmoid(self.rotation_mix)[None, :, None, None]
+            mixed = ordinary.scale_nonnegative(1.0 - mix).add(
+                rotated.scale_nonnegative(mix)
+            )
+        return _join_log_scaled_heads(mixed).linear(self.out.weight), attention
+
+
+class LogScaledNativeComplexFeedForward(NativeComplexFeedForward):
+    """The same gated MLP with the state coefficient retained in log space."""
+
+    def forward_log_scaled(
+        self, state: LogScaledComplexVector
+    ) -> tuple[LogScaledComplexVector, Tensor]:
+        content = state.linear(self.content.weight)
+        gate_significand = self.gate(state.direction).real
+        gate = sigmoid_from_log_scaled_real(gate_significand, state.log_scale)
+        gated = _factor_log_scaled_with_base(
+            content.direction * gate, content.log_scale
+        )
+        return gated.linear(self.out.weight), gate
+
+
+class LogScaledComplexBlock(nn.Module):
+    """Native-complex block retaining positive scale as a stable log norm."""
+
+    def __init__(
+        self,
+        config: ExperimentConfig,
+        relation: RelationFeatures,
+        rotation_matrix: Tensor,
+        *,
+        rotate_values: bool,
+        causal: bool,
+        residual_gain: float = 1.0,
+    ) -> None:
+        super().__init__()
+        if not math.isfinite(residual_gain) or residual_gain <= 0:
+            raise ValueError("log-scaled residual gain must be positive and finite")
+        complex_width = config.d_model // 2
+        self.residual_gain = residual_gain
+        self.rotation = FixedUnitaryRotation(rotation_matrix)
+        self.attention = LogScaledNativeComplexAttention(
+            config, relation, rotate_values=rotate_values, causal=causal
+        )
+        self.feed_forward = LogScaledNativeComplexFeedForward(
+            complex_width, config.ff_mult * complex_width
+        )
+        self.last_boundary_log_scales: tuple[Tensor, Tensor, Tensor] | None = None
+
+    def forward(
+        self,
+        state: LogScaledComplexVector,
+        coords: Tensor | AttentionCoordinates,
+    ) -> LogScaledComplexVector:
+        rotated_direction = self.rotation.rotate_tensor(
+            state.direction, axis=state.axis
+        )
+        rotated = LogScaledComplexVector.from_unit_direction_and_log_scale(
+            rotated_direction, state.log_scale, axis=state.axis
+        )
+        attention_update, _ = self.attention.forward_log_scaled(rotated, coords)
+        post_attention = rotated.add(attention_update.scale(self.residual_gain))
+        feed_forward_update, _ = self.feed_forward.forward_log_scaled(post_attention)
+        post_mlp = post_attention.add(feed_forward_update.scale(self.residual_gain))
+        self.last_boundary_log_scales = (
+            state.log_scale.detach(),
+            post_attention.log_scale.detach(),
+            post_mlp.log_scale.detach(),
+        )
+        return post_mlp
 
 
 class TokenCodec(nn.Module, ABC):
@@ -3081,7 +3377,14 @@ def initialize_named_backbone_modules(
             (PhaseCoupling, ComplexLinear, NativeComplexLinear, ReferenceGaugeReadout),
         ):
             module.reset_parameters()
-        elif isinstance(module, (CoordinateModulatedAttention, PolarNativeAttention)):
+        elif isinstance(
+            module,
+            (
+                CoordinateModulatedAttention,
+                NativeComplexAttention,
+                PolarNativeAttention,
+            ),
+        ):
             rotation_basis = module.rotation_basis
             if rotation_basis is not None:
                 nn.init.normal_(
@@ -3174,6 +3477,33 @@ class CausalByteTransformer(nn.Module):
                         ),
                         rotate_values=rotate,
                         causal=True,
+                        residual_gain=block_transport_spec.residual_gain,
+                    )
+                    for layer in range(config.layers)
+                ]
+            )
+            self.norm = nn.Identity()
+            self.polar_norm = None
+            self.final_gauge = None
+        elif isinstance(block_transport_spec, LogScaledComplexBlockTransport):
+            self.native_widths = None
+            complex_width = config.d_model // 2
+            self.blocks = nn.ModuleList(
+                [
+                    LogScaledComplexBlock(
+                        config,
+                        self.relation,
+                        random_unitary_matrix(
+                            complex_width,
+                            generator=torch.Generator().manual_seed(
+                                derive_named_initialization_seed(
+                                    transformer_seed, f"unit_rotation.{layer}"
+                                )
+                            ),
+                        ),
+                        rotate_values=rotate,
+                        causal=True,
+                        residual_gain=block_transport_spec.residual_gain,
                     )
                     for layer in range(config.layers)
                 ]
@@ -3306,6 +3636,20 @@ class CausalByteTransformer(nn.Module):
                 *paired.shape[:-1], 1, dtype=paired.dtype, device=paired.device
             )
             return self.token_codec.decode(TokenReadoutState(paired, no_magnitude))
+        elif isinstance(self.block_transport_spec, LogScaledComplexBlockTransport):
+            token_state = self.token_codec(encoding_input)
+            log_state = LogScaledComplexVector.from_complex(token_state.to_complex())
+            for block in self.blocks:
+                if not isinstance(block, LogScaledComplexBlock):
+                    raise TypeError(
+                        "log-scaled transformer contains a non-log-scaled block"
+                    )
+                log_state = block(log_state, relation_coordinates)
+            paired = complex_to_paired_real(log_state.to_complex())
+            no_magnitude = torch.zeros(
+                *paired.shape[:-1], 1, dtype=paired.dtype, device=paired.device
+            )
+            return self.token_codec.decode(TokenReadoutState(paired, no_magnitude))
         elif isinstance(
             self.block_transport_spec,
             (
@@ -3376,6 +3720,7 @@ class CausalByteTransformer(nn.Module):
             (
                 TensorBlockTransport,
                 UnitComplexBlockTransport,
+                LogScaledComplexBlockTransport,
                 NativePolarBlockTransport,
                 ParameterMatchedNativePolarBlockTransport,
             ),
@@ -3408,6 +3753,19 @@ class CausalByteTransformer(nn.Module):
                         "state_norm": "global_unit_l2",
                         "input_scale": "discarded",
                         "attention_weighting": "sigmoid",
+                        "residual_gain": block.residual_gain,
+                    }
+                )
+                continue
+            if isinstance(block, LogScaledComplexBlock):
+                diagnostics.append(
+                    {
+                        "layer": layer,
+                        "complex_width": block.attention.complex_width,
+                        "state_norm": "unit_direction_plus_log_norm",
+                        "input_scale": "retained_in_log_space",
+                        "attention_weighting": "sigmoid",
+                        "residual_gain": block.residual_gain,
                     }
                 )
                 continue
@@ -3925,6 +4283,7 @@ def train_prose_model(
             (
                 TensorBlockTransport,
                 UnitComplexBlockTransport,
+                LogScaledComplexBlockTransport,
                 NativePolarBlockTransport,
                 ParameterMatchedNativePolarBlockTransport,
             ),
