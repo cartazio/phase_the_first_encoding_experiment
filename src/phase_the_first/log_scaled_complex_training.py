@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import secrets
 import subprocess
 import time
 from dataclasses import asdict, dataclass
@@ -24,6 +25,49 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 type ScaleMode = Literal["unit", "log_scaled"]
+
+
+@dataclass(frozen=True, slots=True)
+class RunRoots:
+    """Named 256-bit roots for distinct logical random objects."""
+
+    initialization: str
+    training_batches: str
+    provenance: str
+
+    @classmethod
+    def elect(cls) -> RunRoots:
+        initialization = secrets.token_hex(32)
+        training_batches = secrets.token_hex(32)
+        while training_batches == initialization:
+            training_batches = secrets.token_hex(32)
+        return cls(
+            initialization=initialization,
+            training_batches=training_batches,
+            provenance="operating-system CSPRNG via secrets.token_hex",
+        )
+
+    def validate(self) -> None:
+        for name, root in (
+            ("initialization", self.initialization),
+            ("training_batches", self.training_batches),
+        ):
+            try:
+                decoded = bytes.fromhex(root)
+            except ValueError as error:
+                raise ValueError(f"{name} root must be hexadecimal") from error
+            if len(decoded) != 32 or len(root) != 64:
+                raise ValueError(f"{name} root must encode exactly 256 bits")
+        if self.initialization == self.training_batches:
+            raise ValueError("named roots must be pairwise distinct")
+
+    def torch_seed(self, name: Literal["initialization", "training_batches"]) -> int:
+        self.validate()
+        root = (
+            self.initialization if name == "initialization" else self.training_batches
+        )
+        digest = hashlib.sha3_256(bytes.fromhex(root) + name.encode("utf-8")).digest()
+        return int.from_bytes(digest[:8], "big") & ((1 << 63) - 1)
 
 
 def _vector_norm(value: Tensor, dim: int, keepdim: bool = True) -> Tensor:
@@ -330,7 +374,6 @@ class MatchedComplexModel(nn.Module):
 
 @dataclass(frozen=True)
 class RunConfig:
-    seed: int = 20260819
     updates: int = 64
     batch_size: int = 32
     tokens: int = 24
@@ -342,9 +385,9 @@ class RunConfig:
 
 
 def generated_recurrence_batches(
-    config: RunConfig, device: torch.device
+    config: RunConfig, device: torch.device, batch_seed: int
 ) -> list[tuple[Tensor, Tensor]]:
-    generator = torch.Generator().manual_seed(config.seed + 1)
+    generator = torch.Generator().manual_seed(batch_seed)
     batches: list[tuple[Tensor, Tensor]] = []
     for _ in range(config.updates):
         first = torch.randint(config.vocab, (config.batch_size,), generator=generator)
@@ -371,6 +414,7 @@ def train_arm(
     batches: list[tuple[Tensor, Tensor]],
     initial_state: dict[str, Tensor],
     device: torch.device,
+    initialization_seed: int,
 ) -> dict[str, object]:
     model = MatchedComplexModel(
         vocab=config.vocab,
@@ -378,7 +422,7 @@ def train_arm(
         heads=config.heads,
         hidden_width=config.hidden_width,
         mode=mode,
-        seed=config.seed,
+        seed=initialization_seed,
     ).to(device)
     model.load_state_dict(initial_state)
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)
@@ -433,28 +477,33 @@ def train_arm(
     }
 
 
-def run(config: RunConfig, out_dir: Path) -> Path:
+def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
     root = Path(__file__).resolve().parents[2]
     status = _git_output(["status", "--porcelain"], root)
     if status:
         raise RuntimeError("experiment checkout must be clean")
     commit = _git_output(["rev-parse", "HEAD"], root)
+    roots.validate()
+    initialization_seed = roots.torch_seed("initialization")
+    batch_seed = roots.torch_seed("training_batches")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    batches = generated_recurrence_batches(config, device)
+    batches = generated_recurrence_batches(config, device, batch_seed)
     reference = MatchedComplexModel(
         vocab=config.vocab,
         width=config.width,
         heads=config.heads,
         hidden_width=config.hidden_width,
         mode="unit",
-        seed=config.seed,
+        seed=initialization_seed,
     )
     initial_state = {
         name: value.detach().clone() for name, value in reference.state_dict().items()
     }
     arms = [
-        train_arm("unit", config, batches, initial_state, device),
-        train_arm("log_scaled", config, batches, initial_state, device),
+        train_arm("unit", config, batches, initial_state, device, initialization_seed),
+        train_arm(
+            "log_scaled", config, batches, initial_state, device, initialization_seed
+        ),
     ]
     payload = {
         "schema": "log_scaled_complex_training.v2",
@@ -468,6 +517,11 @@ def run(config: RunConfig, out_dir: Path) -> Path:
         "device_name": torch.cuda.get_device_name(device)
         if device.type == "cuda"
         else None,
+        "roots": asdict(roots),
+        "derived_torch_seeds": {
+            "initialization": initialization_seed,
+            "training_batches": batch_seed,
+        },
         "config": asdict(config),
         "arms": arms,
     }
@@ -488,14 +542,28 @@ def parse_args() -> argparse.Namespace:
         "--out", type=Path, default=Path("runs/log_scaled_complex_training")
     )
     parser.add_argument("--updates", type=int, default=64)
-    parser.add_argument("--seed", type=int, default=20260819)
+    parser.add_argument("--initialization-root")
+    parser.add_argument("--training-batches-root")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    config = RunConfig(seed=cast(int, args.seed), updates=cast(int, args.updates))
-    print(run(config, cast(Path, args.out)))
+    initialization_root = cast(str | None, args.initialization_root)
+    training_batches_root = cast(str | None, args.training_batches_root)
+    if (initialization_root is None) != (training_batches_root is None):
+        raise SystemExit("explicit replay requires both named roots")
+    roots = (
+        RunRoots.elect()
+        if initialization_root is None
+        else RunRoots(
+            initialization=initialization_root,
+            training_batches=cast(str, training_batches_root),
+            provenance="explicit replay roots supplied on command line",
+        )
+    )
+    config = RunConfig(updates=cast(int, args.updates))
+    print(run(config, cast(Path, args.out), roots))
 
 
 if __name__ == "__main__":

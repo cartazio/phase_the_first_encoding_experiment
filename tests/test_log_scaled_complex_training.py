@@ -13,6 +13,7 @@ from torch import Tensor
 from phase_the_first.log_scaled_complex_training import (
     LogComplexState,
     MatchedComplexModel,
+    RunRoots,
     sigmoid_log_scaled,
 )
 
@@ -112,6 +113,23 @@ def test_model_records_each_scale_boundary_and_invalid_count() -> None:
         assert scale.shape == (2, 6, 1)
         assert invalid_count.shape == ()
         assert int(invalid_count) == 0
+
+
+def test_run_roots_are_full_width_distinct_and_domain_separated() -> None:
+    roots = RunRoots(
+        initialization="01" * 32,
+        training_batches="02" * 32,
+        provenance="explicit replay",
+    )
+
+    roots.validate()
+    assert roots.torch_seed("initialization") == roots.torch_seed("initialization")
+    assert roots.torch_seed("initialization") != roots.torch_seed("training_batches")
+    assert roots.torch_seed("initialization") != RunRoots(
+        initialization="03" * 32,
+        training_batches="02" * 32,
+        provenance="explicit replay",
+    ).torch_seed("initialization")
 
 
 def test_modes_share_parameters_and_both_backpropagate() -> None:
