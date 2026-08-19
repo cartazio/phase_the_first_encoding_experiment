@@ -7,27 +7,25 @@ consequence and an executable discharge condition. This is not a general TODO
 list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted design decisions in
 `DESIGN_JOURNAL.md`, and measurements in `EXPERIMENT_JOURNAL.md`.
 
-## 2026-08-18 — Inductor does not code-generate the admitted native complex layer
+## 2026-08-18 — Inductor does not code-generate admitted native complex projections
 
-The Cartesian representation benchmark found native complex eager execution
-`2.115–2.132x` as fast as an explicit four-real-linear lowering, but the
-admitted official nightly emitted an unsupported-complex-code-generation
-warning under `torch.compile`. Compilation raised paired-real throughput from
-`722–741` to `1,146–1,156` updates/second while native complex fell from
-`1,539–1,568` to `1,127–1,142`, leaving native `1.22–2.13%` slower. The model
-architecture should not absorb this compiler boundary as its mathematical
-semantics. Generated-wrapper inspection confirms partial compilation rather
-than a graph break: complex forward/backward matrix products remain direct ATen
-calls inside the wrapper, while paired-real surrounding arithmetic is emitted
-as fused Triton code around real external GEMMs.
+The actual three-layer phase-block benchmark found native complex faster than
+the explicit four-real-linear lowering in both execution modes: `1.373x` mean
+throughput in eager and `1.202x` in compiled execution across three fresh roots.
+The admitted official nightly nevertheless emitted an unsupported-complex-code-
+generation warning under `torch.compile`. Compilation accelerated the surrounding
+graph enough that native complex rose from `0.114704` to `0.218293` TFLOP/s,
+while paired real rose from `0.083550` to `0.181771` TFLOP/s. The architecture
+must not absorb this compiler boundary as mathematical semantics. Native complex
+matrix products remain library calls while Inductor can fuse surrounding real
+pointwise work.
 
-Discharge this debt by testing a library-owned paired-real complex lowering at
-the actual direction-layer boundary, then inspect generated kernels and memory
-traffic. Promote the lowering only if it preserves forward, activation/weight
-gradients, and optimizer updates within the declared float32 tolerance and
-beats the native compiled path. The first implementation uses four real GEMMs;
-a fused kernel or a separately admitted three-real-GEMM formula is future work,
-not an inferred result.
+Discharge this debt with native-complex code generation or a library-owned
+lowering that beats the current native compiled path at the actual unit-vector
+layer boundary while preserving forward, activation/weight gradients, and
+optimizer updates within the declared float32 tolerance. The measured paired
+lowering uses four real GEMMs; a fused kernel or separately admitted three-real-
+GEMM formula is future work, not an inferred result.
 
 ## 2026-08-16 — Completion coherence is not a first-class result
 

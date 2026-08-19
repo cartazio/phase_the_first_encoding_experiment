@@ -8,23 +8,34 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
-## 2026-08-18 — Cartesian representation timing corrected
+## 2026-08-18 — Unit-complex-vector semantics selected and implemented
 
-Queue item 0b now has a clean representation-only measurement. Three fresh-root
-RTX 3060 executions under official Torch `2.15.0.dev20260818+cu132` compared
-the identical 48-lane complex residual, loss, activation/weight backward, and
-AdamW update. Eager native complex was `2.115–2.132x` paired-real throughput;
-compiled native was only `1.22–2.13%` slower because Inductor reported no
-complex operator code generation. Raw result hashes are `772f5f01ce75`,
-`ecd42146a70d`, and `a90f1ddbe75b` under
-`runs/complex_cartesian_representation/`.
+Queue item 0b now uses globally unit-normalized native-complex Cartesian vectors.
+Positive scale is discarded; global complex phase is retained. This state is
+neither a coordinatewise unit-phasor torus nor a global-phase projective quotient.
+`src/phase_the_first/unit_complex_vector.py` implements the smart constructor,
+shared fixed unitary rotation, complex-Gaussian QR sampler with phase correction,
+native-complex linear retraction, and ambient residual addition followed by one
+global normalization. Finite, nonzero norms are enforced by a CUDA device-side
+asynchronous assertion rather than a tensor-to-host branch. On the RTX 3060,
+the fullgraph-compiled valid probe preserved unit norm and the zero probe died
+with `cudaErrorAssert`; the disposable process printed the declared invariant.
+Ruff, formatting, strict Pyright, and all nine focused properties pass.
 
-Do not cite the old paired-tensor versus native-polar `55.5`/`25.1` smoke as a
-native Cartesian dtype penalty. Continue item 0b by reading TurboQuant's exact
-rotation construction, running code reachability, and extracting the layer
-semantics. Native complex is the Cartesian semantic reference; paired-real is
-a compiler/backend treatment whose current four-GEMM lowering wins only after
-compilation.
+The actual model-math representation benchmark is result `63c4775680ca`: a
+three-layer phase-coupled block stack with 18 complex projections, Hermitian
+attention, phase coupling, radial/phase MLP, residuals, final norm/gauge,
+backward, clipping, and AdamW. Across three fresh roots, native/paired throughput
+averaged `1.373x` eager and `1.202x` compiled. The older hashes `772f5f01ce75`,
+`ecd42146a70d`, and `a90f1ddbe75b` are withdrawn synthetic diagnostics and must
+not be cited as model-math measurements.
+
+TurboQuant v1 uses iid-normal QR for a dense real orthogonal rotation. Current
+TurboVec has moved to two permutation/sign/block-Hadamard rounds; its older dense
+code used ChaCha8 Gaussian QR with diagonal-sign correction. Code reachability
+shows the hierarchical suite and separate polar-cone experiment are both live.
+Continue by adding a distinct unit-complex attention/MLP/block transport; do not
+mutate the existing radius-carrying polar types in place.
 
 ## 2026-08-16 — Reproducible-execution substrate active; GF257 v2 passes
 

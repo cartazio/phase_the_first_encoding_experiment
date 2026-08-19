@@ -9,7 +9,33 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
-## 2026-08-18 21:54 NYC — Cartesian native complex reverses the historical polar slowdown
+## 2026-08-18 22:27 NYC — Native complex wins the actual phase-block calculation
+
+Result `63c4775680ca` ran the same three-layer phase-coupled block stack in four
+execution/representation treatments: eager or compiled crossed with native
+complex64 or explicit float32 real/imaginary projection lowering. Each update
+executed 18 complex projections, Hermitian attention, phase coupling,
+radial/phase feed-forward operations, residuals, final normalization/gauge, a
+fixed VJP, backward, gradient clipping, and AdamW. Each of three fresh roots
+measured 30 updates per treatment, for 360 measured updates total. Both
+representations had 486,828 represented real parameters and 1,947,312 parameter
+bytes. The declared projection count is 5,690,621,952 real FLOPs per update.
+
+Across roots, eager paired-real and native-complex means were respectively
+`0.083550` and `0.114704` TFLOP/s; native/paired averaged `1.37342`. Compiled
+means were `0.181771` and `0.218293` TFLOP/s; native/paired averaged `1.20171`.
+Forward relative L2 error was `9.237e-8`, input-VJP error `1.028e-7`, parameter-
+gradient error `4.341e-7`, post-Adam parameter error `7.844e-7`, and post-Adam
+output error `4.612e-7`. Inductor still warned that it does not code-generate
+complex operators, but fusion of surrounding work made both compiled treatments
+faster. The source/result bundle is `ad7486cff906`.
+
+## 2026-08-18 21:54 NYC — RETRACTED synthetic Cartesian residual diagnostic
+
+This three-root diagnostic did run and its artifacts remain byte-preserved, but
+it did not execute the requested model calculation. Its throughput values must
+not be cited as representation performance for the phase block. It is retained
+below only as the failed experiment that motivated result `63c4775680ca`.
 
 Three fresh-root executions on the RTX 3060 with official Torch
 `2.15.0.dev20260818+cu132` measured the same real computation in two storage

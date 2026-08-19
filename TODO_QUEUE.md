@@ -104,38 +104,47 @@ the run had unchanged status digest `d1bacee4ad5b` and tracked-patch digest
 checkout. All 54 previously unformatted Python files were formatted rather than
 encoded as permanent exceptions.
 
-## 0b. Direction-quotiented phase-layer refactor — ACTIVE
+## 0b. Unit-complex-vector phase-layer refactor — ACTIVE
 
 Carter reprioritized this refactor after the official Torch nightly migration
-on 2026-08-18. The governing semantics are direction first: layers need not
-conserve radial mass, so the internal primitive may discard an input scale and
-apply a shared random orthogonal/unitary rotation to unit directions. Output
-scale remains a treatment axis. A strict angle-only arm is explicitly lawful:
-lift `theta` to `exp(i theta)`, apply a unitary along a selected row/column axis,
-retain `Arg` of the result, and discard all generated coordinate magnitudes.
-Do not identify that projected torus map with an unprojected hypersphere map.
+on 2026-08-18. The persistent state is now selected: one globally unit-normalized
+vector in native complex Cartesian coordinates. Positive radial scale is
+discarded; global complex phase remains observable. This is the complex sphere
+`S^(2d-1)`, not the coordinatewise torus `(S^1)^d` and not the projective quotient
+`CP^(d-1)`. Layer arithmetic occurs in ambient `C^d`; any nonunitary map or
+residual sum returns to the sphere by an explicit global normalization.
 
 - [x] Verify the public TurboQuant mechanism against the paper abstract and
       TurboVec explanation: normalize, shared random rotation, concentrated
       Beta coordinate law, then independent scalar operations.
-- [x] Isolate the historical representation-performance claim with one matched
-      Cartesian layer update. Across three fresh roots, eager native complex was
-      `2.115–2.132x` paired-real throughput; compiled native was within
-      `1.22–2.13%` below paired because Inductor did not generate complex ops.
-- [ ] Read and record the exact rotation construction and implementation from
-      the paper and code before choosing a matched layer operator.
-- [ ] Run the existing code-reachability analysis and classify active versus
-      historical polar/phase entrypoints before moving code.
+- [x] Replace the withdrawn synthetic residual timing with the actual model-math
+      benchmark: one three-layer phase-coupled block stack, 18 complex
+      projections, Hermitian attention, phase coupling, radial/phase MLP,
+      residuals, final normalization/gauge, backward, clipping, and AdamW.
+      Native complex is `1.373x` paired-real in eager and `1.202x` in compiled
+      mean throughput across three fresh roots.
+- [x] Read and record the exact rotation construction. TurboQuant v1 samples a
+      dense real orthogonal matrix by iid-normal QR. TurboVec's historical dense
+      implementation used seeded ChaCha8 Gaussian entries, nonpivoted QR,
+      diagonal-sign correction, and f32 storage; current TurboVec instead uses
+      two permutation/sign/block-Hadamard rounds. The complex-sphere analogue
+      uses complex-Gaussian QR with diagonal-phase correction.
+- [x] Run code reachability. The cumulative hierarchical suite is live from
+      multiple language-model entrypoints; `polar_cone_and_angle` is a separate
+      live experiment. Therefore add the unit-vector path before migrating or
+      deleting either existing polar representation.
 - [ ] Split reusable state, geometry, linear, attention, MLP, norm, and block
       machinery out of the 1,828-line `polar_cone_and_angle/run.py`; leave
       corpus, training, checkpoint, and CLI mechanics in an experiment harness.
-- [ ] Define representation-independent direction/rotation contracts with
-      explicit real-sphere, complex-sphere, and torus realizations where lawful;
-      treat Cartesian pairs as storage rather than semantics.
-- [ ] Implement matched output-scale policies: unit-direction output,
-      angle-only `Arg` projection with discarded magnitudes, reprojected output
-      after another nonlinearity, learned/derived gain, and separate scalar
-      cross-write. Do not silently select one.
+- [x] Implement the native-complex unit-vector contract, positive-scale erasure,
+      CUDA device-side finite/nonzero assertion, shared fixed unitary rotation,
+      complex-linear retraction, and ambient residual-addition/retraction
+      properties. Compiled valid and zero probes passed on the RTX 3060; zero
+      terminates the disposable process with `cudaErrorAssert`.
+- [ ] Add a distinct unit-complex attention/MLP/block transport to the live
+      hierarchical model. Do not rename or mutate the radius-carrying polar path.
+- [ ] Treat learned/derived output gain and separate scalar cross-write as later
+      extensions; the first persistent state remains unit norm.
 - [ ] Build a small matched layer experiment holding work, parameters, and
       training exposure fixed; measure norm behavior, coordinate distribution,
       information/gradient flow, loss, and throughput.
@@ -294,16 +303,15 @@ tuned while item 3 is active.
 
 ## Execution log
 
-- 2026-08-18: The matched Cartesian representation benchmark ran three
-  fresh-root panels on the RTX 3060 with official Torch
-  `2.15.0.dev20260818+cu132`. Both arms executed
-  `y=(x+Wx)/sqrt(2)` over `24*64*48` complex values, the same scalar-coordinate
-  MSE, activation/weight backward, and AdamW weight update. Eager native complex
-  was `2.115–2.132x` paired-real throughput. Compiled native was `1.22–2.13%`
-  slower than compiled paired real, coincident with Inductor's unsupported
-  complex-code-generation warning. Result hashes: `772f5f01ce75`,
-  `ecd42146a70d`, `a90f1ddbe75b`. The historical paired-tensor versus
-  native-polar `~2.2x` slowdown is not a native Cartesian dtype result.
+- 2026-08-18: Result `63c4775680ca` measured the actual three-layer
+  phase-coupled block under eager/compiled crossed with native-complex/paired-
+  real projection execution. Native/paired mean throughput was `1.373x` eager
+  and `1.202x` compiled across three fresh roots. The older synthetic residual
+  hashes `772f5f01ce75`, `ecd42146a70d`, and `a90f1ddbe75b` are preserved failed
+  diagnostics, not model-math measurements. Unit-complex normalization now uses
+  a compiled CUDA device-side finite/nonzero assertion. The valid RTX 3060 probe
+  preserved unit norm; the zero probe terminated its disposable process with
+  `cudaErrorAssert` and the declared invariant message.
 
 - 2026-08-15: Item 3c treatment specified before implementation. `GF(257)`
   uses primitive generator `3`, exact direct definitions, and an iterative

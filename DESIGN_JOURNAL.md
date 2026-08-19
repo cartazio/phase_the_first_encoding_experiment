@@ -7,23 +7,38 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-18 22:47 NYC — Persistent phase state is a native-complex unit vector
+
+Each token state is `u in C^d` with one global constraint `||u||_2 = 1` across
+the selected feature axis. Positive input scale is absent; global phase remains
+observable. Thus the state is the complex sphere `S^(2d-1)`, not the
+coordinatewise torus `(S^1)^d` and not `CP^(d-1)`. Tensor storage is `[..., d]`;
+the mathematical column-vector action `u' = Q u` executes as `F.linear(u, Q)`.
+
+The sphere is not closed under addition. Complex weights and intermediate
+activations instead live in the ambient vector space `C^d`; a nonunitary map or
+residual computes there and then globally normalizes its nonzero result. A
+unitary map stays on the sphere directly. Finite, nonzero norms are enforced in
+compiled CUDA by a device-side asynchronous assertion, not a host synchronization
+or fabricated fallback. Learned/derived gains and scalar cross-writes remain
+later extensions, not fields of the first state.
+
 ## 2026-08-18 21:54 NYC — Cartesian complex semantics no longer inherit the polar timing penalty
 
 The historical `55.5` versus `25.1` updates/second smoke compared an ordinary
 paired-real tensor block with an equal-total-parameter native complex-polar
-block. It did not compare two Cartesian realizations of one complex-linear
-operator. The clean Cartesian benchmark now makes the denotation identical:
-unit-direction complex activations, one dense unitary-initialized complex
-linear residual, scalar-coordinate MSE, gradients through activation and
-weight, and an AdamW weight update. Native `complex64` and explicit float32
-real/imaginary pairs are representation axes of that one operation; radius and
-angle charts are absent.
+block. It did not compare two Cartesian realizations of the same model math.
+The corrected benchmark uses one three-layer phase-coupled block stack with 18
+complex projections, Hermitian attention, phase coupling, radial/phase
+feed-forward operations, residuals, final normalization/gauge, a fixed VJP,
+clipping, and AdamW. Native `complex64` and explicit float32 real/imaginary pairs
+differ only at each complex-linear projection.
 
 Native complex is therefore the default semantic reference for Cartesian
 complex algebra, not a representation rejected by the old polar timing. A
 paired-real semantic lowering remains useful as a compiler/backend treatment:
-on the admitted official nightly, eager native complex wins strongly while
-`torch.compile` cannot generate the complex operators and erases that advantage.
+on the admitted official nightly, native complex wins in both eager and compiled
+execution even though Inductor warns that it does not generate complex operators.
 Do not introduce a project-local paired-real complex dtype merely to reproduce
 semantics PyTorch already expresses; earn it with a compiled lowering that
 beats or unlocks operations unavailable to native complex.
