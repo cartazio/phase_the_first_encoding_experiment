@@ -8,6 +8,24 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-19 — Live unit/log transports ready for the fixed screen
+
+Clean branch `experiment/log-scaled-complex-sigmoid` now carries both state
+policies through the live hierarchical transformer. Commits `b174636` and
+`0611feb` add the unit and matched log-scaled transports; `0b4726e` adds live
+boundary/training instrumentation; `e945aef` repairs the exact-zero stable
+sigmoid gradient. The original 64-update smoke failed after a finite update-57
+forward produced NaN early-layer gradients. Exact-root prefix bisection found
+57 finite and 58 failing; after the analytic zero-gradient repair, the exact
+58- and 64-update prefixes complete with zero invalid states.
+
+Next execute the committed panel driver: three fresh paired roots, 512 updates,
+depth four, residual gain `0.25`, eager native complex, actual
+`CausalByteTransformer` operators. Preserve the failed start and selected replay
+artifacts when archiving the panel. Do not reinterpret the generated recurrence
+as a corpus result or the explicit log arithmetic's eager overhead as an
+optimized-kernel limit.
+
 ## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
 
 Item 3c is implemented as reusable exact GF257 transform and treatment

@@ -7,6 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-19 — Live transport screen fixes operators before fresh roots
+
+The next unit/log comparison uses the repository's live hierarchical
+`CausalByteTransformer`, not the standalone matched stack. Both arms share the
+fixed per-layer unitary, native-complex projections, Hermitian content score,
+coordinate score, sigmoid attention, value contraction, gated MLP, residual
+gain `0.25`, tied codec, initialization, batches, and restricted 31-symbol loss
+over the full 256-byte decoder calculation. Only persistent-state arithmetic
+differs. Three fresh root pairs and 512 updates are elected and recorded before
+cell one; the primary statistic is paired final loss, log-scaled minus unit.
+
+Overflow-safe functions must also be autograd-safe at exact zeros. A signed
+`log(abs(x))` reconstruction has the right forward limit at `x=0` but an invalid
+derivative path. The live implementation instead bounds the multiplicative
+scale before multiplying the significand, preserving the finite derivative
+`exp(s)/4` at a zero sigmoid significand while still saturating unrepresentable
+nonzero values.
+
 ## 2026-08-19 — Freeze the residual-gain confirmation before fresh roots
 
 The matched depth-four calibration selected residual gain `0.25` as the first

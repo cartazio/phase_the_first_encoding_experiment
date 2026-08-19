@@ -93,7 +93,10 @@ def _git(arguments: list[str], root: Path) -> str:
 
 
 def _write_artifact(out_dir: Path, stem: str, payload: dict[str, object]) -> Path:
-    encoded = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    encoded = (
+        json.dumps(payload, allow_nan=False, indent=2, sort_keys=True).encode("utf-8")
+        + b"\n"
+    )
     digest = hashlib.sha3_256(encoded).hexdigest()[:12]
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{stem}_{_timestamp()}_{digest}.json"
@@ -274,6 +277,14 @@ def _train_arm(
         logits = model(batch)[..., : config.vocab]
         loss = F.cross_entropy(logits.flatten(0, 1), batch.targets.flatten())
         loss.backward()  # pyright: ignore[reportUnknownMemberType]
+        for name, parameter in model.named_parameters():
+            gradient = parameter.grad
+            if gradient is None:
+                raise RuntimeError(f"live matched parameter lacks gradient: {name}")
+            torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
+                torch.all(torch.isfinite(gradient)),
+                f"live matched gradient is nonfinite: {name}",
+            )
         token_codec_gradient = _gradient_norm(model.token_codec.parameters())
         relation_parameters = list(model.relation.parameters())
         relation_gradient = (

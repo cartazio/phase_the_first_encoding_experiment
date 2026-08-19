@@ -9,6 +9,29 @@ handoffs may propose work, but they do not silently modify this queue.
 
 Status vocabulary: `ACTIVE`, `PENDING`, `BLOCKED`, `COMPLETE`, `KILLED`.
 
+## 0b. Live unit/log-scaled complex transport screen — ACTIVE
+
+- [x] Make the native-complex unit-sphere transport durable in the live
+      hierarchical `CausalByteTransformer`; preserve global phase and erase
+      positive scale at entry and both residual boundaries.
+- [x] Add a log-scaled transport over the same fixed unitary, Hermitian sigmoid
+      attention, coordinate score, value aggregation, gated MLP, residual gain,
+      tied codec, parameters, initialization, and decoder operation.
+- [x] Verify safe-range Cartesian equivalence, exact initial-state equality,
+      finite operation at log radius 1000, canonical cancellation zero, and
+      end-to-end gradients.
+- [x] Repair the exact-zero log-scaled sigmoid derivative. The old
+      `sign(x) * exp(log(abs(x)) + s)` forward was correct but produced NaN
+      autograd at `x=0`; the exact formerly failing 58- and 64-update prefixes
+      pass after the bounded-scale-factor repair.
+- [x] Instrument boundary log scales and invalid counts, sigmoid saturation,
+      per-layer/codec gradients, end-to-end timing, and transparently scoped
+      forward contraction FLOPs.
+- [ ] Run and verify the frozen three-fresh-root, 512-update live-model screen
+      at depth four and residual gain `0.25`.
+- [ ] Keep the coprime/factor-order GPU bank-orbit microbenchmark separate until
+      this live semantic comparison is interpreted.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
