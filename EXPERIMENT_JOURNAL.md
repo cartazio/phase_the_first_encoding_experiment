@@ -9,6 +9,27 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-16 — GF257 v2 exact replay proves the evidence vertical slice
+
+One fresh-root GF257 v2 execution and one explicitly linked same-input replay
+ran on dirty HEAD `28725251c654` only after the local patched-Torch byte gate
+passed. Their distinct execution IDs begin `0f181bb8d231` and `f767277cad90`;
+result hashes begin `55f8cdaab6ab` and `d22f5dae8f7f`. Each result captures the
+exact Git status, 25-file source closure, Python/platform identity, 45 installed
+distribution records, runtime policy, and path-independent Torch admission
+`ba4c9511eccb`. Both 27-member bundles pass individual-source hashes, bounded
+ZIP validation, start/result identity, and exact regeneration in a temporary
+tree populated from the bundle rather than today's GF257 imports.
+
+The linked replay identifies the complete original result digest and matches
+its canonical scientific identity exactly (`29c6ab501cb0`); wall timings and
+execution identity are deliberately excluded. In both runs the analytic,
+shared-inferred, and transported-shared arms pass every exact check. Prefix and
+balanced stagewise controls first diverge at held-out stage four: at length 32
+they mismatch 254 and 256 values respectively, while the reusable arms mismatch
+zero. This reproduces the existing narrow factorization result; it is an
+instrument/reproducibility witness, not a new CUDA or optimization claim.
+
 ## 2026-08-15 — Fourier v2 recovers one reusable butterfly at arithmetic floor
 
 From clean pushed commit `c4e1c55`, three paired replays of the v1 root sets and

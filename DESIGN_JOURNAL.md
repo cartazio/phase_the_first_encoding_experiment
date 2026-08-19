@@ -7,6 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-16 — Evidence publication is a typed, replayable boundary
+
+New evidence-producing entrypoints must capture their own current local Git
+state and explicit content-hashed source closure before work, then recapture
+both at publication. Dirty execution is permitted only when the declared source
+bytes are published individually and bundled; a status or patch digest alone is
+not reconstructive. Verification-only outputs use `evidence_snapshot`, while
+continuable optimizer state uses `resume_checkpoint` with explicit parent
+identity. Historical formats receive no compatibility layer.
+
+Shared evidence code owns canonical JSON, content-addressed naming, atomic
+publication, deterministic bounded bundles, strict inverse header validation,
+and source reconstruction. Scientific verification executes the verified
+bundled implementation, not current checkout imports. The custom-Torch gate is
+read-only and non-building: it binds project/lock/source commit, wheel bytes,
+installed origin/files, and Triton into a path-independent admission identity;
+`uv run --no-sync` is admitted only after that check passes.
+
 ## 2026-08-15 — Exact GF257 NTT separates factorization structure from optimization and hardware
 
 Item 3c uses the primitive generator `3` of `GF(257)` and exact roots of every

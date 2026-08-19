@@ -7,6 +7,25 @@ consequence and an executable discharge condition. This is not a general TODO
 list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted design decisions in
 `DESIGN_JOURNAL.md`, and measurements in `EXPERIMENT_JOURNAL.md`.
 
+## 2026-08-16 — Active runners still bypass the shared evidence boundary
+
+The GF257 v2 vertical slice now uses shared Git/source identity, artifact I/O,
+toolchain admission, and bundled-source replay, but repository search still
+finds independent hash, atomic-write, artifact-name, and ZIP implementations in
+the Fourier, gradient-calculator, typed-recovery, fold-multiplication, and other
+runners. Legacy LM trainers also retain distinct continuation formats. A new
+launch through any unmigrated entrypoint can therefore omit current Git/source
+closure, dependency admission, or history-stable replay even though the common
+primitives exist.
+
+Discharge this debt by classifying entrypoints as active or historical, making
+historical launchers fail closed, and porting each active runner to the shared
+boundary. Snapshot-only instruments must prove exact or declared-tolerance
+replay from bundled source. Resume trainers must additionally bind corpus,
+sampler, semantic-index, optimizer/RNG state, parent checkpoint, producer Git,
+and current resume-execution Git. Do not preserve old APIs or checkpoint layouts
+merely for compatibility.
+
 ## 2026-08-10 — CP1252 byte classifier mislabels UTF-8 corpora
 
 Evidence: the class-run economics census of `phase_prose_corpus_v2`

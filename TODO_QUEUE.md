@@ -38,31 +38,33 @@ executions on 2026-08-16. Reproducibility is the result-admission boundary;
 software architecture is useful only insofar as it makes the science faster and
 more trustworthy. Historical APIs and checkpoint layouts need no compatibility.
 
-- [ ] Capture the executing checkout's current Git commit, ref state, staged,
-      unstaged, and untracked state in every versioned run/checkpoint header.
-- [ ] Bind each execution to an explicit content-hashed causal source closure.
-- [ ] Distinguish verification-only evidence snapshots from continuation
-      checkpoints in the format type.
+- [ ] Enforce capture of the executing checkout's current Git commit, ref state,
+      staged, unstaged, and untracked state across every active entrypoint;
+      GF257 v2 now passes this gate.
+- [ ] Enforce an explicit content-hashed causal source closure across every
+      active entrypoint; GF257 v2 now publishes and bundles its complete closure.
+- [ ] Migrate active formats to the explicit `evidence_snapshot` versus
+      `resume_checkpoint` type distinction; GF257 v2 uses the former.
 - [x] Make the local custom-Torch workflow hash-gated and non-building when the
       admitted wheel/environment already matches.
 - [ ] Make repository verification non-mutating and cover active code, tests,
       launchers, and scripts.
-- [ ] Demonstrate same-input replay with an exact witness or a declared
+- [x] Demonstrate same-input replay with an exact witness or a declared
       numerical equivalence rule before admitting a new result.
 
 Dirty execution is admissible only when the complete relevant source closure,
 including untracked causal files, is preserved and hashed. A dirty-state digest
-alone is not reconstructive evidence. Item 3 remains scientifically current but
-receives no new execution until this minimum substrate passes its witnesses.
+alone is not reconstructive evidence. The GF257 exact vertical slice now passes;
+other active entrypoints receive no new execution until migrated or retired.
 
 2026-08-16 implementation state: the forward-only stdlib evidence package now
 captures full local `HEAD`, branch/detached state, exact NUL-delimited status
 including untracked paths, tracked binary-patch digest, explicit source closure,
 runtime/invocation identity, and checkpoint-publication Git/source identity. Its
-format type separates `evidence_snapshot` from `resume_checkpoint`. Ruff,
-formatter, strict Pyright, four temp-repository tests, and a dirty-current-tree
-capture smoke pass. The checklist remains open until a real runner writes and
-replays these headers.
+format type separates `evidence_snapshot` from `resume_checkpoint`. The shared
+artifact layer owns canonical JSON, content-addressed filenames, atomic writes,
+source snapshots, deterministic ZIPs, bounded safe reads, and inverse payload
+validation. Ruff, formatter, strict Pyright, and the focused witnesses pass.
 
 The custom-Torch verifier now has an `--admitted-local` path that performs no
 UV synchronization, build, installation, Torch import, or CUDA initialization.
@@ -70,8 +72,17 @@ It binds the manifest, `pyproject.toml`, `uv.lock`, local wheel SHA-256/SHA3 and
 ZIP contents, installed `direct_url.json`, embedded Torch commit/version/CUDA,
 Triton version, and every installed file covered by the admitted wheel's
 `RECORD`. The 2026-08-16 witness passed for all 12,404 hashed entries
-(1,992,988,398 installed bytes); two synthetic disagreement/drift tests pass.
+(1,992,988,398 installed bytes); three synthetic identity/disagreement/drift
+tests pass. Its path-independent admission digest is `ba4c9511eccb`.
 The UV source checkout cache is not an admission dependency.
+
+GF257 v2 is the first complete vertical slice. Fresh result `55f8cdaab6ab`
+(execution `0f181bb8d231`) and linked replay `d22f5dae8f7f` (execution
+`f767277cad90`) each pass header, individual-source, deterministic-bundle,
+toolchain, and regeneration verification. Regeneration imports the reconstructed
+bundle source rather than today's checkout. The replay's parent is the complete
+original digest and its exact scientific identity is `29c6ab501cb0`; timings and
+execution identities are intentionally outside that identity.
 
 ## 1. Grapheme classification with byte emission — COMPLETE
 
@@ -234,7 +245,9 @@ tuned while item 3 is active.
   agrees with the independent quadratic NTT at every radix-2 length through
   256; inverse, direct cyclic convolution, arbitrary-bank inverse, root order,
   identification exposure, and first-untouched-stage localization pass. This
-  is CPU factorization-structure work, not item-5 CUDA evidence. No 3c execution exists yet.
+  is CPU factorization-structure work, not item-5 CUDA evidence. Superseding v2
+  evidence and exact replay were published and verified on 2026-08-16 as part
+  of the reproducibility vertical slice (`55f8cdaab6ab`, `d22f5dae8f7f`).
 
 - 2026-08-15: Item 3b completed through Carter review from clean pushed commit
   `c4e1c55`. Three paired v2 replays of the motivating v1 roots and three fresh

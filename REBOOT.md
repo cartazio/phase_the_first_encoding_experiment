@@ -8,6 +8,28 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-16 — Reproducible-execution substrate active; GF257 v2 passes
+
+The working branch is `carters_intern/durable-todo-queue`, HEAD `28725251c654`,
+with substantial preserved dirty/untracked work. Do not clean or reset it. The
+forward-only `phase_the_first.evidence` package captures current Git (including
+untracked status), source closure, command/runtime/distribution inventory, and
+typed checkpoint headers; its artifact layer publishes canonical JSON,
+content-addressed individual sources, atomic outputs, and deterministic bounded
+ZIPs. `phase_the_first.toolchains` invokes the non-building patched-Torch gate.
+
+The actual local Torch admission digest is `ba4c9511eccb`; all 12,404 wheel
+`RECORD` entries / 1,992,988,398 installed bytes matched. GF257 fresh result
+`55f8cdaab6ab` and linked replay `d22f5dae8f7f` both verify by reconstructing
+their bundled source. Their exact scientific identity is `29c6ab501cb0`, while
+their execution identities remain distinct. Evidence lives under
+`runs/gf257_ntt_recurrence/v2_reproducibility_witness` and
+`runs/gf257_ntt_recurrence/v2_reproducibility_replay`.
+
+Next: make repository verification non-mutating, then classify active versus
+historical entrypoints and port or fail-close them. Do not launch an unmigrated
+runner. The remaining scientific queue stays ordered by `TODO_QUEUE.md`.
+
 ## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
 
 Item 3c is implemented as reusable exact GF257 transform and treatment
