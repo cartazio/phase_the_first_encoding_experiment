@@ -403,3 +403,9 @@ tuned while item 3 is active.
   already-tested item-4 paired-branch instrument as dormant code, but run no
   item-4 executions until the shared-versus-unshared Fourier recurrence redo is
   implemented, run across recorded and fresh roots, and explained in chat.
+- 2026-08-19: The log-scaled-complex depth-four residual-gain calibration is
+  verified and committed at `66fe12b`. Gain `0.25` moved the unit arm from
+  `3.436057` to `3.217800` mean loss while the paired log-scaled arm remained at
+  chance (`3.435580` to `3.435691`). ACTIVE: run the frozen three-replicate
+  fresh-root confirmation at depth four, gain `0.25`, and 512 updates; do not
+  vary another treatment axis inside that panel.

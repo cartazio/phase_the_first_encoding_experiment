@@ -7,6 +7,17 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-19 — Freeze the residual-gain confirmation before fresh roots
+
+The matched depth-four calibration selected residual gain `0.25` as the first
+setting where the unit-sphere arm learned the generated recurrence materially
+below `ln(31)` while the log-scaled arm remained at chance. Confirmation fixes
+depth four, gain `0.25`, 512 updates, and three newly elected paired root sets.
+Its primary statistic is mean paired final-loss difference, log-scaled minus
+unit. The runner rejects all calibration roots and records the complete
+treatment and hypothesis before the first training cell. No other gain or depth
+belongs in this confirmation panel.
+
 ## 2026-08-15 — Exact GF257 NTT separates graph law from optimization and hardware
 
 Item 3c uses the primitive generator `3` of `GF(257)` and exact roots of every
