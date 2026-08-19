@@ -578,6 +578,47 @@ def train_arm(
     }
 
 
+def _write_start_record(
+    *,
+    out_dir: Path,
+    commit: str,
+    status: str,
+    roots: RunRoots,
+    initialization_seed: int,
+    batch_seed: int,
+    config: RunConfig,
+    device: torch.device,
+) -> tuple[Path, str]:
+    payload = {
+        "schema": "log_scaled_complex_training_start.v3",
+        "author": "Carter Schonwald",
+        "git_commit": commit,
+        "git_status_before": status,
+        "roots": asdict(roots),
+        "derived_torch_seeds": {
+            "initialization": initialization_seed,
+            "training_batches": batch_seed,
+        },
+        "config": asdict(config),
+        "torch_version": torch.__version__,
+        "torch_git_version": torch.version.git_version,
+        "cuda_version": torch.version.cuda,
+        "device": str(device),
+        "device_name": torch.cuda.get_device_name(device)
+        if device.type == "cuda"
+        else None,
+    }
+    encoded = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    digest = hashlib.sha3_256(encoded).hexdigest()
+    timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = (
+        out_dir / f"log_scaled_complex_training_start_v3_{timestamp}_{digest[:12]}.json"
+    )
+    path.write_bytes(encoded)
+    return path, digest
+
+
 def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
     root = Path(__file__).resolve().parents[2]
     status = _git_output(["status", "--porcelain"], root)
@@ -588,6 +629,16 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
     initialization_seed = roots.torch_seed("initialization")
     batch_seed = roots.torch_seed("training_batches")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    start_record_path, start_record_digest = _write_start_record(
+        out_dir=out_dir,
+        commit=commit,
+        status=status,
+        roots=roots,
+        initialization_seed=initialization_seed,
+        batch_seed=batch_seed,
+        config=config,
+        device=device,
+    )
     batches = generated_recurrence_batches(config, device, batch_seed)
     reference = MatchedComplexModel(
         vocab=config.vocab,
@@ -623,6 +674,10 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
         "derived_torch_seeds": {
             "initialization": initialization_seed,
             "training_batches": batch_seed,
+        },
+        "start_record": {
+            "path": str(start_record_path),
+            "sha3_256": start_record_digest,
         },
         "config": asdict(config),
         "arms": arms,
