@@ -1,0 +1,17 @@
+{
+  "author": "Carter Schonwald",
+  "deleted_bytes": 206047811288,
+  "deleted_count": 894,
+  "expected_delete_bytes": 206047811288,
+  "expected_delete_count": 894,
+  "failure": null,
+  "finished_at": "2026-08-16T14:18:01.320459-04:00",
+  "manifest_path": "C:\\Users\\carte\\Documents\\carter_code_science\\phase_the_first_transformer\\deliverables\\checkpoint_prune_manifest_v1_20260816T141009NYC_6313a5aea726.json",
+  "manifest_sha3_256": "6313a5aea726ccb2107c17f58aeeb9699d9de52459aa706fe7115c2232bf1b17",
+  "post_checkpoint_bytes": 32366988374,
+  "post_checkpoint_count": 166,
+  "repo_root": "C:\\Users\\carte\\Documents\\carter_code_science\\phase_the_first_transformer",
+  "schema": "checkpoint-retention-receipt-v1",
+  "started_at": "2026-08-16T14:11:03.484484-04:00",
+  "status": "complete"
+}
