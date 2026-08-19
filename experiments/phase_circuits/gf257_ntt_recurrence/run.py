@@ -1,38 +1,38 @@
-"""Run the exact GF(257) radix-2 recurrence treatment."""
+"""Run the exact GF(257) radix-2 recurrence treatment with v2 evidence."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
-import subprocess
+import sys
 import time
-import zipfile
 from dataclasses import asdict
-from datetime import datetime
 from pathlib import Path
-from typing import cast
-from zoneinfo import ZoneInfo
+from typing import TYPE_CHECKING, cast
 
-import torch
+from phase_the_first.evidence import (
+    BundleMember,
+    CheckpointHeader,
+    ExecutionIdentity,
+    atomic_write,
+    canonical_json_bytes,
+    content_addressed_path,
+    sha3_file,
+    snapshot_source_closure,
+    timestamp_nyc,
+    write_bundle,
+)
+from phase_the_first.toolchains import admit_local_patched_torch
 
-from phase_the_first.gf257_ntt_experiment import (
-    GF257NTTConfig,
-    config_from_json_value,
-    derive_seed,
-    evaluate_gf257_ntt,
-    train_gf257_ntt,
-)
-from phase_the_first.randomness import (
-    SEED_PROVENANCE,
-    fresh_named_seed_roots,
-)
+if TYPE_CHECKING:
+    from phase_the_first.gf257_ntt_experiment import GF257NTTConfig
 
 AUTHOR = "Carter Schonwald"
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUTPUT_ROOT = ROOT / "runs/gf257_ntt_recurrence"
-ARTIFACT_VERSION = 1
+ARTIFACT_VERSION = 2
+START_FORMAT = "gf257_ntt_recurrence_start.v2"
+RESULT_FORMAT = "gf257_ntt_recurrence_result.v2"
 ROOT_NAMES = (
     "prefix_initialization",
     "balanced_initialization",
@@ -40,87 +40,46 @@ ROOT_NAMES = (
     "evaluation_panels",
 )
 SOURCE_PATHS = (
-    Path(__file__).resolve(),
-    Path(__file__).resolve().with_name("verify.py"),
-    Path(__file__).resolve().with_name("README.md"),
-    ROOT / "src/phase_the_first/gf257_ntt.py",
-    ROOT / "src/phase_the_first/gf257_ntt_experiment.py",
-    ROOT / "src/phase_the_first/randomness.py",
-    ROOT / "tests/test_gf257_ntt.py",
-    ROOT / "tests/test_gf257_ntt_experiment.py",
+    Path("experiments/phase_circuits/gf257_ntt_recurrence/run.py"),
+    Path("experiments/phase_circuits/gf257_ntt_recurrence/verify.py"),
+    Path("experiments/phase_circuits/gf257_ntt_recurrence/README.md"),
+    Path("pyproject.toml"),
+    Path("uv.lock"),
+    Path("scripts/verify_patched_torch.py"),
+    Path("toolchains/pytorch/patched_torch.toml"),
+    Path("src/phase_the_first/__init__.py"),
+    Path("src/phase_the_first/gf257_ntt.py"),
+    Path("src/phase_the_first/gf257_ntt_experiment.py"),
+    Path("src/phase_the_first/randomness.py"),
+    Path("src/phase_the_first/evidence/__init__.py"),
+    Path("src/phase_the_first/evidence/artifact.py"),
+    Path("src/phase_the_first/evidence/checkpoint.py"),
+    Path("src/phase_the_first/evidence/git.py"),
+    Path("src/phase_the_first/evidence/identity.py"),
+    Path("src/phase_the_first/evidence/source.py"),
+    Path("src/phase_the_first/toolchains/__init__.py"),
+    Path("src/phase_the_first/toolchains/patched_torch.py"),
+    Path("tests/test_evidence_artifacts.py"),
+    Path("tests/test_evidence_headers.py"),
+    Path("tests/test_gf257_ntt.py"),
+    Path("tests/test_gf257_ntt_experiment.py"),
+    Path("tests/test_toolchain_admission.py"),
+    Path("tests/test_verify_patched_torch.py"),
 )
 
 
-def sha3_bytes(payload: bytes) -> str:
-    return hashlib.sha3_256(payload).hexdigest()
+def _load_replay(
+    path: Path,
+) -> tuple[GF257NTTConfig, dict[str, str], str, str]:
+    from phase_the_first.gf257_ntt_experiment import config_from_json_value
 
-
-def sha3_file(path: Path) -> str:
-    digest = hashlib.sha3_256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(1024 * 1024):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def timestamp() -> str:
-    return datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
-
-
-def artifact_path(
-    root: Path,
-    description: str,
-    stamp: str,
-    payload: bytes,
-    suffix: str,
-) -> Path:
-    return root / (
-        f"{description}_v{ARTIFACT_VERSION}_{stamp}_{sha3_bytes(payload)[:12]}{suffix}"
-    )
-
-
-def atomic_write(path: Path, payload: bytes) -> None:
-    temporary = path.with_name(f".{path.name}.partial")
-    temporary.write_bytes(payload)
-    os.replace(temporary, path)
-
-
-def git_text(*arguments: str) -> str:
-    completed = subprocess.run(
-        ("git", *arguments),
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return completed.stdout.strip()
-
-
-def require_clean_tracked_worktree() -> str:
-    status = git_text("status", "--porcelain=v1", "--untracked-files=no")
-    if status:
-        raise RuntimeError(
-            f"tracked worktree must be clean before execution:\n{status}"
-        )
-    return git_text("rev-parse", "HEAD")
-
-
-def source_hashes() -> dict[str, str]:
-    return {
-        source.relative_to(ROOT).as_posix(): sha3_file(source)
-        for source in SOURCE_PATHS
-    }
-
-
-def _json_bytes(value: object) -> bytes:
-    return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
-
-
-def _load_replay(path: Path) -> tuple[GF257NTTConfig, dict[str, str], str]:
-    value = cast(object, json.loads(path.read_text(encoding="utf-8")))
+    payload = path.read_bytes()
+    value = cast(object, json.loads(payload))
     if not isinstance(value, dict):
         raise TypeError("GF257 replay record must be a JSON object")
     record = cast(dict[str, object], value)
+    if record.get("format") not in {START_FORMAT, RESULT_FORMAT}:
+        raise ValueError("GF257 replay record must use a v2 start or result format")
     config = config_from_json_value(record.get("experiment_config"))
     roots = {
         "prefix_initialization": config.prefix_initialization_root_seed_hex,
@@ -128,14 +87,17 @@ def _load_replay(path: Path) -> tuple[GF257NTTConfig, dict[str, str], str]:
         "training_panels": config.training_root_seed_hex,
         "evaluation_panels": config.evaluation_root_seed_hex,
     }
-    return config, roots, f"explicit replay from {path.resolve()}"
+    return config, roots, f"explicit replay from {path.resolve()}", sha3_file(path)
 
 
 def _fresh_config(
     *,
     training_examples: int,
     evaluation_examples: int,
-) -> tuple[GF257NTTConfig, dict[str, str], str]:
+) -> tuple[GF257NTTConfig, dict[str, str], str, None]:
+    from phase_the_first.gf257_ntt_experiment import GF257NTTConfig
+    from phase_the_first.randomness import SEED_PROVENANCE, fresh_named_seed_roots
+
     roots = fresh_named_seed_roots(ROOT_NAMES)
     return (
         GF257NTTConfig(
@@ -148,10 +110,13 @@ def _fresh_config(
         ),
         roots,
         SEED_PROVENANCE,
+        None,
     )
 
 
 def derived_seeds(config: GF257NTTConfig) -> dict[str, object]:
+    from phase_the_first.gf257_ntt_experiment import derive_seed
+
     return {
         "prefix_initialization": config.prefix_initialization_seed,
         "balanced_initialization": config.balanced_initialization_seed,
@@ -179,38 +144,24 @@ def derived_seeds(config: GF257NTTConfig) -> dict[str, object]:
     }
 
 
-def snapshot_sources(output_root: Path, stamp: str) -> list[Path]:
-    snapshots: list[Path] = []
-    for source in SOURCE_PATHS:
-        payload = source.read_bytes()
-        relative = source.relative_to(ROOT).with_suffix("").as_posix().replace("/", "_")
-        target = artifact_path(
-            output_root,
-            f"gf257_ntt_source_{relative}",
-            stamp,
-            payload,
-            source.suffix,
-        )
-        atomic_write(target, payload)
-        snapshots.append(target)
-    return snapshots
-
-
-def write_bundle(output_root: Path, stamp: str, members: list[Path]) -> Path:
-    temporary = output_root / ".gf257_ntt_recurrence_bundle.partial"
-    with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for member in members:
-            archive.write(member, arcname=member.name)
-    payload = temporary.read_bytes()
-    target = artifact_path(
+def _write_json_artifact(
+    output_root: Path,
+    *,
+    description: str,
+    stamp: str,
+    value: object,
+) -> tuple[Path, bytes]:
+    payload = canonical_json_bytes(value)
+    path = content_addressed_path(
         output_root,
-        "gf257_ntt_recurrence_bundle",
-        stamp,
-        payload,
-        ".zip",
+        description=description,
+        format_version=ARTIFACT_VERSION,
+        stamp=stamp,
+        payload=payload,
+        suffix=".json",
     )
-    os.replace(temporary, target)
-    return target
+    atomic_write(path, payload)
+    return path, payload
 
 
 def parse_args() -> argparse.Namespace:
@@ -224,45 +175,66 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    output_root = cast(Path, args.output_root).resolve()
+    execution = ExecutionIdentity.capture(
+        ROOT,
+        SOURCE_PATHS,
+        command=(sys.executable, *sys.argv),
+        working_directory=Path.cwd(),
+    )
+    toolchain_admission = admit_local_patched_torch(ROOT)
+
+    import torch
+
+    from phase_the_first.gf257_ntt_experiment import (
+        evaluate_gf257_ntt,
+        train_gf257_ntt,
+    )
+
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    output_root = cast(Path, args.output_root).resolve()
+    runtime_policy: dict[str, object] = {
+        "device": "cpu",
+        "torch_intraop_threads": torch.get_num_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+    }
     output_root.mkdir(parents=True, exist_ok=True)
-    commit = require_clean_tracked_worktree()
     replay = cast(Path | None, args.replay)
     if replay is None:
-        config, roots, seed_provenance = _fresh_config(
+        config, roots, seed_provenance, parent_artifact_sha3 = _fresh_config(
             training_examples=cast(int, args.training_examples),
             evaluation_examples=cast(int, args.evaluation_examples),
         )
     else:
-        config, roots, seed_provenance = _load_replay(replay)
-    hashes = source_hashes()
-    stamp = timestamp()
+        config, roots, seed_provenance, parent_artifact_sha3 = _load_replay(
+            replay.resolve(strict=True)
+        )
+    stamp = timestamp_nyc()
+    seeds = derived_seeds(config)
     start = {
-        "format": "gf257_ntt_recurrence_start.v1",
+        "format": START_FORMAT,
         "author": AUTHOR,
         "status": "started",
         "experiment_config": asdict(config),
         "seed_roots": roots,
         "seed_provenance": seed_provenance,
-        "derived_seeds": derived_seeds(config),
-        "git_commit": commit,
-        "source_hashes": hashes,
+        "derived_seeds": seeds,
+        "execution": execution.payload(),
+        "toolchain_admission": toolchain_admission,
+        "runtime_policy": runtime_policy,
+        "replay_parent_artifact_sha3_256": parent_artifact_sha3,
     }
-    start_payload = _json_bytes(start)
-    start_path = artifact_path(
+    start_path, start_payload = _write_json_artifact(
         output_root,
-        "gf257_ntt_recurrence_start",
-        stamp,
-        start_payload,
-        ".json",
+        description="gf257_ntt_recurrence_start",
+        stamp=stamp,
+        value=start,
     )
-    atomic_write(start_path, start_payload)
     print(
         json.dumps(
             {
                 "event": "start",
+                "execution_id": execution.execution_id,
                 "seed_provenance": seed_provenance,
                 "start_record": str(start_path),
             },
@@ -277,10 +249,33 @@ def main() -> None:
     evaluation_started = time.perf_counter()
     evaluation = evaluate_gf257_ntt(outcome, config)
     evaluation_seconds = time.perf_counter() - evaluation_started
+
+    header = CheckpointHeader.capture(
+        format_id=RESULT_FORMAT,
+        format_version=ARTIFACT_VERSION,
+        checkpoint_kind="evidence_snapshot",
+        execution=execution,
+        repository_root=ROOT,
+        source_paths=SOURCE_PATHS,
+        parent_checkpoint_sha3_256=parent_artifact_sha3,
+    )
+    if not header.git_unchanged_during_execution:
+        raise RuntimeError("Git checkout state changed during GF257 execution")
+    if not header.source_unchanged_during_execution:
+        raise RuntimeError("causal source changed during GF257 execution")
+    snapshots = snapshot_source_closure(
+        output_root,
+        ROOT,
+        header.publication_source_closure,
+        description_prefix="gf257_ntt_source",
+        format_version=ARTIFACT_VERSION,
+        stamp=stamp,
+    )
     result = {
-        "format": "gf257_ntt_recurrence_result.v1",
+        "format": RESULT_FORMAT,
         "author": AUTHOR,
         "status": "complete",
+        "checkpoint_header": header.payload(),
         "experiment_config": asdict(config),
         "treatment": {
             "field": "GF(257) canonical int64 residues",
@@ -294,9 +289,10 @@ def main() -> None:
         },
         "seed_roots": roots,
         "seed_provenance": seed_provenance,
-        "derived_seeds": derived_seeds(config),
-        "git_commit": commit,
-        "source_hashes": hashes,
+        "derived_seeds": seeds,
+        "toolchain_admission": toolchain_admission,
+        "runtime_policy": runtime_policy,
+        "replay_parent_artifact_sha3_256": parent_artifact_sha3,
         "training": {
             "observation_counts": outcome.observation_counts,
             "exact_identification_wall_seconds": identification_seconds,
@@ -307,21 +303,33 @@ def main() -> None:
             "filename": start_path.name,
             "sha3_256": sha3_file(start_path),
         },
+        "source_snapshots": [snapshot.payload() for snapshot in snapshots],
     }
-    result_payload = _json_bytes(result)
-    result_path = artifact_path(
+    result_path, result_payload = _write_json_artifact(
         output_root,
-        "gf257_ntt_recurrence_result",
-        stamp,
-        result_payload,
-        ".json",
+        description="gf257_ntt_recurrence_result",
+        stamp=stamp,
+        value=result,
     )
-    atomic_write(result_path, result_payload)
-    snapshots = snapshot_sources(output_root, stamp)
+    bundle_members = [
+        BundleMember(
+            f"source/{snapshot.repository_path}",
+            snapshot.artifact_path.read_bytes(),
+        )
+        for snapshot in snapshots
+    ]
+    bundle_members.extend(
+        (
+            BundleMember(f"artifacts/{start_path.name}", start_payload),
+            BundleMember(f"artifacts/{result_path.name}", result_payload),
+        )
+    )
     bundle = write_bundle(
         output_root,
-        stamp,
-        [*snapshots, start_path, result_path],
+        description="gf257_ntt_recurrence_bundle",
+        format_version=ARTIFACT_VERSION,
+        stamp=stamp,
+        members=bundle_members,
     )
     print(
         json.dumps(

@@ -32,18 +32,51 @@ Every fresh execution elects four pairwise-distinct 256-bit roots from the OS
 CSPRNG and writes them to the start artifact before identification or evaluation.
 Explicit replay preserves all four roots and the complete configuration.
 
-From a clean committed worktree:
+The forward-only v2 evidence format captures the executing process's current
+Git commit, branch/detached state, exact staged/unstaged/untracked status,
+command, Python runtime, and content-hashed source closure before work. It
+recaptures Git and source at publication and rejects mid-execution drift. A
+dirty checkout is admissible because every declared causal/supporting source is
+published individually and bundled; a dirty-state digest alone would not be.
+
+Before importing Torch, the runner performs the non-building local admission
+gate. The manifest, project pin, lock pin, wheel SHA-256/SHA3 and ZIP contents,
+installed origin, embedded build identity, Triton version, and every installed
+file in the wheel `RECORD` must agree. It does not run UV synchronization,
+installation, compilation, Torch import, or CUDA initialization during that
+gate.
+
+Run without allowing UV to reinterpret the admitted environment:
 
 ```powershell
-uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\run.py
+uv run --active --no-sync python -B experiments\phase_circuits\gf257_ntt_recurrence\run.py
 ```
 
-Verify by regenerating the complete exact treatment and checking every bundled
-source:
+Verify the header, individual artifacts, deterministic bundle, and local
+toolchain, then reconstruct a temporary source tree from verified bundle bytes
+and regenerate the exact treatment under those bundled modules:
 
 ```powershell
-uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\verify.py RESULT.json BUNDLE.zip
+uv run --active --no-sync python -B experiments\phase_circuits\gf257_ntt_recurrence\verify.py RESULT.json BUNDLE.zip
 ```
+
+Make an explicitly linked same-input replay with a new execution identity. The
+input may be a complete v2 result or an incomplete run's durable v2 start
+record:
+
+```powershell
+uv run --active --no-sync python -B experiments\phase_circuits\gf257_ntt_recurrence\run.py --replay START_OR_RESULT.json
+```
+
+After replay, verify both the replay's bundled regeneration and its exact
+scientific equivalence to the original result:
+
+```powershell
+uv run --active --no-sync python -B experiments\phase_circuits\gf257_ntt_recurrence\verify.py REPLAY_RESULT.json REPLAY_BUNDLE.zip --expected-replay-of ORIGINAL_RESULT.json
+```
+
+Historical v1 artifacts remain byte-preserved. The current runner and verifier
+intentionally admit only v2; there is no compatibility burden.
 
 This CPU treatment makes no CUDA throughput or kernel claim. That remains the
 separate GF257 CUDA screen in queue item 5.
