@@ -43,6 +43,19 @@ def _canonical_direction(value: Tensor, axis: int) -> Tensor:
     return basis.reshape(shape).expand_as(value)
 
 
+def _invalid_state_count(state: LogComplexState) -> Tensor:
+    direction_finite = torch.isfinite(state.direction.real) & torch.isfinite(
+        state.direction.imag
+    )
+    norm = _vector_norm(state.direction, -1)
+    norm_valid = torch.isfinite(norm) & torch.isclose(
+        norm, torch.ones_like(norm), rtol=2e-4, atol=2e-5
+    )
+    scale_valid = torch.isfinite(state.log_scale) | torch.isneginf(state.log_scale)
+    valid = direction_finite.all(dim=-1, keepdim=True) & norm_valid & scale_valid
+    return (~valid).sum()
+
+
 @dataclass(frozen=True, slots=True)
 class LogComplexState:
     """Complex vector as a unit direction and real log norm.
@@ -283,12 +296,15 @@ class MatchedComplexModel(nn.Module):
         token_indicators = F.one_hot(tokens, self.vocab).to(self.embedding.dtype)
         embedded = token_indicators @ self.embedding
         state = self._boundary(LogComplexState.factor(embedded))
+        token_entry = state
         rotated = F.linear(state.direction, self.rotation)
         state = LogComplexState(rotated, state.log_scale)
         attention_update, attention = self._attention(state)
         state = self._boundary(state.add(attention_update))
+        post_attention = state
         feed_forward_update, gate = self._feed_forward(state)
         state = self._boundary(state.add(feed_forward_update))
+        post_mlp = state
         materialized = state.materialize()
         torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
             torch.all(
@@ -298,7 +314,14 @@ class MatchedComplexModel(nn.Module):
         )
         logits = F.linear(materialized, self.readout).real
         self.last_telemetry = {
-            "log_scale": state.log_scale.detach(),
+            "token_entry_log_scale": token_entry.log_scale.detach(),
+            "token_entry_invalid_count": _invalid_state_count(token_entry).detach(),
+            "post_attention_log_scale": post_attention.log_scale.detach(),
+            "post_attention_invalid_count": _invalid_state_count(
+                post_attention
+            ).detach(),
+            "post_mlp_log_scale": post_mlp.log_scale.detach(),
+            "post_mlp_invalid_count": _invalid_state_count(post_mlp).detach(),
             "attention": attention.detach(),
             "gate": gate.detach(),
         }
@@ -371,35 +394,36 @@ def train_arm(
         if device.type == "cuda":
             torch.cuda.synchronize(device)
         telemetry = model.last_telemetry
-        log_scale = telemetry["log_scale"]
         attention = telemetry["attention"]
         gate = telemetry["gate"]
         allowed = torch.tril(
             torch.ones(attention.shape[-2:], device=attention.device, dtype=torch.bool)
         )[None, None, :, :].expand_as(attention)
         allowed_attention = attention.masked_select(allowed)
-        rows.append(
-            {
-                "mode": mode,
-                "update": update,
-                "loss": float(loss.detach()),
-                "gradient_norm": float(gradient_norm.detach()),
-                "log_scale_min": float(log_scale.min()),
-                "log_scale_mean": float(log_scale.mean()),
-                "log_scale_max": float(log_scale.max()),
-                "attention_below_1e-4_fraction": float(
-                    (allowed_attention < 1e-4).float().mean()
-                ),
-                "attention_above_1_minus_1e-4_fraction": float(
-                    (allowed_attention > 1 - 1e-4).float().mean()
-                ),
-                "gate_below_1e-4_fraction": float((gate < 1e-4).float().mean()),
-                "gate_above_1_minus_1e-4_fraction": float(
-                    (gate > 1 - 1e-4).float().mean()
-                ),
-                "seconds": time.perf_counter() - started,
-            }
-        )
+        row: dict[str, float | int | str] = {
+            "mode": mode,
+            "update": update,
+            "loss": float(loss.detach()),
+            "gradient_norm": float(gradient_norm.detach()),
+            "attention_below_1e-4_fraction": float(
+                (allowed_attention < 1e-4).float().mean()
+            ),
+            "attention_above_1_minus_1e-4_fraction": float(
+                (allowed_attention > 1 - 1e-4).float().mean()
+            ),
+            "gate_below_1e-4_fraction": float((gate < 1e-4).float().mean()),
+            "gate_above_1_minus_1e-4_fraction": float((gate > 1 - 1e-4).float().mean()),
+            "seconds": time.perf_counter() - started,
+        }
+        for boundary in ("token_entry", "post_attention", "post_mlp"):
+            log_scale = telemetry[f"{boundary}_log_scale"]
+            row[f"{boundary}_log_scale_min"] = float(log_scale.min())
+            row[f"{boundary}_log_scale_mean"] = float(log_scale.mean())
+            row[f"{boundary}_log_scale_max"] = float(log_scale.max())
+            row[f"{boundary}_invalid_count"] = int(
+                telemetry[f"{boundary}_invalid_count"]
+            )
+        rows.append(row)
     return {
         "mode": mode,
         "rows": rows,
@@ -433,7 +457,7 @@ def run(config: RunConfig, out_dir: Path) -> Path:
         train_arm("log_scaled", config, batches, initial_state, device),
     ]
     payload = {
-        "schema": "log_scaled_complex_training.v1",
+        "schema": "log_scaled_complex_training.v2",
         "author": "Carter Schonwald",
         "git_commit": commit,
         "git_status_before": status,
@@ -451,7 +475,7 @@ def run(config: RunConfig, out_dir: Path) -> Path:
     digest = hashlib.sha3_256(encoded).hexdigest()[:12]
     timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"log_scaled_complex_training_result_v1_{timestamp}_{digest}.json"
+    path = out_dir / f"log_scaled_complex_training_result_v2_{timestamp}_{digest}.json"
     path.write_bytes(encoded)
     if _git_output(["status", "--porcelain"], root):
         raise RuntimeError("experiment checkout became dirty")

@@ -5,7 +5,10 @@
 Author: Carter Schonwald
 """
 
+from typing import cast
+
 import torch
+from torch import Tensor
 
 from phase_the_first.log_scaled_complex_training import (
     LogComplexState,
@@ -44,6 +47,71 @@ def test_huge_log_scaled_add_and_sigmoid_remain_finite() -> None:
     assert torch.isfinite(result.direction).all()
     assert torch.isfinite(result.log_scale).all()
     torch.testing.assert_close(gate, torch.tensor([0.0, 0.5, 1.0]))
+
+
+def test_log_scaled_operations_match_cartesian_over_safe_dynamic_range() -> None:
+    scales = torch.tensor([-20.0, -10.0, 0.0, 10.0, 20.0]).reshape(-1, 1)
+    raw_direction = torch.tensor(
+        [
+            [1.0 + 2.0j, -0.5 + 0.25j, 0.75 - 1.0j],
+            [0.5 - 0.5j, 2.0 + 0.25j, -1.0 + 0.75j],
+            [1.5 + 0.0j, -0.25 - 0.5j, 0.5 + 1.0j],
+            [-1.0 + 0.5j, 0.75 + 1.25j, 0.25 - 0.5j],
+            [0.25 + 0.75j, -1.5 + 0.25j, 1.0 - 0.25j],
+        ],
+        dtype=torch.complex64,
+    )
+    norm = cast(
+        Tensor,
+        torch.linalg.vector_norm(  # pyright: ignore[reportUnknownMemberType]
+            raw_direction, dim=-1, keepdim=True
+        ),
+    )
+    direction = raw_direction / norm
+    state = LogComplexState(direction, scales)
+    weight = torch.tensor(
+        [
+            [1.0 + 0.25j, -0.5 + 0.5j, 0.25 - 0.75j],
+            [-0.25 + 0.0j, 0.5 - 0.5j, 1.0 + 0.25j],
+        ],
+        dtype=torch.complex64,
+    )
+    cartesian = state.materialize()
+
+    torch.testing.assert_close(
+        state.linear(weight).materialize(),
+        torch.nn.functional.linear(cartesian, weight),
+        rtol=2e-5,
+        atol=1e-13,
+    )
+    torch.testing.assert_close(
+        state.add(state).materialize(),
+        cartesian + cartesian,
+        rtol=2e-5,
+        atol=1e-13,
+    )
+
+
+def test_model_records_each_scale_boundary_and_invalid_count() -> None:
+    model = MatchedComplexModel(
+        vocab=11,
+        width=8,
+        heads=2,
+        hidden_width=16,
+        mode="log_scaled",
+        seed=17,
+    )
+    tokens = torch.arange(12).remainder(11).reshape(2, 6)
+
+    logits = model(tokens)
+
+    assert torch.isfinite(logits).all()
+    for boundary in ("token_entry", "post_attention", "post_mlp"):
+        scale = model.last_telemetry[f"{boundary}_log_scale"]
+        invalid_count = model.last_telemetry[f"{boundary}_invalid_count"]
+        assert scale.shape == (2, 6, 1)
+        assert invalid_count.shape == ()
+        assert int(invalid_count) == 0
 
 
 def test_modes_share_parameters_and_both_backpropagate() -> None:
