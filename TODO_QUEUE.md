@@ -146,20 +146,21 @@ residual sum returns to the sphere by an explicit global normalization.
       layer applies its fixed shared unitary, Hermitian attention with optional
       character-relative value rotation, and a complex gated MLP; both residual
       sums globally renormalize. The decoder receives no magnitude channel.
-- [x] Add a matched `ambient_complex` policy to the same native-complex block.
-      Same-seed parameters and buffers match the unit arm exactly; only token-
-      entry and post-residual global normalization boundaries differ. Both arms
-      now use masked sigmoid rather than softmax attention.
-- [ ] Instrument both native-complex policies at token entry, post-attention,
-      and post-MLP boundaries. Record radius/log-radius distributions,
-      layerwise log-radius increments, sigmoid logit/weight saturation, invalid
-      counts, loss/gradient statistics, and throughput. Test rather than assume
-      a log-normal ambient radius law.
-- [ ] Run the small matched unit-versus-ambient layer experiment with identical
-      inputs, initialization, work, parameter count, and magnitude-free decoder
-      interface. Keep raw Hermitian logits primary; cosine-normalized sigmoid
-      scoring is a separately labeled later ablation if radial feedback needs
-      isolation.
+- [ ] Replace the mistakenly raw `ambient_complex` policy with a log-scaled
+      complex state `z = exp(s) u`, `||u||_2 = 1`. Implement stable max-factored
+      addition, linear maps, sigmoid logits/gates, value aggregation, residuals,
+      and a canonical zero at `s = -inf`; do not confuse this representation
+      with a log-normal distribution hypothesis.
+- [ ] Prove algebraic equivalence to ordinary complex arithmetic over a wide
+      safe range, plus finite behavior beyond raw `complex64` exponent range.
+      Exact cancellation must yield canonical zero in the log-scaled arm; the
+      unit arm must still device-fault if asked to normalize that zero.
+- [ ] Instrument the matched unit/log-scaled treatments at token entry,
+      post-attention, and post-MLP boundaries. Record log scale, sigmoid
+      saturation, invalid counts, loss/gradient statistics, and throughput.
+- [ ] Run the small matched unit-versus-log-scaled layer experiment with
+      identical mathematical operators, parameters, initialization, inputs,
+      training exposure, and decoder semantics.
 - [ ] Treat learned/derived output gain and separate scalar cross-write as later
       extensions; the first persistent state remains unit norm.
 - [ ] Build a small matched layer experiment holding work, parameters, and

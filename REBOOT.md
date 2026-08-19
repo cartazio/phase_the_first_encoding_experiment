@@ -8,26 +8,22 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
-## 2026-08-18 — Matched unit/ambient native-complex scale axis implemented
+## 2026-08-18 — CORRECTED: unnormalized means log-scaled complex state
 
-The hierarchical model now exposes `unit_complex` and `ambient_complex` through
-one `NativeComplexBlock` implementation. Both treatments have byte-identical
-named parameters and buffers under the same seeds and execute the same fixed
-unitary rotation, native-complex projections, causal sigmoid attention,
-coordinate relation score, optional value rotation, complex gated MLP,
-residuals, and magnitude-free decoder interface. The unit arm globally
-renormalizes at token entry and after each residual sum; the ambient arm does
-not. Focused tests distinguish sigmoid from softmax, prove exact initial-state
-matching, preserve the unit norm in the unit arm, preserve nonunit radius in a
-zero-update ambient witness, and run loss/backward through both full causal
-models.
+The briefly added raw `ambient_complex` policy was based on a misunderstanding
+and is not the requested unnormalized treatment. Carter specified a log-scale
+coefficient encoding for arithmetic stability: `z = exp(s) u`, with unit complex
+direction `u` and log norm `s`. Stable sums factor out the largest log scale;
+linear scale changes accumulate in log space. This is not a log-normal
+distribution claim. The raw ambient policy must be removed or retained only as
+an explicitly different baseline; it cannot satisfy the requested treatment.
 
-The ambient comparison adds a live distributional hypothesis: multiplicative
-layerwise norm gains may accumulate additively in log-radius and form a
-log-normal-like bulk, while radius-sensitive Hermitian logits may drive sigmoid
-saturation. No such distribution has been measured yet. The matched experiment
-must record per-boundary log norms and increments, sigmoid score/weight
-saturation, invalid counts, loss/gradient behavior, and throughput.
+The log-scaled representation also needs a canonical zero (`s = -inf`, ignored
+direction), because exact cancellation is valid in `C^d`. The unit arm keeps its
+different semantics: normalization of zero is undefined and faults on device.
+Sigmoid attention is selected, but stable log-domain content scores, coordinate
+scores, value sums, MLP gates, and residual sums remain to be implemented and
+tested before claiming a matched unnormalized model.
 
 ## 2026-08-18 — Unit-complex-vector semantics selected and implemented
 

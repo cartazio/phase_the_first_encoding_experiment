@@ -7,26 +7,24 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
-## 2026-08-18 — Unit versus ambient scale is one matched native-complex axis
+## 2026-08-18 — Unit versus log-scaled complex state is one matched axis
 
-The first layer comparison uses one native-complex block implementation and two
-persistent-scale policies. The `unit_complex` arm globally L2-normalizes at
-token entry and after each attention and MLP residual sum. The
-`ambient_complex` arm keeps the same inputs, fixed unitary rotations, sigmoid
-Hermitian attention, complex MLP, parameters, initialization, residuals, and
-decoder interface, but performs none of those normalizations. Both arms retain
-global complex phase and use no separate magnitude channel at readout.
+The unnormalized comparison is not a raw Cartesian tensor with unchecked scale.
+It represents each nonzero state as `z = exp(s) u`, where `||u||_2 = 1` and
+`s = log ||z||_2`. Linear scale changes update `s`; stable addition factors out
+the maximum input log scale, adds bounded scaled directions, then renormalizes
+the resulting direction and updates `s`. This is an arithmetic-stability
+encoding, not a hypothesis that observed radii follow a log-normal distribution.
 
-The ambient arm may develop a multiplicative radius process: layerwise positive
-norm gains add in log-radius coordinates and could produce a log-normal-like
-bulk. Raw Hermitian sigmoid logits also scale with query/key radii, so radial
-spread may couple to gate saturation. This is a hypothesis, not a selected
-distributional model. Measure per-boundary log norms, log-norm increments,
-sigmoid saturation, finite/overflow counts, loss, gradients, and throughput.
-The Hermitian content score is invariant to a shared unitary rotation of its
-projected query and key; sigmoid alone does not make the complete attention
-module radially symmetric, especially because coordinate modulation is a
-separate score term.
+Zero is part of ambient `C^d` but has no unit direction and log scale `-inf`.
+The log-scaled representation therefore needs an explicit canonical-zero case;
+exact cancellation is valid there. This differs from the unit-only treatment,
+where a zero residual result cannot be mapped back to the sphere and the CUDA
+device assertion faults. The matched layer comparison must share mathematical
+operators, parameters, initialization, inputs, and decoder semantics while
+letting representation-specific arithmetic differ. Sigmoid alone does not make
+the complete attention module radially symmetric; its content and coordinate
+score terms require separate invariance accounting.
 
 ## 2026-08-18 22:47 NYC — Persistent phase state is a native-complex unit vector
 
