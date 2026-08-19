@@ -374,6 +374,10 @@ def train_arm(
         log_scale = telemetry["log_scale"]
         attention = telemetry["attention"]
         gate = telemetry["gate"]
+        allowed = torch.tril(
+            torch.ones(attention.shape[-2:], device=attention.device, dtype=torch.bool)
+        )[None, None, :, :].expand_as(attention)
+        allowed_attention = attention.masked_select(allowed)
         rows.append(
             {
                 "mode": mode,
@@ -384,10 +388,10 @@ def train_arm(
                 "log_scale_mean": float(log_scale.mean()),
                 "log_scale_max": float(log_scale.max()),
                 "attention_below_1e-4_fraction": float(
-                    (attention < 1e-4).float().mean()
+                    (allowed_attention < 1e-4).float().mean()
                 ),
                 "attention_above_1_minus_1e-4_fraction": float(
-                    (attention > 1 - 1e-4).float().mean()
+                    (allowed_attention > 1 - 1e-4).float().mean()
                 ),
                 "gate_below_1e-4_fraction": float((gate < 1e-4).float().mean()),
                 "gate_above_1_minus_1e-4_fraction": float(
