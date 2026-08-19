@@ -2,6 +2,40 @@
 
 Author: Carter Schonwald
 
+## V2 boundary-instrumented fresh-root panel
+
+Commit `15d129f72808843bdbfc067bd567b319d3cd02c0` records log scale and
+invalid-state counts at token entry, after the attention residual, and after
+the MLP residual. Each of three 512-update executions elected distinct 256-bit
+operating-system-CSPRNG roots for parameter initialization and training-batch
+generation. Within an execution, both arms used the same initialization and
+the same batches.
+
+| Quantity | Unit | Log-scaled |
+|---|---:|---:|
+| Mean final loss | 3.3634630 | 3.4359700 |
+| Mean update time relative to unit | 1.0000000 | 1.0468531 |
+| Maximum invalid-state count | 0 | 0 |
+| Maximum recorded sigmoid saturation fraction | 0 | 0 |
+
+The log-scaled arm's final mean log norm, averaged across executions, was
+`-0.6181105` at token entry, `-0.4173199` after the attention residual, and
+`-0.6426448` after the MLP residual. The retained radial coordinate therefore
+did not shrink monotonically through the block: attention increased it and the
+MLP path subsequently contracted it below its entry value. This is a more
+specific negative screen than the v1 result. All three executions still gave
+the unit arm lower final loss, by `0.0725070` on average, while the log-scaled
+arithmetic added `4.6853%` mean update time.
+
+The machine-readable aggregate is
+`log_scaled_complex_training_summary_v2_20260819T010311NYC_fb11080e320f.json`.
+It verifies the exact SHA3-256 suffix of each raw result, requires one shared
+source commit, rejects reused fresh roots, and retains per-execution arm and
+boundary statistics. Raw result prefixes are `3f6d0b959ef2`, `8d28e72e786f`,
+and `79287d01ccb5`.
+
+## V1 initial screen
+
 The causal implementation is clean commit
 `3579d8badc841d6cf7e5ca31e30518487063c4c9` on branch
 `experiment/log-scaled-complex-sigmoid`. It trains one native-complex causal
@@ -11,8 +45,9 @@ work. The unit arm discards scale at entry and after each residual; the
 log-scaled arm retains a unit direction plus log norm and uses max-factored
 addition and stable sigmoid evaluation.
 
-Three corrected 512-update RTX 3060 runs used roots `20260819`, `20260820`, and
-`20260821`. Unit final losses were `3.3918171`, `3.3629568`, and `3.3980217`;
+Three corrected 512-update RTX 3060 runs used historical integer seeds
+`20260819`, `20260820`, and `20260821`. Unit final losses were `3.3918171`,
+`3.3629568`, and `3.3980217`;
 log-scaled final losses were `3.4352372`, `3.4329653`, and `3.4343958`.
 Corresponding log-scaled/unit mean-update-time ratios were `1.04633`, `1.05117`,
 and `1.05522`. Final mean log norms in the log-scaled arm were `-0.75779`,

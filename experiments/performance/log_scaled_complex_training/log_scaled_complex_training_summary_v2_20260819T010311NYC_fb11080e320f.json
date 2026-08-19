@@ -1,0 +1,252 @@
+{
+  "aggregate": {
+    "log_scaled_final_log_scale_mean_by_boundary": {
+      "post_attention": -0.4173198739687602,
+      "post_mlp": -0.6426447629928589,
+      "token_entry": -0.6181104977925619
+    },
+    "log_scaled_final_loss_mean": 3.4359699885050454,
+    "log_scaled_minus_unit_final_loss_mean": 0.07250698407491048,
+    "log_scaled_over_unit_mean_seconds_max": 1.0478193876820878,
+    "log_scaled_over_unit_mean_seconds_mean": 1.0468530636664584,
+    "log_scaled_over_unit_mean_seconds_min": 1.0463671532994248,
+    "maximum_invalid_count": 0,
+    "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+    "unit_final_loss_mean": 3.3634630044301352
+  },
+  "author": "Carter Schonwald",
+  "generated_at": "2026-08-19T01:03:11.092645-04:00",
+  "git_commit": "15d129f72808843bdbfc067bd567b319d3cd02c0",
+  "run_count": 3,
+  "runs": [
+    {
+      "arms": [
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.408794403076172,
+          "first_loss": 3.4376585483551025,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.015725047219940093,
+          "mode": "unit"
+        },
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.17525167763233185,
+              "final_log_scale_mean": -0.40770718455314636,
+              "final_log_scale_min": -0.8194679617881775,
+              "first_log_scale_mean": 0.05047382414340973,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": -0.042508482933044434,
+              "final_log_scale_mean": -0.6455110311508179,
+              "final_log_scale_min": -1.1080167293548584,
+              "first_log_scale_mean": 0.08057960122823715,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": -0.3615663945674896,
+              "final_log_scale_mean": -0.6229443550109863,
+              "final_log_scale_min": -0.834484875202179,
+              "first_log_scale_mean": -0.3567383289337158,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.439084768295288,
+          "first_loss": 3.4385268688201904,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.016454259331184735,
+          "mode": "log_scaled"
+        }
+      ],
+      "git_commit": "15d129f72808843bdbfc067bd567b319d3cd02c0",
+      "initialization_root": "51fef9356332d4ff1a172d8bdc77c9c0ddea6702bc0045e5df60125e13b76e7a",
+      "log_scaled_over_unit_mean_seconds": 1.0463726500178623,
+      "path": "experiments\\performance\\log_scaled_complex_training\\log_scaled_complex_training_result_v2_20260819T010008NYC_3f6d0b959ef2.json",
+      "sha3_256": "3f6d0b959ef2880c6f4007d9098f014cd6268327264d231111400f6112611116",
+      "training_batches_root": "06b41d68f21eaf4c7499968aecb5ed2f2539bf5fda22e7b3ce7ffa3c70137e9e"
+    },
+    {
+      "arms": [
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.395627975463867,
+          "first_loss": 3.436328172683716,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.015760515477888967,
+          "mode": "unit"
+        },
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.15551240742206573,
+              "final_log_scale_mean": -0.39821481704711914,
+              "final_log_scale_min": -0.7951445579528809,
+              "first_log_scale_mean": 0.007412746548652649,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": -0.046641841530799866,
+              "final_log_scale_mean": -0.6013345718383789,
+              "final_log_scale_min": -1.0739326477050781,
+              "first_log_scale_mean": 0.03012927435338497,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": -0.4386281967163086,
+              "final_log_scale_mean": -0.6136198043823242,
+              "final_log_scale_min": -0.7932596206665039,
+              "first_log_scale_mean": -0.3599080443382263,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.433116912841797,
+          "first_loss": 3.436497449874878,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.016491285715130203,
+          "mode": "log_scaled"
+        }
+      ],
+      "git_commit": "15d129f72808843bdbfc067bd567b319d3cd02c0",
+      "initialization_root": "66852279752db0ca7461fe007ad91cde4b2d3572b9aa6d6891f87a49c1c3ab1e",
+      "log_scaled_over_unit_mean_seconds": 1.0463671532994248,
+      "path": "experiments\\performance\\log_scaled_complex_training\\log_scaled_complex_training_result_v2_20260819T010030NYC_8d28e72e786f.json",
+      "sha3_256": "8d28e72e786fb0e95a954f3a6a44209067d048b1f44a15b3e55cc82778e9d823",
+      "training_batches_root": "2ab5f386abcb679cf24df37047e7d46a29e250c900a5eb8e9f8ab1788554aac8"
+    },
+    {
+      "arms": [
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": 0.0,
+              "final_log_scale_mean": 0.0,
+              "final_log_scale_min": 0.0,
+              "first_log_scale_mean": 0.0,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.285966634750366,
+          "first_loss": 3.439546585083008,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.01570074900634594,
+          "mode": "unit"
+        },
+        {
+          "boundaries": {
+            "post_attention": {
+              "final_log_scale_max": 0.03883090615272522,
+              "final_log_scale_mean": -0.446037620306015,
+              "final_log_scale_min": -0.7347618937492371,
+              "first_log_scale_mean": -0.0035583898425102234,
+              "maximum_invalid_count": 0
+            },
+            "post_mlp": {
+              "final_log_scale_max": -0.1344413459300995,
+              "final_log_scale_mean": -0.6810886859893799,
+              "final_log_scale_min": -1.0736234188079834,
+              "first_log_scale_mean": 0.025529712438583374,
+              "maximum_invalid_count": 0
+            },
+            "token_entry": {
+              "final_log_scale_max": -0.4189044237136841,
+              "final_log_scale_mean": -0.617767333984375,
+              "final_log_scale_min": -0.7436285018920898,
+              "first_log_scale_mean": -0.35383424162864685,
+              "maximum_invalid_count": 0
+            }
+          },
+          "final_loss": 3.4357082843780518,
+          "first_loss": 3.4392967224121094,
+          "maximum_attention_high_fraction": 0.0,
+          "maximum_attention_low_fraction": 0.0,
+          "maximum_gate_high_fraction": 0.0,
+          "maximum_gate_low_fraction": 0.0,
+          "mean_seconds": 0.016451549209979554,
+          "mode": "log_scaled"
+        }
+      ],
+      "git_commit": "15d129f72808843bdbfc067bd567b319d3cd02c0",
+      "initialization_root": "1ac1ffa5bd7a5a56b7681a1e9e1affa2752ab03885dafc9cc6dd7d76a9d7dbd6",
+      "log_scaled_over_unit_mean_seconds": 1.0478193876820878,
+      "path": "experiments\\performance\\log_scaled_complex_training\\log_scaled_complex_training_result_v2_20260819T010052NYC_79287d01ccb5.json",
+      "sha3_256": "79287d01ccb5b989e67fc1ae68318bdbc368bca8bb7a87ed7588d7497adf4182",
+      "training_batches_root": "9d04c266b26b5522cbfd4bf15243cdc93b8485391de2a2bbee1539c1eef5f20b"
+    }
+  ],
+  "schema": "log_scaled_complex_training_summary.v2"
+}
