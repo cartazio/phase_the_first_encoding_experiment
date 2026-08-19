@@ -149,9 +149,7 @@ def main() -> None:
     changed_tokens[:, split:] = torch.remainder(changed_tokens[:, split:] + 73, 256)
     changed_facts, changed_sequence_position = _inputs(changed_tokens)
     changed_initial = model.embed(changed_tokens, changed_facts)
-    if not torch.equal(
-        initial.radians[:, :split], changed_initial.radians[:, :split]
-    ):
+    if not torch.equal(initial.radians[:, :split], changed_initial.radians[:, :split]):
         raise AssertionError("future token changes altered the initial causal prefix")
     if not torch.equal(
         sequence_position.radians()[:, :split],

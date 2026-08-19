@@ -86,9 +86,7 @@ def test_dc_is_one_real_coordinate_and_an_exact_final_residual_sink() -> None:
 
     logits, _ = model.output(model.final_norm(state))
     changed_logits, _ = model.output(model.final_norm(changed))
-    torch.testing.assert_close(
-        logits.values, changed_logits.values, rtol=0.0, atol=0.0
-    )
+    torch.testing.assert_close(logits.values, changed_logits.values, rtol=0.0, atol=0.0)
 
 
 def test_two_weights_and_their_remainder_form_the_three_path_simplex() -> None:
@@ -249,7 +247,9 @@ def test_byte_only_entry_point_is_identical_to_common_signature() -> None:
     common = model(tokens, facts, position)
     strict = model.forward_bytes(tokens)
 
-    torch.testing.assert_close(common.byte.values, strict.byte.values, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        common.byte.values, strict.byte.values, rtol=0.0, atol=0.0
+    )
     torch.testing.assert_close(
         common.radial_group_l1, strict.radial_group_l1, rtol=0.0, atol=0.0
     )
@@ -261,9 +261,10 @@ def test_cross_entropy_plus_radial_l1_has_finite_gradients() -> None:
     tokens = torch.tensor([[0, 1, 2], [253, 254, 255]], dtype=torch.int64)
     targets = torch.tensor([[1, 2, 3], [254, 255, 0]], dtype=torch.int64)
     prediction = model(tokens, _facts(tokens), _position(tokens))
-    loss = F.cross_entropy(
-        prediction.byte.values.flatten(0, 1), targets.flatten()
-    ) + 1.0e-4 * prediction.radial_group_l1
+    loss = (
+        F.cross_entropy(prediction.byte.values.flatten(0, 1), targets.flatten())
+        + 1.0e-4 * prediction.radial_group_l1
+    )
     loss.backward()
 
     assert bool(torch.isfinite(loss))

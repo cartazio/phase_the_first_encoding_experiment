@@ -417,7 +417,9 @@ def checkpoint_config_record(config: PrimePhaseTrainingConfig) -> dict[str, obje
     record["matrix_optimizer_treatment"] = config.matrix_optimizer_treatment.value
     record["byte_input"] = config.byte_input.value
     record["byte_output"] = config.byte_output.value
-    record["root257_scale_parameterization"] = config.root257_scale_parameterization.value
+    record["root257_scale_parameterization"] = (
+        config.root257_scale_parameterization.value
+    )
     record["projective_readout_initialization"] = (
         config.projective_readout_initialization.value
     )
@@ -956,7 +958,9 @@ def main() -> None:
         phase_dtype=cast(str, args.phase_dtype),
         byte_input=PrimePhaseByteInput(cast(str, args.byte_input)),
         byte_output=PrimePhaseByteOutput(cast(str, args.byte_output)),
-        root257_scale_parameterization=PrimePhaseRoot257ScaleParameterization(cast(str, args.root257_scale_parameterization)),
+        root257_scale_parameterization=PrimePhaseRoot257ScaleParameterization(
+            cast(str, args.root257_scale_parameterization)
+        ),
         projective_readout_initialization=PrimePhaseProjectiveReadoutInitialization(
             cast(str, args.projective_readout_initialization)
         ),

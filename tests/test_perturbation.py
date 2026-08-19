@@ -17,7 +17,9 @@ from phase_the_first.perturbation import (
 )
 
 
-def _run_cone(distribution: UpdateConeDistribution) -> tuple[nn.Parameter, UpdateConeResult]:
+def _run_cone(
+    distribution: UpdateConeDistribution,
+) -> tuple[nn.Parameter, UpdateConeResult]:
     parameter = nn.Parameter(torch.tensor([1.0, 0.0], dtype=torch.float64))
     snapshot = torch.zeros_like(parameter)
     generator = torch.Generator(device="cpu").manual_seed(1847293651)
@@ -50,9 +52,7 @@ def test_clipped_gaussian_cone_keeps_exact_adam_candidate_on_rejection() -> None
     assert result.candidate_radial_multipliers[0] == 1.0
     assert result.candidate_angular_offsets[0] == 0.0
     assert all(abs(angle) <= 0.3 for angle in result.candidate_angular_offsets)
-    torch.testing.assert_close(
-        parameter, torch.tensor([1.0, 0.0], dtype=torch.float64)
-    )
+    torch.testing.assert_close(parameter, torch.tensor([1.0, 0.0], dtype=torch.float64))
 
 
 def test_centered_binomial_cone_is_reproducible_and_on_its_lattice() -> None:

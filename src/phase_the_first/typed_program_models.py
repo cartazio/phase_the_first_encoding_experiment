@@ -62,9 +62,7 @@ class HardTypedWord(nn.Module):
         validate_legal_support(dictionary, support)
         if len(support) != len(dictionary.family_names):
             raise ValueError("hard typed word needs one atom per family")
-        for family, atom_id in zip(
-            dictionary.family_names, support, strict=True
-        ):
+        for family, atom_id in zip(dictionary.family_names, support, strict=True):
             if dictionary.by_id[atom_id].family != family:
                 raise ValueError(
                     f"atom {atom_id} does not belong to family slot {family}"
@@ -95,7 +93,9 @@ class HardTypedWord(nn.Module):
         return apply_transition_depths(initial, self.transition_matrix(), depths)
 
     def loss(self, dataset: RecoveryDataset) -> Tensor:
-        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+        return torch.mean(
+            (self(dataset.initial, dataset.depths) - dataset.targets) ** 2
+        )
 
 
 class NativeComplexParameterWord(nn.Module):
@@ -117,9 +117,7 @@ class NativeComplexParameterWord(nn.Module):
         validate_legal_support(dictionary, support)
         if len(support) != len(dictionary.family_names):
             raise ValueError("native-complex typed word needs one atom per family")
-        for family, atom_id in zip(
-            dictionary.family_names, support, strict=True
-        ):
+        for family, atom_id in zip(dictionary.family_names, support, strict=True):
             if dictionary.by_id[atom_id].family != family:
                 raise ValueError(
                     f"atom {atom_id} does not belong to family slot {family}"
@@ -132,9 +130,7 @@ class NativeComplexParameterWord(nn.Module):
         )
         self.dictionary = dictionary
         self.support = support
-        self.atom_parameters = nn.Parameter(
-            torch.view_as_complex(paired.contiguous())
-        )
+        self.atom_parameters = nn.Parameter(torch.view_as_complex(paired.contiguous()))
 
     @property
     def mutable_parameter_count(self) -> int:
@@ -146,8 +142,7 @@ class NativeComplexParameterWord(nn.Module):
     def transition_matrix(self) -> Tensor:
         paired = self.paired_parameters()
         slots = tuple(
-            ((atom_id, paired[index]),)
-            for index, atom_id in enumerate(self.support)
+            ((atom_id, paired[index]),) for index, atom_id in enumerate(self.support)
         )
         return program_slots_matrix(self.dictionary, slots)
 
@@ -155,7 +150,9 @@ class NativeComplexParameterWord(nn.Module):
         return apply_transition_depths(initial, self.transition_matrix(), depths)
 
     def loss(self, dataset: RecoveryDataset) -> Tensor:
-        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+        return torch.mean(
+            (self(dataset.initial, dataset.depths) - dataset.targets) ** 2
+        )
 
 
 class DenseTypedWord(nn.Module):
@@ -189,9 +186,7 @@ class DenseTypedWord(nn.Module):
         return int(self.atom_parameters.numel())
 
     def transition_matrix(self) -> Tensor:
-        row_by_atom = {
-            atom_id: row for row, atom_id in enumerate(self.atom_ids)
-        }
+        row_by_atom = {atom_id: row for row, atom_id in enumerate(self.atom_ids)}
         slots = tuple(
             tuple(
                 (atom.atom_id, self.atom_parameters[row_by_atom[atom.atom_id]])
@@ -205,13 +200,13 @@ class DenseTypedWord(nn.Module):
         return apply_transition_depths(initial, self.transition_matrix(), depths)
 
     def loss(self, dataset: RecoveryDataset) -> Tensor:
-        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+        return torch.mean(
+            (self(dataset.initial, dataset.depths) - dataset.targets) ** 2
+        )
 
     def strongest_atom_per_family(self) -> tuple[int, ...]:
         """Report a six-atom support without changing the dense allocation."""
-        row_by_atom = {
-            atom_id: row for row, atom_id in enumerate(self.atom_ids)
-        }
+        row_by_atom = {atom_id: row for row, atom_id in enumerate(self.atom_ids)}
         selected: list[int] = []
         for family in self.dictionary.family_names:
             candidates = self.dictionary.legal_atoms_in_family(family)
@@ -327,7 +322,9 @@ class ScalarCoordinateWord(nn.Module):
         return apply_transition_depths(initial, self.transition_matrix(), depths)
 
     def loss(self, dataset: RecoveryDataset) -> Tensor:
-        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+        return torch.mean(
+            (self(dataset.initial, dataset.depths) - dataset.targets) ** 2
+        )
 
 
 class MatchedRecurrentMLP(nn.Module):
@@ -392,4 +389,6 @@ class MatchedRecurrentMLP(nn.Module):
         return stacked.gather(1, indices).squeeze(1)
 
     def loss(self, dataset: RecoveryDataset) -> Tensor:
-        return torch.mean((self(dataset.initial, dataset.depths) - dataset.targets) ** 2)
+        return torch.mean(
+            (self(dataset.initial, dataset.depths) - dataset.targets) ** 2
+        )

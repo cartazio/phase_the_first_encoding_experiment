@@ -519,8 +519,7 @@ def run(
             scheduled_checkpoint = completed in checkpoint_steps
             requested_checkpoint = False
             if checkpoint_request_path is not None and (
-                scheduled_checkpoint
-                or completed % training_heartbeat_interval == 0
+                scheduled_checkpoint or completed % training_heartbeat_interval == 0
             ):
                 requested_checkpoint = checkpoint_request_path.is_file()
             if scheduled_checkpoint or requested_checkpoint:

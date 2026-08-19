@@ -46,9 +46,10 @@ def main() -> None:
         difference = eager_input.grad - compiled_input.grad
         results.append(
             {
-                "forward_maximum_absolute": (
-                    eager_output - compiled_output
-                ).abs().max().item(),
+                "forward_maximum_absolute": (eager_output - compiled_output)
+                .abs()
+                .max()
+                .item(),
                 "gradient_cosine": F.cosine_similarity(
                     eager_input.grad.flatten(), compiled_input.grad.flatten(), dim=0
                 ).item(),

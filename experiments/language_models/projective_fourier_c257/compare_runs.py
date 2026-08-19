@@ -173,9 +173,7 @@ def build_report(
                 "name": candidate_path.name,
                 "sha3_256": sha3_file(candidate_path),
                 "checkpoint": candidate_records[-1]["checkpoint"],
-                "checkpoint_sha3_256": candidate_records[-1][
-                    "checkpoint_sha3_256"
-                ],
+                "checkpoint_sha3_256": candidate_records[-1]["checkpoint_sha3_256"],
             },
         },
         "final_step": final_step,
@@ -200,9 +198,7 @@ def main() -> None:
     candidate_path = cast(Path, arguments.block_attn_res).resolve()
     output_directory = cast(Path, arguments.output_directory).resolve()
     output_directory.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(ZoneInfo("America/New_York")).strftime(
-        "%Y%m%dT%H%M00NYC"
-    )
+    timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M00NYC")
     report = build_report(
         base_path,
         candidate_path,

@@ -25,12 +25,8 @@ from phase_the_first.coupled_language_model import (
 )
 
 PHASE_BOOTSTRAP_THEN_SCALAR_ONLY = "phase_to_scalar_then_scalar_to_scalar"
-FIRST_FIVE_PHASE_TO_SCALAR_THEN_DIAGONAL = (
-    "first_five_phase_to_scalar_then_diagonal"
-)
-FIRST_FIVE_SCALAR_TO_PHASE_THEN_DIAGONAL = (
-    "first_five_scalar_to_phase_then_diagonal"
-)
+FIRST_FIVE_PHASE_TO_SCALAR_THEN_DIAGONAL = "first_five_phase_to_scalar_then_diagonal"
+FIRST_FIVE_SCALAR_TO_PHASE_THEN_DIAGONAL = "first_five_scalar_to_phase_then_diagonal"
 
 
 class Completion(NamedTuple):
@@ -84,9 +80,7 @@ def autoregressive_completion(
         positions = torch.arange(len(sequence), device=device, dtype=torch.long)[
             None, :
         ]
-        documents = torch.full(
-            (1,), document, device=device, dtype=torch.long
-        )
+        documents = torch.full((1,), document, device=device, dtype=torch.long)
         with torch.autocast(
             device.type,
             dtype=torch.bfloat16,
@@ -125,9 +119,7 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     config = CoupledConfig(**checkpoint["config"])
-    document_count = checkpoint["model"][
-        "input_embedding.document_codebook"
-    ].shape[0]
+    document_count = checkpoint["model"]["input_embedding.document_codebook"].shape[0]
     if not 0 <= args.document < document_count:
         raise ValueError(f"document must be in [0, {document_count})")
     if args.temperature < 0.0:
@@ -186,9 +178,7 @@ def main() -> None:
             generated_bytes = args.generated_bytes
             if generated_bytes is None:
                 generated_bytes = config.sequence_length - len(prompt)
-            generator = torch.Generator(device=device).manual_seed(
-                args.sampling_seed
-            )
+            generator = torch.Generator(device=device).manual_seed(args.sampling_seed)
             completion = autoregressive_completion(
                 model,
                 prompt,

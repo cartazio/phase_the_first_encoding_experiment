@@ -124,9 +124,7 @@ def main() -> None:
                 expected_sentence.phase.radians,
             ):
                 raise AssertionError("adapter changed indexed sentence coordinates")
-            expected_class = class_run_kind_phase(
-                stacked("run_kind"), available
-            )
+            expected_class = class_run_kind_phase(stacked("run_kind"), available)
             if not torch.equal(
                 adapted.token_facts.class_run_kind.phase.radians,
                 expected_class.phase.radians,

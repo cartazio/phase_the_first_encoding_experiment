@@ -31,18 +31,10 @@ from phase_the_first.typed_program_recovery import (
     generate_recovery_dataset,
 )
 
-DICTIONARY_ROOT = (
-    "c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d"
-)
-TRAINING_ROOT = (
-    "456bc12fa68a7be5454da31f726b16444c562e60ef31e2319d2df99d23fbea28"
-)
-SUPPORT_ROOT = (
-    "50726e797cdf75c7b041019b32127580b92634a2df4db4305c7507fb871c92b0"
-)
-CONTROLLER_ROOT = (
-    "82dc239f05a16b8abc01f2d7a6077bf0614055703ac306a2132014f762033fe9"
-)
+DICTIONARY_ROOT = "c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d"
+TRAINING_ROOT = "456bc12fa68a7be5454da31f726b16444c562e60ef31e2319d2df99d23fbea28"
+SUPPORT_ROOT = "50726e797cdf75c7b041019b32127580b92634a2df4db4305c7507fb871c92b0"
+CONTROLLER_ROOT = "82dc239f05a16b8abc01f2d7a6077bf0614055703ac306a2132014f762033fe9"
 
 
 def test_initial_support_is_replayable_and_has_one_atom_per_family() -> None:
@@ -204,8 +196,7 @@ def test_random_controller_does_not_repeat_rejected_swap() -> None:
         policy="random_birth_death",
     )
     pairs = tuple(
-        (event.retired_atom_id, event.proposed_atom_id)
-        for event in result.events
+        (event.retired_atom_id, event.proposed_atom_id) for event in result.events
     )
 
     assert len(set(pairs)) == len(pairs)
@@ -247,7 +238,9 @@ def test_exhaustive_swap_diagnostic_ranks_selector_against_every_one_swap() -> N
     assert event.oracle_paired_improvement >= event.paired_improvement
 
 
-def test_typed_controller_records_separate_finite_retirement_and_birth_evidence() -> None:
+def test_typed_controller_records_separate_finite_retirement_and_birth_evidence() -> (
+    None
+):
     dictionary = build_typed_program_dictionary(DICTIONARY_ROOT)
     dataset = generate_recovery_dataset(
         dictionary,
@@ -290,12 +283,8 @@ def test_dense_group_shrinkage_and_mlp_fit_share_endpoint_contract() -> None:
         dictionary,
         RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=5),
     )
-    dense = DenseTypedWord(
-        dictionary, training_root_seed_hex=TRAINING_ROOT
-    )
-    shrinkage = DenseTypedWord(
-        dictionary, training_root_seed_hex=TRAINING_ROOT
-    )
+    dense = DenseTypedWord(dictionary, training_root_seed_hex=TRAINING_ROOT)
+    shrinkage = DenseTypedWord(dictionary, training_root_seed_hex=TRAINING_ROOT)
     mlp = MatchedRecurrentMLP(training_root_seed_hex=TRAINING_ROOT)
 
     fit_dense_typed(dense, dataset, config=ContinuousFitConfig(steps=1))
@@ -319,9 +308,7 @@ def test_scalar_cml_churns_twelve_physical_coordinates_with_bounded_probes() -> 
         dictionary,
         RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
     )
-    initial = initial_scalar_support(
-        dictionary, support_root_seed_hex=SUPPORT_ROOT
-    )
+    initial = initial_scalar_support(dictionary, support_root_seed_hex=SUPPORT_ROOT)
     config = ScalarCMLConfig(
         initial_steps=1,
         collection_steps=1,
@@ -355,9 +342,7 @@ def test_scalar_contribution_event_is_mean_per_example_gradient_energy() -> None
         dictionary,
         RecoveryDatasetConfig(DICTIONARY_ROOT, sample_count=3),
     )
-    support = initial_scalar_support(
-        dictionary, support_root_seed_hex=SUPPORT_ROOT
-    )
+    support = initial_scalar_support(dictionary, support_root_seed_hex=SUPPORT_ROOT)
     model = ScalarCoordinateWord(
         dictionary,
         support,

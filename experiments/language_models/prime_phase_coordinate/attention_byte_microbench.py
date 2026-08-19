@@ -5,6 +5,7 @@ Uses the bundled prose corpus but intentionally strips away semantic-coordinate
 facts and the eight-angle Prime decoder. The point is to compare attention/state
 mechanics with an ordinary 256-way categorical readout.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,19 +42,25 @@ def git_commit() -> str:
     try:
         return subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, check=True,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
-def batch_from(data: torch.Tensor, starts: torch.Tensor, length: int) -> tuple[torch.Tensor, torch.Tensor]:
+def batch_from(
+    data: torch.Tensor, starts: torch.Tensor, length: int
+) -> tuple[torch.Tensor, torch.Tensor]:
     offset = torch.arange(length + 1)
     window = data[starts[:, None] + offset[None]]
     return window[:, :-1], window[:, 1:]
 
 
-def train_variant(name: str, steps: int, batch: int, length: int, seed: int, corpus: torch.Tensor) -> dict[str, object]:
+def train_variant(
+    name: str, steps: int, batch: int, length: int, seed: int, corpus: torch.Tensor
+) -> dict[str, object]:
     torch.manual_seed(seed)
     base = MicroConfig(vocab=256, seed=seed)
     if name == "phase_original":
@@ -83,15 +90,21 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
     elif name == "phase_no_pos_frame":
         model = MicroPhaseLM(replace(base, receiver_position=False))
     elif name == "phase_metric_fanout":
-        model = MicroPhaseLM(replace(base, score_concentration=True, first_carrier_fanout=True))
+        model = MicroPhaseLM(
+            replace(base, score_concentration=True, first_carrier_fanout=True)
+        )
     elif name == "phase_metric_character":
-        model = MicroPhaseLM(replace(base, score_concentration=True, position="characters"))
+        model = MicroPhaseLM(
+            replace(base, score_concentration=True, position="characters")
+        )
     elif name == "phase_realQK":
         model = MicroPhaseLM(replace(base, score_mode="real_rope"))
     elif name == "phase_realQK_no_rope":
         model = MicroPhaseLM(replace(base, score_mode="real_dot"))
     elif name == "phase_realQK_no_pos_frame":
-        model = MicroPhaseLM(replace(base, score_mode="real_rope", receiver_position=False))
+        model = MicroPhaseLM(
+            replace(base, score_mode="real_rope", receiver_position=False)
+        )
     elif name == "phase_realQK_realV":
         model = MicroPhaseLM(replace(base, score_mode="real_rope", values="real"))
     elif name == "qwen_micro":
@@ -152,11 +165,15 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
     valid = corpus[split:]
     train_gen = torch.Generator().manual_seed(seed + 1)
     eval_gen = torch.Generator().manual_seed(seed + 2)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, betas=(0.9, 0.95), weight_decay=0.01)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=LEARNING_RATE, betas=(0.9, 0.95), weight_decay=0.01
+    )
     checkpoints = []
     started = time.perf_counter()
     for step in range(1, steps + 1):
-        starts = torch.randint(0, train.numel() - length - 1, (batch,), generator=train_gen)
+        starts = torch.randint(
+            0, train.numel() - length - 1, (batch,), generator=train_gen
+        )
         x, y = batch_from(train, starts, length)
         logits, _ = model(x)
         loss = F.cross_entropy(logits.flatten(0, 1), y.flatten())
@@ -165,11 +182,13 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
         grad = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         if step in {1, 10, 25, 50, 100, 200, 300, 500, 1000, steps}:
-            checkpoints.append({
-                "step": step,
-                "train_bpb": float(loss.detach()) / math.log(2.0),
-                "grad_norm": float(grad.detach()),
-            })
+            checkpoints.append(
+                {
+                    "step": step,
+                    "train_bpb": float(loss.detach()) / math.log(2.0),
+                    "grad_norm": float(grad.detach()),
+                }
+            )
     elapsed = time.perf_counter() - started
 
     model.eval()
@@ -177,10 +196,14 @@ def train_variant(name: str, steps: int, batch: int, length: int, seed: int, cor
     total_targets = 0
     with torch.no_grad():
         for _ in range(40):
-            starts = torch.randint(0, valid.numel() - length - 1, (batch,), generator=eval_gen)
+            starts = torch.randint(
+                0, valid.numel() - length - 1, (batch,), generator=eval_gen
+            )
             x, y = batch_from(valid, starts, length)
             logits, _ = model(x)
-            total_loss += F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="sum").item()
+            total_loss += F.cross_entropy(
+                logits.flatten(0, 1), y.flatten(), reduction="sum"
+            ).item()
             total_targets += y.numel()
     return {
         "name": name,
@@ -206,7 +229,11 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=20260809)
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--variant", action="append", required=True)
-    p.add_argument("--corpus", type=Path, default=Path("data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"))
+    p.add_argument(
+        "--corpus",
+        type=Path,
+        default=Path("data/phase_prose_corpus_v2_20260804T235352NYC_23e139d6c69c.txt"),
+    )
     args = p.parse_args()
     torch.set_num_threads(max(1, args.threads))
     corpus = torch.tensor(list(args.corpus.read_bytes()), dtype=torch.long)
@@ -221,7 +248,9 @@ def main() -> None:
     # retired `seed + 31 * i` procedure made the seed depend on CLI argument order,
     # which silently unmatched arms run in one invocation.
     for name in args.variant:
-        result = train_variant(name, args.steps, args.batch, args.length, args.seed, corpus)
+        result = train_variant(
+            name, args.steps, args.batch, args.length, args.seed, corpus
+        )
         result.update(provenance)
         print(json.dumps(result, sort_keys=True), flush=True)
 

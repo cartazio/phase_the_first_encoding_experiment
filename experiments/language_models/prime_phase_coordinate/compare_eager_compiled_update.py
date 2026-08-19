@@ -214,7 +214,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--root257-scale-parameterization",
-        choices=tuple(treatment.value for treatment in PrimePhaseRoot257ScaleParameterization),
+        choices=tuple(
+            treatment.value for treatment in PrimePhaseRoot257ScaleParameterization
+        ),
         default=PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL.value,
     )
     parser.add_argument(
@@ -245,7 +247,9 @@ def main() -> None:
 
     byte_input = PrimePhaseByteInput(args.byte_input)
     byte_output = PrimePhaseByteOutput(args.byte_output)
-    root257_scale_parameterization = PrimePhaseRoot257ScaleParameterization(args.root257_scale_parameterization)
+    root257_scale_parameterization = PrimePhaseRoot257ScaleParameterization(
+        args.root257_scale_parameterization
+    )
     projective_readout_initialization = PrimePhaseProjectiveReadoutInitialization(
         args.projective_readout_initialization
     )

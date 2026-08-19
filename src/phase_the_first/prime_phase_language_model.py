@@ -370,7 +370,9 @@ def initialize_projective_readout_(
         is PrimePhaseProjectiveReadoutInitialization.SMALL_NONZERO_NORMAL_STD_1E3
     ):
         nn.init.normal_(output.phase_readout.weight, std=1.0e-3)
-    elif initialization is PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO:
+    elif (
+        initialization is PrimePhaseProjectiveReadoutInitialization.UNIFORM_LOGITS_ZERO
+    ):
         nn.init.zeros_(output.phase_readout.weight)
     else:
         raise ValueError(f"unhandled readout initialization {initialization!r}")
@@ -391,7 +393,10 @@ class Root257SummedCircularOutputHead(LogPositiveScalarGainParameterModule):
         ),
     ) -> None:
         super().__init__()
-        if scale_parameterization is not PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL:
+        if (
+            scale_parameterization
+            is not PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
+        ):
             raise ValueError("summed root-257 logits require inverse-residual scale")
         self.scale_parameterization = scale_parameterization
         angles = root257_ordered_byte_codebook().squeeze(-1)
@@ -458,7 +463,10 @@ class Root257AccumulatedPositiveCircularVoteOutputHead(
         ),
     ) -> None:
         super().__init__()
-        if scale_parameterization is not PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION:
+        if (
+            scale_parameterization
+            is not PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION
+        ):
             raise ValueError(
                 "positive root-257 votes require learned unit concentration"
             )
@@ -550,7 +558,9 @@ class PrimePhaseLanguageModel(nn.Module):
         if byte_output is PrimePhaseByteOutput.PROJECTIVE_BITS:
             self.output = PrimePhaseOutputHead()
         elif byte_output is PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS:
-            self.output = Root257SummedCircularOutputHead(root257_scale_parameterization)
+            self.output = Root257SummedCircularOutputHead(
+                root257_scale_parameterization
+            )
         else:
             self.output = Root257AccumulatedPositiveCircularVoteOutputHead(
                 root257_scale_parameterization

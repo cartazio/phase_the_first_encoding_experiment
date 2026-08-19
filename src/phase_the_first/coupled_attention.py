@@ -199,9 +199,7 @@ class CoupledPhaseScalarAttention(nn.Module):
         ).mean(dim=-1)
         canceled_mass = (payload_mass - resultant).clamp_min(0.0)
         coherence = resultant / payload_mass.clamp_min(1.0e-6)
-        entropy = -(
-            weights * torch.log(weights.clamp_min(1.0e-9))
-        ).sum(dim=-1)
+        entropy = -(weights * torch.log(weights.clamp_min(1.0e-9))).sum(dim=-1)
 
         key_count = scores.shape[-1]
         if self.causal:

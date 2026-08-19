@@ -62,8 +62,7 @@ def linear_summary(current: Tensor, reference: Tensor) -> dict[str, float | int]
         ).item(),
         "movement_rms": displacement.square().mean().sqrt().item(),
         "movement_over_initial_rms": (
-            displacement.square().mean().sqrt()
-            / reference_rms.clamp_min(1.0e-12)
+            displacement.square().mean().sqrt() / reference_rms.clamp_min(1.0e-12)
         ).item(),
     }
 

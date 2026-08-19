@@ -425,7 +425,9 @@ def repair_harvested_source(
     if len(previous) != 1:
         raise ValueError(f"ebook {ebook_id} does not have one harvested source")
     replacement = material.source
-    revised = [replacement if source.ebook_id == ebook_id else source for source in sources]
+    revised = [
+        replacement if source.ebook_id == ebook_id else source for source in sources
+    ]
     ledger_payload = b"".join(
         (json.dumps(asdict(source), ensure_ascii=False, sort_keys=True) + "\n").encode()
         for source in revised
@@ -478,9 +480,10 @@ def _copy_body_mapped(
     size = source.stat().st_size
     if size == 0:
         return 0, hashlib.sha3_256().hexdigest()
-    with source.open("rb") as stream, mmap.mmap(
-        stream.fileno(), length=0, access=mmap.ACCESS_READ
-    ) as source_map:
+    with (
+        source.open("rb") as stream,
+        mmap.mmap(stream.fileno(), length=0, access=mmap.ACCESS_READ) as source_map,
+    ):
         destination[offset : offset + size] = source_map
         corpus_digest.update(source_map)
         body_sha3 = hashlib.sha3_256(source_map).hexdigest()

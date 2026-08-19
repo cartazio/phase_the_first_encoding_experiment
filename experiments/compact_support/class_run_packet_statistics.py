@@ -45,7 +45,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--capacities", type=int, nargs="+", default=[2, 4, 6, 8, 12, 16])
+    parser.add_argument(
+        "--capacities", type=int, nargs="+", default=[2, 4, 6, 8, 12, 16]
+    )
     arguments = parser.parse_args()
 
     corpus = Path(arguments.corpus).read_bytes()
@@ -87,8 +89,7 @@ def main() -> None:
 
     alnum = kinds == 0
     vocabulary = Counter(
-        data[start:end].tobytes()
-        for start, end in zip(starts[alnum], ends[alnum])
+        data[start:end].tobytes() for start, end in zip(starts[alnum], ends[alnum])
     )
     top = vocabulary.most_common(10)
     coverage = np.cumsum(sorted(vocabulary.values(), reverse=True)) / sum(

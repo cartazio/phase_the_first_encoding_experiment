@@ -39,7 +39,14 @@ from phase_the_first.qwen3_nano import Config as QwenConfig
 from phase_the_first.qwen3_nano import Qwen3Block
 
 ObservationMode = Literal["unit", "chord", "chord_rms"]
-PositionMode = Literal["broadcast", "characters", "root_characters", "rope_clocks", "gated_broadcast", "none"]
+PositionMode = Literal[
+    "broadcast",
+    "characters",
+    "root_characters",
+    "rope_clocks",
+    "gated_broadcast",
+    "none",
+]
 ValueMode = Literal["coherent", "real"]
 QKCarrierMode = Literal["shared", "turns_only"]
 QKBiasMode = Literal["zero", "uniform"]
@@ -122,7 +129,11 @@ class MicroCarrier(nn.Module):
         a = config.attention
         conv = a - r
         stride_candidates = (1, 2, 3, 5, 7, 11, 13, 17, 19, 23, 29)
-        stride = next(s for s in stride_candidates[layer:] + stride_candidates[:layer] if math.gcd(s, r) == 1)
+        stride = next(
+            s
+            for s in stride_candidates[layer:] + stride_candidates[:layer]
+            if math.gcd(s, r) == 1
+        )
         idx = torch.arange(r, dtype=torch.int64)
         direct = torch.remainder(idx * stride + layer * config.phases_per_head, r)
         # The canonical first layer packs the initialized low lanes contiguously,
@@ -143,8 +154,12 @@ class MicroCarrier(nn.Module):
                 need = target - len(buckets[h])
                 buckets[h].extend(remaining[cursor : cursor + need])
                 cursor += need
-            direct = torch.tensor([lane for bucket in buckets for lane in bucket], dtype=torch.int64)
-            centers = torch.tensor([j % min(8, r) for j in range(conv)], dtype=torch.int64)
+            direct = torch.tensor(
+                [lane for bucket in buckets for lane in bucket], dtype=torch.int64
+            )
+            centers = torch.tensor(
+                [j % min(8, r) for j in range(conv)], dtype=torch.int64
+            )
         else:
             centers = direct[:conv]
         kernels = torch.tensor(
@@ -155,7 +170,11 @@ class MicroCarrier(nn.Module):
         coeffs: list[Tensor] = []
         for j, center in enumerate(centers.tolist()):
             dilation = (1, 2, 3, 5, 7)[j % 5]
-            rows.append(torch.remainder(torch.tensor((center - dilation, center, center + dilation)), r))
+            rows.append(
+                torch.remainder(
+                    torch.tensor((center - dilation, center, center + dilation)), r
+                )
+            )
             coeffs.append(kernels[j % kernels.shape[0]])
         self.register_buffer("direct", direct)
         self.register_buffer("conv_indices", torch.stack(rows))
@@ -168,10 +187,15 @@ class MicroCarrier(nn.Module):
         conv_counts = [conv // config.heads] * config.heads
         for h in range(conv % config.heads):
             conv_counts[h] += 1
-        if any(d + c != config.phases_per_head for d, c in zip(direct_counts, conv_counts, strict=True)):
+        if any(
+            d + c != config.phases_per_head
+            for d, c in zip(direct_counts, conv_counts, strict=True)
+        ):
             # Shuffle one lane at a time until each head is exactly full.
             while True:
-                totals = [d + c for d, c in zip(direct_counts, conv_counts, strict=True)]
+                totals = [
+                    d + c for d, c in zip(direct_counts, conv_counts, strict=True)
+                ]
                 hi = max(range(config.heads), key=totals.__getitem__)
                 lo = min(range(config.heads), key=totals.__getitem__)
                 if totals[hi] == totals[lo]:
@@ -182,7 +206,10 @@ class MicroCarrier(nn.Module):
                 else:
                     direct_counts[hi] -= 1
                     direct_counts[lo] += 1
-            if any(d + c != config.phases_per_head for d, c in zip(direct_counts, conv_counts, strict=True)):
+            if any(
+                d + c != config.phases_per_head
+                for d, c in zip(direct_counts, conv_counts, strict=True)
+            ):
                 raise AssertionError("could not pack micro carrier")
         self.direct_counts = tuple(direct_counts)
         self.conv_counts = tuple(conv_counts)
@@ -190,7 +217,11 @@ class MicroCarrier(nn.Module):
             # Distribute the layer permutation across head buckets instead of
             # handing each head one contiguous coordinate slab.  Same direct
             # coordinates, same per-head capacities, different head assignment.
-            perm = torch.remainder(torch.arange(r, dtype=torch.int64) * stride + layer * config.phases_per_head, r)
+            perm = torch.remainder(
+                torch.arange(r, dtype=torch.int64) * stride
+                + layer * config.phases_per_head,
+                r,
+            )
             direct_buckets: list[list[int]] = [[] for _ in range(config.heads)]
             head = 0
             for lane in perm.tolist():
@@ -198,7 +229,10 @@ class MicroCarrier(nn.Module):
                     head = (head + 1) % config.heads
                 direct_buckets[head].append(lane)
                 head = (head + 1) % config.heads
-            direct = torch.tensor([lane for bucket in direct_buckets for lane in bucket], dtype=torch.int64)
+            direct = torch.tensor(
+                [lane for bucket in direct_buckets for lane in bucket],
+                dtype=torch.int64,
+            )
 
             centers_all = perm[:conv].tolist()
             center_buckets: list[list[int]] = [[] for _ in range(config.heads)]
@@ -214,7 +248,14 @@ class MicroCarrier(nn.Module):
                 dilation = (1, 2, 3, 5, 7)[h % 5]
                 kernel = kernels[h % kernels.shape[0]]
                 for center in bucket:
-                    rows.append(torch.remainder(torch.tensor((center - dilation, center, center + dilation)), r))
+                    rows.append(
+                        torch.remainder(
+                            torch.tensor(
+                                (center - dilation, center, center + dilation)
+                            ),
+                            r,
+                        )
+                    )
                     coeffs.append(kernel)
             self.direct.copy_(direct)
             self.conv_indices.copy_(torch.stack(rows))
@@ -227,7 +268,9 @@ class MicroCarrier(nn.Module):
         heads: list[Tensor] = []
         di = ci = 0
         for dc, cc in zip(self.direct_counts, self.conv_counts, strict=True):
-            heads.append(torch.cat((direct[..., di : di + dc], conv[..., ci : ci + cc]), dim=-1))
+            heads.append(
+                torch.cat((direct[..., di : di + dc], conv[..., ci : ci + cc]), dim=-1)
+            )
             di += dc
             ci += cc
         return torch.stack(heads, dim=-2)
@@ -241,7 +284,9 @@ class MicroAttention(nn.Module):
         obs = 2 * config.residual
         self.turns = nn.Linear(obs, 3 * config.attention)
         self.payload = nn.Linear(obs, config.attention, bias=False)
-        source_width = 2 * config.attention if config.values == "coherent" else config.attention
+        source_width = (
+            2 * config.attention if config.values == "coherent" else config.attention
+        )
         self.output = nn.Linear(source_width, config.residual, bias=False)
 
         coeff = torch.arange(1, config.phases_per_head + 1, dtype=torch.float32)
@@ -255,10 +300,11 @@ class MicroAttention(nn.Module):
             # Positive per-phase score concentration. Softplus(raw)=1 at init,
             # so this begins exactly at the canonical equal-vote score.
             raw_one = math.log(math.e - 1.0)
-            self.score_concentration = nn.Parameter(torch.full((config.heads, config.phases_per_head), raw_one))
+            self.score_concentration = nn.Parameter(
+                torch.full((config.heads, config.phases_per_head), raw_one)
+            )
         else:
             self.register_parameter("score_concentration", None)
-
 
     def _heads(self, x: Tensor) -> Tensor:
         b, t, _ = x.shape
@@ -268,9 +314,13 @@ class MicroAttention(nn.Module):
         t = torch.arange(length, device=device, dtype=torch.float32)
         theta = (math.pi / 2.0) * (t + 1.0) / (length + 2.0)
         if self.config.position == "none":
-            return torch.zeros(1, length, self.config.heads, self.config.phases_per_head, device=device)
+            return torch.zeros(
+                1, length, self.config.heads, self.config.phases_per_head, device=device
+            )
         if self.config.position == "broadcast":
-            return theta[None, :, None, None].expand(1, -1, self.config.heads, self.config.phases_per_head)
+            return theta[None, :, None, None].expand(
+                1, -1, self.config.heads, self.config.phases_per_head
+            )
         if self.config.position == "gated_broadcast":
             return theta[None, :, None, None] * self.position_gain[None, None]
         if self.config.position == "characters":
@@ -279,7 +329,9 @@ class MicroAttention(nn.Module):
             # Native phase analogue of RoPE: each phase lane gets its own
             # geometric-rate sequence clock.  No rectangular Q/K representation
             # is needed because a phase lane already is a complex rotor.
-            lane = torch.arange(self.config.phases_per_head, device=device, dtype=torch.float32)
+            lane = torch.arange(
+                self.config.phases_per_head, device=device, dtype=torch.float32
+            )
             omega = 1.0 / (10000.0 ** (lane / max(1, self.config.phases_per_head)))
             return t[None, :, None, None] * omega[None, None, None]
         # True characters of the cyclic context-position group.  Unlike simply
@@ -302,7 +354,9 @@ class MicroAttention(nn.Module):
         angle = position[:, None] * inverse[None]
         c = torch.cos(angle)[None, :, None]
         s = torch.sin(angle)[None, :, None]
-        rotated = torch.stack((even * c - odd * s, even * s + odd * c), dim=-1).flatten(-2)
+        rotated = torch.stack((even * c - odd * s, even * s + odd * c), dim=-1).flatten(
+            -2
+        )
         return torch.cat((rotated, tail), dim=-1)
 
     def forward(self, theta: Tensor) -> tuple[Tensor, dict[str, Tensor]]:
@@ -322,7 +376,9 @@ class MicroAttention(nn.Module):
                 key_real = self._real_rope(key_real)
             query_real = query_real.transpose(1, 2)
             key_real = key_real.transpose(1, 2)
-            score = torch.matmul(query_real, key_real.transpose(-2, -1)) / math.sqrt(self.config.phases_per_head)
+            score = torch.matmul(query_real, key_real.transpose(-2, -1)) / math.sqrt(
+                self.config.phases_per_head
+            )
             # Coherent value transport still needs a receiver frame.  Preserve
             # the canonical position-rotated receiver by default so real-QK can
             # isolate the routing score computation.  receiver_position=False reproduces
@@ -339,13 +395,19 @@ class MicroAttention(nn.Module):
             else:
                 query = qturn + pos
                 key = kturn + pos
-            score_qc, score_qs = torch.cos(query).transpose(1, 2), torch.sin(query).transpose(1, 2)
+            score_qc, score_qs = (
+                torch.cos(query).transpose(1, 2),
+                torch.sin(query).transpose(1, 2),
+            )
             kc, ks = torch.cos(key).transpose(1, 2), torch.sin(key).transpose(1, 2)
             if self.config.receiver_position:
                 qc, qs = score_qc, score_qs
             else:
                 receiver_query = carrier + qturn
-                qc, qs = torch.cos(receiver_query).transpose(1, 2), torch.sin(receiver_query).transpose(1, 2)
+                qc, qs = (
+                    torch.cos(receiver_query).transpose(1, 2),
+                    torch.sin(receiver_query).transpose(1, 2),
+                )
             if self.score_concentration is None:
                 score = torch.matmul(
                     torch.cat((score_qc, score_qs), dim=-1),
@@ -353,11 +415,20 @@ class MicroAttention(nn.Module):
                 ) / math.sqrt(self.config.phases_per_head)
             else:
                 concentration = F.softplus(self.score_concentration).to(qc.dtype)
-                weighted_q = torch.cat((score_qc * concentration[None, :, None], score_qs * concentration[None, :, None]), dim=-1)
-                score = torch.matmul(
-                    weighted_q,
-                    torch.cat((kc, ks), dim=-1).transpose(-2, -1),
-                ) / concentration.square().sum(dim=-1).sqrt()[None, :, None, None]
+                weighted_q = torch.cat(
+                    (
+                        score_qc * concentration[None, :, None],
+                        score_qs * concentration[None, :, None],
+                    ),
+                    dim=-1,
+                )
+                score = (
+                    torch.matmul(
+                        weighted_q,
+                        torch.cat((kc, ks), dim=-1).transpose(-2, -1),
+                    )
+                    / concentration.square().sum(dim=-1).sqrt()[None, :, None, None]
+                )
         mask = torch.ones(t, t, dtype=torch.bool, device=theta.device).tril()
         masked = score.masked_fill(~mask, float("-inf"))
         weight = torch.softmax(masked.float(), dim=-1)
@@ -367,12 +438,19 @@ class MicroAttention(nn.Module):
             attended = torch.matmul(weight, scalar)
             source = attended.transpose(1, 2).reshape(b, t, self.config.attention)
         else:
-            vc, vs = torch.cos(value_phase).transpose(1, 2), torch.sin(value_phase).transpose(1, 2)
+            vc, vs = (
+                torch.cos(value_phase).transpose(1, 2),
+                torch.sin(value_phase).transpose(1, 2),
+            )
             real = torch.matmul(weight, scalar * vc)
             imag = torch.matmul(weight, scalar * vs)
             parallel = qc * real + qs * imag
             transverse = qc * imag - qs * real
-            source = torch.cat((parallel, transverse), dim=-1).transpose(1, 2).reshape(b, t, -1)
+            source = (
+                torch.cat((parallel, transverse), dim=-1)
+                .transpose(1, 2)
+                .reshape(b, t, -1)
+            )
         increment = self.output(source)
         entropy = -(weight * torch.log(weight.clamp_min(1e-9))).sum(dim=-1).mean()
         score_std = score.masked_select(mask[None, None].expand_as(score)).std()
@@ -405,7 +483,9 @@ class MicroBlock(nn.Module):
                     nn.init.zeros_(module.bias)
         if config.qk_bias == "uniform":
             with torch.no_grad():
-                q, k, v = self.attn.turns.bias.view(3, config.heads, config.phases_per_head)
+                q, k, v = self.attn.turns.bias.view(
+                    3, config.heads, config.phases_per_head
+                )
                 q.uniform_(-math.pi, math.pi)
                 k.uniform_(-math.pi, math.pi)
                 v.zero_()
@@ -425,12 +505,16 @@ class MicroPhaseLM(nn.Module):
     def __init__(self, config: MicroConfig) -> None:
         super().__init__()
         self.config = config
-        self.register_buffer("codebook", centered_bit_codebook(config.vocab, config.residual))
+        self.register_buffer(
+            "codebook", centered_bit_codebook(config.vocab, config.residual)
+        )
         blocks = []
         for i in range(config.layers):
             layer_config = config
             if i == 0 and config.first_layer_observation is not None:
-                layer_config = replace(config, observation=config.first_layer_observation)
+                layer_config = replace(
+                    config, observation=config.first_layer_observation
+                )
             blocks.append(MicroBlock(layer_config, i))
         self.blocks = nn.ModuleList(blocks)
         # Ordinary categorical decoder: do not confound attention with Prime's 8-angle decoder.
@@ -446,8 +530,6 @@ class MicroPhaseLM(nn.Module):
         logits = self.readout(torch.cat((torch.sin(theta), torch.cos(theta)), dim=-1))
         n = len(self.blocks)
         return logits, {"entropy": entropy / n, "score_std": score_std / n}
-
-
 
 
 class QwenMicroLM(nn.Module):
@@ -486,8 +568,12 @@ class QwenMicroLM(nn.Module):
             self.input_gain = nn.Parameter(torch.tensor(0.02))
         else:
             self.embedding = nn.Embedding(vocab, self.config.model_width)
-        self.blocks = nn.ModuleList(Qwen3Block(self.config) for _ in range(self.config.layers))
-        self.norm = nn.RMSNorm(self.config.model_width, eps=self.config.rms_norm_epsilon)
+        self.blocks = nn.ModuleList(
+            Qwen3Block(self.config) for _ in range(self.config.layers)
+        )
+        self.norm = nn.RMSNorm(
+            self.config.model_width, eps=self.config.rms_norm_epsilon
+        )
         self.readout = nn.Linear(self.config.model_width, vocab, bias=False)
         self.apply(self._initialize)
 
@@ -504,19 +590,29 @@ class QwenMicroLM(nn.Module):
         elif self.fixed_phase_input:
             phase = self.codebook[token]
             obs = torch.cat((torch.sin(phase), torch.cos(phase)), dim=-1)
-            x = F.pad(obs, (0, self.config.model_width - obs.shape[-1])) * self.input_gain
+            x = (
+                F.pad(obs, (0, self.config.model_width - obs.shape[-1]))
+                * self.input_gain
+            )
         else:
             x = self.embedding(token)
-        pos = torch.arange(token.shape[1], device=token.device, dtype=torch.float32)[None].expand(token.shape[0], -1)
+        pos = torch.arange(token.shape[1], device=token.device, dtype=torch.float32)[
+            None
+        ].expand(token.shape[0], -1)
         for block in self.blocks:
             x = block(x, pos)
-        return self.readout(self.norm(x)), {"entropy": torch.tensor(float("nan")), "score_std": torch.tensor(float("nan"))}
+        return self.readout(self.norm(x)), {
+            "entropy": torch.tensor(float("nan")),
+            "score_std": torch.tensor(float("nan")),
+        }
 
 
 class RealTransformerLM(nn.Module):
     """~100k ordinary pre-norm Transformer control."""
 
-    def __init__(self, vocab: int = 16, width: int = 64, layers: int = 3, heads: int = 4) -> None:
+    def __init__(
+        self, vocab: int = 16, width: int = 64, layers: int = 3, heads: int = 4
+    ) -> None:
         super().__init__()
         self.embed = nn.Embedding(vocab, width)
         self.pos = nn.Embedding(64, width)
@@ -530,7 +626,9 @@ class RealTransformerLM(nn.Module):
             norm_first=True,
             bias=False,
         )
-        self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=layers, enable_nested_tensor=False)
+        self.blocks = nn.TransformerEncoder(
+            encoder_layer, num_layers=layers, enable_nested_tensor=False
+        )
         self.norm = nn.RMSNorm(width)
         self.readout = nn.Linear(width, vocab, bias=False)
 
@@ -540,10 +638,15 @@ class RealTransformerLM(nn.Module):
         x = self.embed(token) + self.pos(pos)[None]
         mask = nn.Transformer.generate_square_subsequent_mask(t, device=token.device)
         x = self.blocks(x, mask=mask, is_causal=True)
-        return self.readout(self.norm(x)), {"entropy": torch.tensor(float("nan")), "score_std": torch.tensor(float("nan"))}
+        return self.readout(self.norm(x)), {
+            "entropy": torch.tensor(float("nan")),
+            "score_std": torch.tensor(float("nan")),
+        }
 
 
-def lag_batch(batch: int, length: int, vocab: int, lag: int, generator: torch.Generator) -> tuple[Tensor, Tensor, Tensor]:
+def lag_batch(
+    batch: int, length: int, vocab: int, lag: int, generator: torch.Generator
+) -> tuple[Tensor, Tensor, Tensor]:
     x = torch.randint(vocab, (batch, length), generator=generator)
     target = torch.zeros_like(x)
     target[:, lag:] = x[:, :-lag]
@@ -552,9 +655,13 @@ def lag_batch(batch: int, length: int, vocab: int, lag: int, generator: torch.Ge
     return x, target, mask
 
 
-def induction_batch(batch: int, pairs: int, generator: torch.Generator, pick_mode: str = "random") -> tuple[Tensor, Tensor, Tensor]:
+def induction_batch(
+    batch: int, pairs: int, generator: torch.Generator, pick_mode: str = "random"
+) -> tuple[Tensor, Tensor, Tensor]:
     """[k1,v1,...,kn,vn,q] -> value paired with q, final position only."""
-    keys = torch.stack([torch.randperm(8, generator=generator)[:pairs] for _ in range(batch)])
+    keys = torch.stack(
+        [torch.randperm(8, generator=generator)[:pairs] for _ in range(batch)]
+    )
     values = torch.randint(8, 16, (batch, pairs), generator=generator)
     if pick_mode == "near":
         pick = torch.full((batch,), pairs - 1, dtype=torch.long)
@@ -588,37 +695,112 @@ def specs(seed: int) -> list[RunSpec]:
     base = {"seed": seed}
     return [
         RunSpec("phase_original", "phase", MicroConfig(**base)),
-        RunSpec("phase_chord_rms", "phase", MicroConfig(observation="chord_rms", **base)),
-        RunSpec("phase_first_chord_rms", "phase", MicroConfig(first_layer_observation="chord_rms", **base)),
-        RunSpec("phase_first_carrier_fanout", "phase", MicroConfig(first_carrier_fanout=True, **base)),
-        RunSpec("phase_carrier_round_robin", "phase", MicroConfig(carrier_round_robin=True, **base)),
-        RunSpec("phase_first_fanout_chord", "phase", MicroConfig(first_carrier_fanout=True, first_layer_observation="chord_rms", **base)),
-        RunSpec("phase_character_pos", "phase", MicroConfig(position="characters", **base)),
-        RunSpec("phase_root_character_pos", "phase", MicroConfig(position="root_characters", **base)),
-        RunSpec("phase_rope_clocks", "phase", MicroConfig(position="rope_clocks", **base)),
-        RunSpec("phase_gated_broadcast", "phase", MicroConfig(position="gated_broadcast", **base)),
-        RunSpec("phase_chord_character", "phase", MicroConfig(observation="chord_rms", position="characters", **base)),
-        RunSpec("phase_chord_character_realV", "phase", MicroConfig(observation="chord_rms", position="characters", values="real", **base)),
-        RunSpec("phase_chord_character_turnQK", "phase", MicroConfig(observation="chord_rms", position="characters", qk_carrier="turns_only", **base)),
+        RunSpec(
+            "phase_chord_rms", "phase", MicroConfig(observation="chord_rms", **base)
+        ),
+        RunSpec(
+            "phase_first_chord_rms",
+            "phase",
+            MicroConfig(first_layer_observation="chord_rms", **base),
+        ),
+        RunSpec(
+            "phase_first_carrier_fanout",
+            "phase",
+            MicroConfig(first_carrier_fanout=True, **base),
+        ),
+        RunSpec(
+            "phase_carrier_round_robin",
+            "phase",
+            MicroConfig(carrier_round_robin=True, **base),
+        ),
+        RunSpec(
+            "phase_first_fanout_chord",
+            "phase",
+            MicroConfig(
+                first_carrier_fanout=True, first_layer_observation="chord_rms", **base
+            ),
+        ),
+        RunSpec(
+            "phase_character_pos", "phase", MicroConfig(position="characters", **base)
+        ),
+        RunSpec(
+            "phase_root_character_pos",
+            "phase",
+            MicroConfig(position="root_characters", **base),
+        ),
+        RunSpec(
+            "phase_rope_clocks", "phase", MicroConfig(position="rope_clocks", **base)
+        ),
+        RunSpec(
+            "phase_gated_broadcast",
+            "phase",
+            MicroConfig(position="gated_broadcast", **base),
+        ),
+        RunSpec(
+            "phase_chord_character",
+            "phase",
+            MicroConfig(observation="chord_rms", position="characters", **base),
+        ),
+        RunSpec(
+            "phase_chord_character_realV",
+            "phase",
+            MicroConfig(
+                observation="chord_rms", position="characters", values="real", **base
+            ),
+        ),
+        RunSpec(
+            "phase_chord_character_turnQK",
+            "phase",
+            MicroConfig(
+                observation="chord_rms",
+                position="characters",
+                qk_carrier="turns_only",
+                **base,
+            ),
+        ),
         RunSpec("phase_realV", "phase", MicroConfig(values="real", **base)),
         RunSpec("phase_metric", "phase", MicroConfig(score_concentration=True, **base)),
-        RunSpec("phase_no_pos_frame", "phase", MicroConfig(receiver_position=False, **base)),
-        RunSpec("phase_metric_fanout", "phase", MicroConfig(score_concentration=True, first_carrier_fanout=True, **base)),
-        RunSpec("phase_metric_character", "phase", MicroConfig(score_concentration=True, position="characters", **base)),
+        RunSpec(
+            "phase_no_pos_frame", "phase", MicroConfig(receiver_position=False, **base)
+        ),
+        RunSpec(
+            "phase_metric_fanout",
+            "phase",
+            MicroConfig(score_concentration=True, first_carrier_fanout=True, **base),
+        ),
+        RunSpec(
+            "phase_metric_character",
+            "phase",
+            MicroConfig(score_concentration=True, position="characters", **base),
+        ),
         RunSpec("phase_realQK", "phase", MicroConfig(score_mode="real_rope", **base)),
-        RunSpec("phase_realQK_no_rope", "phase", MicroConfig(score_mode="real_dot", **base)),
-        RunSpec("phase_realQK_no_pos_frame", "phase", MicroConfig(score_mode="real_rope", receiver_position=False, **base)),
-        RunSpec("phase_realQK_realV", "phase", MicroConfig(score_mode="real_rope", values="real", **base)),
+        RunSpec(
+            "phase_realQK_no_rope", "phase", MicroConfig(score_mode="real_dot", **base)
+        ),
+        RunSpec(
+            "phase_realQK_no_pos_frame",
+            "phase",
+            MicroConfig(score_mode="real_rope", receiver_position=False, **base),
+        ),
+        RunSpec(
+            "phase_realQK_realV",
+            "phase",
+            MicroConfig(score_mode="real_rope", values="real", **base),
+        ),
         RunSpec("phase_turnQK", "phase", MicroConfig(qk_carrier="turns_only", **base)),
         RunSpec("phase_no_pos", "phase", MicroConfig(position="none", **base)),
-        RunSpec("phase_original_uniformQK", "phase", MicroConfig(qk_bias="uniform", **base)),
+        RunSpec(
+            "phase_original_uniformQK", "phase", MicroConfig(qk_bias="uniform", **base)
+        ),
         RunSpec("real_transformer", "real", None),
         RunSpec("qwen_micro", "qwen", None),
         RunSpec("qwen_fixed_phase_input", "qwen_fixed", None),
     ]
 
 
-def train_one(spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int) -> dict[str, object]:
+def train_one(
+    spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int
+) -> dict[str, object]:
     torch.manual_seed(seed)
     random.seed(seed)
     generator = torch.Generator().manual_seed(seed + 999)
@@ -632,7 +814,9 @@ def train_one(spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int) 
     else:
         model = RealTransformerLM()
     model.train()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=2.0e-3, betas=(0.9, 0.95), weight_decay=0.01)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=2.0e-3, betas=(0.9, 0.95), weight_decay=0.01
+    )
     start = time.perf_counter()
     first_loss = last_loss = float("nan")
     last_acc = 0.0
@@ -642,7 +826,13 @@ def train_one(spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int) 
         if task == "lag":
             x, target, mask = lag_batch(batch, 17, 16, 5, generator)
         else:
-            mode = "near" if task == "induction_near" else "far" if task == "induction_far" else "random"
+            mode = (
+                "near"
+                if task == "induction_near"
+                else "far"
+                if task == "induction_far"
+                else "random"
+            )
             x, target, mask = induction_batch(batch, 5, generator, mode)
         logits, telem = model(x)
         loss = F.cross_entropy(logits[mask], target[mask])
@@ -659,7 +849,9 @@ def train_one(spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int) 
         entropy = float(telem["entropy"].detach())
         score_std = float(telem["score_std"].detach())
         if step in {1, 10, 25, 50, 100, 200, steps}:
-            checkpoints.append({"step": step, "loss_bits": loss.item() / math.log(2), "accuracy": acc})
+            checkpoints.append(
+                {"step": step, "loss_bits": loss.item() / math.log(2), "accuracy": acc}
+            )
     elapsed = time.perf_counter() - start
 
     # Fresh held-out batches, averaged enough to reduce luck.
@@ -670,10 +862,18 @@ def train_one(spec: RunSpec, task: TaskName, steps: int, batch: int, seed: int) 
             if task == "lag":
                 x, target, mask = lag_batch(batch, 17, 16, 5, generator)
             else:
-                mode = "near" if task == "induction_near" else "far" if task == "induction_far" else "random"
+                mode = (
+                    "near"
+                    if task == "induction_near"
+                    else "far"
+                    if task == "induction_far"
+                    else "random"
+                )
                 x, target, mask = induction_batch(batch, 5, generator, mode)
             logits, _ = model(x)
-            eval_loss += F.cross_entropy(logits[mask], target[mask], reduction="sum").item()
+            eval_loss += F.cross_entropy(
+                logits[mask], target[mask], reduction="sum"
+            ).item()
             eval_correct += (logits[mask].argmax(dim=-1) == target[mask]).sum().item()
             eval_count += mask.sum().item()
     return {
@@ -699,7 +899,11 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=250)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--seed", type=int, default=20260809)
-    parser.add_argument("--task", choices=("lag", "induction", "induction_near", "induction_far", "both"), default="both")
+    parser.add_argument(
+        "--task",
+        choices=("lag", "induction", "induction_near", "induction_far", "both"),
+        default="both",
+    )
     parser.add_argument("--only", action="append", default=[])
     args = parser.parse_args()
     torch.set_num_threads(min(8, max(1, torch.get_num_threads())))
@@ -711,7 +915,9 @@ def main() -> None:
     results = []
     for task in tasks:
         for spec in selected:
-            result = train_one(spec, task, args.steps, args.batch, args.seed + len(results) * 17)
+            result = train_one(
+                spec, task, args.steps, args.batch, args.seed + len(results) * 17
+            )
             results.append(result)
             print(json.dumps(result, sort_keys=True), flush=True)
     print(json.dumps({"summary": results}, indent=2, sort_keys=True))

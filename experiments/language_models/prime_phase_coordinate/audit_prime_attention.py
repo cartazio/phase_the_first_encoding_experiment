@@ -4,6 +4,7 @@
 This script does not change model semantics. It measures initialization geometry,
 position-score contribution, and gradient reachability.
 """
+
 from __future__ import annotations
 
 import json
@@ -38,7 +39,9 @@ def inputs(tokens: torch.Tensor) -> tuple[TokenInputFacts, LayerSequencePosition
     return facts, LayerSequencePosition(context_position_phase(position))
 
 
-def score(attn, state: Phase, seq: LayerSequencePosition, with_position: bool) -> torch.Tensor:
+def score(
+    attn, state: Phase, seq: LayerSequencePosition, with_position: bool
+) -> torch.Tensor:
     radians = state.radians.float()
     obs = torch.cat((torch.sin(radians), torch.cos(radians)), dim=-1)
     carrier = attn.carrier(state).radians.float()
@@ -94,6 +97,7 @@ def main() -> None:
         with_pos = score(attn, state, seq, True)
         delta = with_pos - no_pos
         mask = torch.ones(length, length, dtype=torch.bool).tril()[None, None]
+
         def masked_stats(x: torch.Tensor) -> dict[str, float]:
             z = x.masked_select(mask.expand_as(x))
             return {
@@ -103,6 +107,7 @@ def main() -> None:
                 "min": float(z.min()),
                 "max": float(z.max()),
             }
+
         lag_delta = {}
         for lag in (1, 4, 16, 64, 128, 256):
             d = torch.diagonal(delta, offset=-lag, dim1=-2, dim2=-1)
@@ -121,9 +126,14 @@ def main() -> None:
             return {
                 "late_query_expected_lag": float(expected),
                 "last_query_expected_lag": float((last * last_lag).sum(dim=-1).mean()),
-                "last_query_mass_lag_le_64": float((last * (last_lag <= 64)).sum(dim=-1).mean()),
-                "last_query_mass_lag_le_128": float((last * (last_lag <= 128)).sum(dim=-1).mean()),
+                "last_query_mass_lag_le_64": float(
+                    (last * (last_lag <= 64)).sum(dim=-1).mean()
+                ),
+                "last_query_mass_lag_le_128": float(
+                    (last * (last_lag <= 128)).sum(dim=-1).mean()
+                ),
             }
+
         routing_no_pos = routing_stats(no_pos)
         routing_with_pos = routing_stats(with_pos)
 
@@ -162,7 +172,9 @@ def main() -> None:
         phase = block(phase, differentiable_seq)
     probe = torch.randn_like(phase.radians)
     (phase.radians * probe).mean().backward()
-    direct_sequence_grad = 0.0 if seq_radians.grad is None else float(seq_radians.grad.norm())
+    direct_sequence_grad = (
+        0.0 if seq_radians.grad is None else float(seq_radians.grad.norm())
+    )
 
     result = {
         "parameters": sum(p.numel() for p in model.parameters()),

@@ -66,9 +66,13 @@ class ProjectiveFourierConfig:
         if self.hidden_bins <= 0 or self.layers <= 0:
             raise ValueError("hidden width and layer count must be positive")
         if self.two_back_skip and self.block_attn_res:
-            raise ValueError("two-back skip and Block AttnRes are distinct experimental arms")
+            raise ValueError(
+                "two-back skip and Block AttnRes are distinct experimental arms"
+            )
         if self.attn_res_block_size < 2 or self.attn_res_block_size % 2:
-            raise ValueError("AttnRes block size must be a positive even sublayer count")
+            raise ValueError(
+                "AttnRes block size must be a positive even sublayer count"
+            )
         if (
             not math.isfinite(self.initial_two_back_mass)
             or self.initial_two_back_mass <= 0.0
@@ -201,9 +205,7 @@ def root257_position_rotors(
     if not dtype.is_floating_point:
         raise TypeError("position rotors require a floating dtype")
     positions = torch.arange(length, dtype=torch.int64, device=device)[:, None]
-    characters = torch.arange(1, width + 1, dtype=torch.int64, device=device)[
-        None, :
-    ]
+    characters = torch.arange(1, width + 1, dtype=torch.int64, device=device)[None, :]
     residues = torch.remainder(positions * characters, ROOT257_MODULUS)
     angle = math.tau * residues.to(dtype=dtype) / ROOT257_MODULUS
     return torch.stack((torch.cos(angle), torch.sin(angle)), dim=-1)
@@ -271,7 +273,9 @@ class ProjectiveFourierFinalNorm(nn.Module):
     def forward(self, value: Tensor) -> Tensor:
         _require_state(value, "projective final norm input")
         spectrum = projective_spectrum(value)
-        inverse_rms = torch.rsqrt(spectrum.square().mean(dim=(-2, -1), keepdim=True) + 1.0e-8)
+        inverse_rms = torch.rsqrt(
+            spectrum.square().mean(dim=(-2, -1), keepdim=True) + 1.0e-8
+        )
         normalized = spectrum * inverse_rms * self.gain[..., None]
         return torch.cat((value[..., :1], normalized.flatten(start_dim=-2)), dim=-1)
 
@@ -289,9 +293,7 @@ class ProjectivePhaseCoupling(nn.Module):
         self.log_strength = nn.Parameter(
             torch.full((ROOT257_POSITIVE_FREQUENCIES,), -1.5)
         )
-        self.max_turn = nn.Parameter(
-            torch.full((ROOT257_POSITIVE_FREQUENCIES,), 0.25)
-        )
+        self.max_turn = nn.Parameter(torch.full((ROOT257_POSITIVE_FREQUENCIES,), 0.25))
 
     def forward(self, value: Tensor) -> Tensor:
         _require_state(value, "projective coupling input")
@@ -394,9 +396,7 @@ class ProjectiveRadialPhaseFeedForward(nn.Module):
         _require_state(value, "projective feed-forward input")
         content = self.content(value).reshape(*value.shape[:-1], self.hidden_bins, 2)
         content_phase = paired_phase_evidence(content)
-        field = self.phase_field(value).reshape(
-            *value.shape[:-1], self.hidden_bins, 2
-        )
+        field = self.phase_field(value).reshape(*value.shape[:-1], self.hidden_bins, 2)
         torque = (
             content_phase[..., 0] * field[..., 1]
             - content_phase[..., 1] * field[..., 0]
@@ -491,7 +491,9 @@ class ProjectiveBlockAttnRes(nn.Module):
         if any(source.shape != reference_shape for source in sources):
             raise ValueError("Block AttnRes sources must have identical shapes")
         if len(reference_shape) != 3:
-            raise ValueError("Block AttnRes sources must have shape [batch, token, 257]")
+            raise ValueError(
+                "Block AttnRes sources must have shape [batch, token, 257]"
+            )
         values = torch.stack(sources, dim=0)
         keys = self.norm(values)
         logits = torch.einsum("d,nbtd->nbt", self.query, keys)
@@ -556,9 +558,9 @@ class ProjectiveFourierReadout(nn.Module):
         scale = self.logit_scale.exp().clamp(max=100.0)
         logits = scale * correlation / math.sqrt(ROOT257_MODULUS - 1)
         probabilities = torch.softmax(logits.float(), dim=-1)
-        entropy = -(
-            probabilities * torch.log(probabilities.clamp_min(1.0e-30))
-        ).sum(dim=-1)
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1.0e-30))).sum(
+            dim=-1
+        )
         radii = paired_radius(query)
         zero = logits.new_zeros(())
         telemetry = PrimePhaseReadoutTelemetry(
@@ -606,7 +608,11 @@ class ProjectiveFourierLanguageModel(nn.Module):
         self.output = ProjectiveFourierReadout()
 
     def embed(self, tokens: Tensor) -> Tensor:
-        if tokens.dtype == torch.bool or tokens.is_floating_point() or tokens.is_complex():
+        if (
+            tokens.dtype == torch.bool
+            or tokens.is_floating_point()
+            or tokens.is_complex()
+        ):
             raise TypeError("byte tokens must use a non-boolean integer dtype")
         require_device_predicate(
             ((tokens >= 0) & (tokens <= 255)).all(),
@@ -698,9 +704,7 @@ class ProjectiveFourierLanguageModel(nn.Module):
                 radial_source = completed[-1]
             else:
                 radial_source = partial
-            radial_penalty = radial_penalty + informative_radial_group_l1(
-                radial_source
-            )
+            radial_penalty = radial_penalty + informative_radial_group_l1(radial_source)
 
         if partial is not None:
             completed = (*completed, partial)

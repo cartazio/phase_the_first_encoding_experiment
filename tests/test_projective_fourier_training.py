@@ -281,7 +281,9 @@ def test_block_attn_res_checkpoint_reconstitutes_bit_identical_output() -> None:
     ).eval()
     restored.load_state_dict(payload["model"], strict=True)
     actual = restored.forward_bytes(tokens)
-    torch.testing.assert_close(actual.byte.values, expected.byte.values, rtol=0.0, atol=0.0)
+    torch.testing.assert_close(
+        actual.byte.values, expected.byte.values, rtol=0.0, atol=0.0
+    )
     torch.testing.assert_close(
         actual.depth_query_l1, expected.depth_query_l1, rtol=0.0, atol=0.0
     )

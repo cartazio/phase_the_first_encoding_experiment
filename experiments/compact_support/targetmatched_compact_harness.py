@@ -219,9 +219,7 @@ class PhaseDistanceHead(nn.Module):
     def forward(self, features: Tensor) -> Tensor:
         angles = self.readout(features)
         angles = torch.remainder(angles + math.pi, math.tau) - math.pi
-        distance = projective_ray_distance(
-            angles[..., None, :], self.byte_arrangements
-        )
+        distance = projective_ray_distance(angles[..., None, :], self.byte_arrangements)
         joint = cast(Tensor, torch.linalg.vector_norm(distance, dim=-1))
         scale = (
             torch.exp(self.log_scale)
@@ -265,8 +263,13 @@ class ByteLanguageModel(nn.Module):
         elif config.variant == "vanilla_phase8_learned_scale":
             self.head = PhaseDistanceHead(config, backbone_flavor, learned_scale=True)
         elif config.variant == "vanilla_phase8_learned_codebook":
-            self.head = PhaseDistanceHead(config, backbone_flavor, learned_codebook=True)
-        elif config.variant == "vanilla_phase16_learned_codebook" or config.variant == "box_phase16_matched":
+            self.head = PhaseDistanceHead(
+                config, backbone_flavor, learned_codebook=True
+            )
+        elif (
+            config.variant == "vanilla_phase16_learned_codebook"
+            or config.variant == "box_phase16_matched"
+        ):
             self.head = PhaseDistanceHead(
                 config, backbone_flavor, output_angles=16, learned_codebook=True
             )
@@ -333,16 +336,12 @@ def evaluate_bpb(model: nn.Module, windows: ByteWindows, config: Config) -> floa
     for _ in range(config.evaluation_batches):
         inputs, targets = windows.validation_batch(config.batch_size)
         logits = model(inputs)
-        total = total + F.cross_entropy(
-            logits.flatten(0, 1), targets.flatten(0, 1)
-        )
+        total = total + F.cross_entropy(logits.flatten(0, 1), targets.flatten(0, 1))
     model.train()
     return (total / config.evaluation_batches / math.log(2.0)).item()
 
 
-def parameter_groups(
-    model: nn.Module, config: Config
-) -> list[dict[str, object]]:
+def parameter_groups(model: nn.Module, config: Config) -> list[dict[str, object]]:
     """One optimizer group per update-scale family.
 
     Under ``box_full_matched_step`` every stored angle receives the learning

@@ -123,9 +123,7 @@ def sha3_file(path: Path) -> str:
 
 
 def timestamp() -> str:
-    return datetime.now(ZoneInfo("America/New_York")).strftime(
-        "%Y%m%dT%H%M%SNYC"
-    )
+    return datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
 
 
 def artifact_path(
@@ -167,10 +165,7 @@ def require_clean_tracked_worktree() -> str:
 
 
 def source_hashes() -> dict[str, str]:
-    return {
-        str(path.relative_to(ROOT)): sha3_file(path)
-        for path in SOURCE_PATHS
-    }
+    return {str(path.relative_to(ROOT)): sha3_file(path) for path in SOURCE_PATHS}
 
 
 def load_or_elect_roots(replay_path: Path | None) -> tuple[dict[str, str], str]:
@@ -189,10 +184,7 @@ def load_or_elect_roots(replay_path: Path | None) -> tuple[dict[str, str], str]:
         for name, value in typed_roots.items()
     ):
         raise TypeError("replay root names and values must be strings")
-    roots = {
-        cast(str, name): cast(str, value)
-        for name, value in typed_roots.items()
-    }
+    roots = {cast(str, name): cast(str, value) for name, value in typed_roots.items()}
     if set(roots) != set(ROOT_NAMES):
         raise ValueError("replay roots must provide exactly the declared root names")
     for root in roots.values():
@@ -232,14 +224,14 @@ def fixed_depth_dataset(
         ),
     )
     depths = torch.full((sample_count,), depth, dtype=torch.int64)
-    targets = apply_transition_depths(
-        base.initial, teacher_matrix(dictionary), depths
-    )
+    targets = apply_transition_depths(base.initial, teacher_matrix(dictionary), depths)
     return RecoveryDataset(initial=base.initial, depths=depths, targets=targets)
 
 
 @torch.no_grad()
-def endpoint_metrics(model: EndpointModel, dataset: RecoveryDataset) -> dict[str, float]:
+def endpoint_metrics(
+    model: EndpointModel, dataset: RecoveryDataset
+) -> dict[str, float]:
     prediction = model(dataset.initial, dataset.depths)
     residual = prediction - dataset.targets
     mse = float(torch.mean(residual.square()))
@@ -280,10 +272,7 @@ def timed_arm[T](name: str, operation: Callable[[], T]) -> tuple[T, float]:
 
 
 def state_dict_payload(model: nn.Module) -> dict[str, Tensor]:
-    return {
-        name: value.detach().cpu()
-        for name, value in model.state_dict().items()
-    }
+    return {name: value.detach().cpu() for name, value in model.state_dict().items()}
 
 
 def checkpoint_bytes(
@@ -559,18 +548,10 @@ def main() -> None:
         return model
 
     dense, dense_seconds = timed_arm("dense_typed", train_dense)
-    shrinkage, shrinkage_seconds = timed_arm(
-        "group_shrinkage", train_shrinkage
-    )
-    typed_result, typed_seconds = timed_arm(
-        "typed_cml", train_typed
-    )
-    random_result, random_seconds = timed_arm(
-        "random_birth_death", train_random
-    )
-    scalar_result, scalar_seconds = timed_arm(
-        "scalar_cml", train_scalar
-    )
+    shrinkage, shrinkage_seconds = timed_arm("group_shrinkage", train_shrinkage)
+    typed_result, typed_seconds = timed_arm("typed_cml", train_typed)
+    random_result, random_seconds = timed_arm("random_birth_death", train_random)
+    scalar_result, scalar_seconds = timed_arm("scalar_cml", train_scalar)
     mlp, mlp_seconds = timed_arm("matched_mlp", train_mlp)
 
     models: dict[str, EndpointModel] = {
@@ -591,9 +572,7 @@ def main() -> None:
     }
     evaluations: dict[str, object] = {
         name: {
-            "untouched_test_depth_1_to_8": endpoint_metrics(
-                model, untouched_test
-            ),
+            "untouched_test_depth_1_to_8": endpoint_metrics(model, untouched_test),
             "fixed_depth_64": endpoint_metrics(model, depth_64),
             "fixed_depth_128": endpoint_metrics(model, depth_128),
         }
@@ -606,16 +585,12 @@ def main() -> None:
         "group_shrinkage": asdict(
             support_metrics(dictionary, shrinkage.strongest_atom_per_family())
         ),
-        "typed_cml": asdict(
-            support_metrics(dictionary, typed_result.model.support)
-        ),
+        "typed_cml": asdict(support_metrics(dictionary, typed_result.model.support)),
         "random_birth_death": asdict(
             support_metrics(dictionary, random_result.model.support)
         ),
         "scalar_cml": asdict(
-            support_metrics(
-                dictionary, scalar_result.model.selected_atom_ids()
-            )
+            support_metrics(dictionary, scalar_result.model.selected_atom_ids())
         ),
         "matched_mlp": None,
     }

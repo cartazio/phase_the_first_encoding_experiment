@@ -69,9 +69,7 @@ def string_mapping(value: object, *, label: str) -> dict[str, str]:
         for key, item in raw.items()
     ):
         raise TypeError(f"{label} keys and values must be strings")
-    return {
-        cast(str, key): cast(str, item) for key, item in raw.items()
-    }
+    return {cast(str, key): cast(str, item) for key, item in raw.items()}
 
 
 def normalized_member(path: Path) -> str:
@@ -94,18 +92,14 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
     checkpoint = cast(dict[str, object], checkpoint_value)
     checkpoint_name = checkpoint.get("filename")
     checkpoint_digest = checkpoint.get("sha3_256")
-    if not isinstance(checkpoint_name, str) or not isinstance(
-        checkpoint_digest, str
-    ):
+    if not isinstance(checkpoint_name, str) or not isinstance(checkpoint_digest, str):
         raise TypeError("checkpoint filename and digest must be strings")
     checkpoint_path = result_path.with_name(checkpoint_name)
     measured_checkpoint_digest = sha3_file(checkpoint_path)
     if measured_checkpoint_digest != checkpoint_digest:
         raise ValueError("checkpoint digest does not match result record")
     verify_content_name(checkpoint_path, measured_checkpoint_digest)
-    restricted = torch.load(
-        checkpoint_path, map_location="cpu", weights_only=True
-    )
+    restricted = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     if not isinstance(restricted, dict):
         raise TypeError("restricted checkpoint root must be a dictionary")
 
@@ -114,9 +108,7 @@ def verify(result_path: Path, bundle_path: Path) -> dict[str, object]:
         raise ValueError("result seed roots are missing, extra, or duplicated")
     for root in roots.values():
         validate_seed_root_hex(root)
-    source_hashes = string_mapping(
-        result.get("source_hashes"), label="source_hashes"
-    )
+    source_hashes = string_mapping(result.get("source_hashes"), label="source_hashes")
 
     with zipfile.ZipFile(bundle_path, "r") as archive:
         bad_member = archive.testzip()

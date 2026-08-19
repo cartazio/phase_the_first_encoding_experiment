@@ -226,13 +226,14 @@ def select_update_cone_candidate(
             )
             for update in updates
         ]
-        projection = sum(
-            (direction * update).sum()
-            for direction, update in zip(directions, updates, strict=True)
-        ) / update_square_sum
-        orthogonal_square_sum = torch.zeros(
-            (), device=device, dtype=calculation_dtype
+        projection = (
+            sum(
+                (direction * update).sum()
+                for direction, update in zip(directions, updates, strict=True)
+            )
+            / update_square_sum
         )
+        orthogonal_square_sum = torch.zeros((), device=device, dtype=calculation_dtype)
         for index, update in enumerate(updates):
             directions[index].sub_(projection * update)
             orthogonal_square_sum += directions[index].square().sum()

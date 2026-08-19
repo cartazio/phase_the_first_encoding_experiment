@@ -55,9 +55,7 @@ def test_half_restricted_projective_characters_are_the_real_fourier_frame() -> N
     torch.testing.assert_close(
         observed[..., 0], frame[:, 1:129], rtol=0.0, atol=2.0e-14
     )
-    torch.testing.assert_close(
-        observed[..., 1], frame[:, 129:], rtol=0.0, atol=2.0e-14
-    )
+    torch.testing.assert_close(observed[..., 1], frame[:, 129:], rtol=0.0, atol=2.0e-14)
 
 
 def test_doubled_observation_is_projective_without_an_oriented_lift() -> None:
@@ -165,9 +163,7 @@ def test_projective_c257_addition_has_only_the_oriented_lift_carry() -> None:
 
     lifted_product = torch.exp(1j * (phases[:, None] + phases[None, :]))
     lifted_result = orientation * torch.exp(1j * phases[residue])
-    torch.testing.assert_close(
-        lifted_product, lifted_result, rtol=0.0, atol=2.0e-15
-    )
+    torch.testing.assert_close(lifted_product, lifted_result, rtol=0.0, atol=2.0e-15)
 
 
 def test_homogeneous_retraction_preserves_value_and_l1_across_gauge_flips() -> None:
@@ -204,9 +200,7 @@ def test_homogeneous_observation_identifies_the_projective_gauge_flip() -> None:
 
 
 def test_radial_l1_is_rotation_invariant_and_thresholds_whole_bins() -> None:
-    values = torch.tensor(
-        [[3.0, 4.0], [0.3, 0.4], [0.0, 0.0]], dtype=torch.float64
-    )
+    values = torch.tensor([[3.0, 4.0], [0.3, 0.4], [0.0, 0.0]], dtype=torch.float64)
     angle = torch.tensor(0.731, dtype=torch.float64)
     rotation = torch.tensor(
         [

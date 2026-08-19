@@ -127,9 +127,7 @@ class PacketCorpus:
         self.packet_start = np.array([m[0] for m in meta], dtype=np.int64)
         self.packet_length = np.array([m[1] for m in meta], dtype=np.int64)
         self.packet_kind = np.array([m[2] for m in meta], dtype=np.int64)
-        self.packet_continuation = np.array(
-            [m[3] for m in meta], dtype=np.int64
-        )
+        self.packet_continuation = np.array([m[3] for m in meta], dtype=np.int64)
         slots = np.full((len(meta), capacity), ABSENT_OR_BEGIN, dtype=np.int64)
         for row, (start, length, _, _, _) in enumerate(meta):
             slots[row, :length] = raw[start : start + length]
@@ -176,8 +174,12 @@ class ClassRunPacketModel(nn.Module):
         flavor = {"packet_vanilla": "vanilla", "packet_box": "box"}[config.variant]
         self.config = config
         width = config.global_width
-        self.byte_table = make_table(flavor, ABSENT_OR_BEGIN + 1, config.byte_embed_width)
-        self.slot_position = make_table(flavor, config.capacity, config.byte_embed_width)
+        self.byte_table = make_table(
+            flavor, ABSENT_OR_BEGIN + 1, config.byte_embed_width
+        )
+        self.slot_position = make_table(
+            flavor, config.capacity, config.byte_embed_width
+        )
         self.packer = make_linear(
             flavor, config.capacity * config.byte_embed_width, width
         )
@@ -276,7 +278,9 @@ def cross_entropy_bits_per_byte(
 
 
 @torch.no_grad()
-def evaluate(model: ClassRunPacketModel, corpus: PacketCorpus, config: PacketConfig) -> float:
+def evaluate(
+    model: ClassRunPacketModel, corpus: PacketCorpus, config: PacketConfig
+) -> float:
     model.eval()
     total = torch.zeros(())
     weight = 0

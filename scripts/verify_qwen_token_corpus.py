@@ -48,7 +48,9 @@ def manifest_int(record: dict[str, object], key: str) -> int:
 
 def rows(path: Path) -> list[dict[str, str]]:
     with path.open("r", encoding="utf-8", newline="") as stream:
-        return list(csv.DictReader((line.removeprefix("# ") for line in stream), delimiter="\t"))
+        return list(
+            csv.DictReader((line.removeprefix("# ") for line in stream), delimiter="\t")
+        )
 
 
 def uint32_map(path: Path, count: int) -> npt.NDArray[np.uint32]:

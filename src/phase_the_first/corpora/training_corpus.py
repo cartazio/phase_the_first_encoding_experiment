@@ -20,7 +20,9 @@ class HarvestedDocument:
     source_sha256: str
 
 
-def _read_harvest(corpus_path: Path, spans_path: Path, shelf: str) -> list[HarvestedDocument]:
+def _read_harvest(
+    corpus_path: Path, spans_path: Path, shelf: str
+) -> list[HarvestedDocument]:
     corpus = corpus_path.read_bytes()
     documents: list[HarvestedDocument] = []
     with spans_path.open("r", encoding="utf-8", newline="") as handle:
@@ -33,15 +35,11 @@ def _read_harvest(corpus_path: Path, spans_path: Path, shelf: str) -> list[Harve
             source_sha256 = row[4]
             if hashlib.sha256(body).hexdigest() != source_sha256:
                 raise ValueError(f"source digest mismatch for ebook {ebook_id}")
-            documents.append(
-                HarvestedDocument(shelf, ebook_id, body, source_sha256)
-            )
+            documents.append(HarvestedDocument(shelf, ebook_id, body, source_sha256))
     return documents
 
 
-def _stratified_splits(
-    documents: list[HarvestedDocument], seed: int
-) -> dict[int, str]:
+def _stratified_splits(documents: list[HarvestedDocument], seed: int) -> dict[int, str]:
     representatives: dict[int, HarvestedDocument] = {}
     for document in documents:
         representatives.setdefault(document.ebook_id, document)

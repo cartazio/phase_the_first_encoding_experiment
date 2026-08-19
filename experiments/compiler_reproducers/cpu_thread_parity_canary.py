@@ -70,9 +70,7 @@ def _distance(batch: int, length: int, angles: int) -> list[float]:
 
     readout = torch.randn(batch, length, angles, requires_grad=True)
     codebook = torch.randn(256, angles, requires_grad=True)
-    delta = torch.remainder(
-        torch.abs(readout[..., None, :] - codebook), math.tau
-    )
+    delta = torch.remainder(torch.abs(readout[..., None, :] - codebook), math.tau)
     arc = torch.minimum(delta, math.tau - delta)
     ray = torch.minimum(arc, math.pi - arc)
     joint = cast("Tensor", torch.linalg.vector_norm(ray, dim=-1))

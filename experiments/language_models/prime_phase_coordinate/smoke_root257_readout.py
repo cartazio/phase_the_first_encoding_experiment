@@ -246,7 +246,9 @@ def check_output_scale_optimizer_policy() -> None:
     )
     for head, expected_parameterization, expected_scale in treatments:
         if head.scale_parameterization is not expected_parameterization:
-            raise AssertionError("root-257 output head lost its named scale parameterization")
+            raise AssertionError(
+                "root-257 output head lost its named scale parameterization"
+            )
         if not torch.allclose(
             torch.exp(head.logit_log_scale), expected_scale, rtol=1.0e-6, atol=0.0
         ):

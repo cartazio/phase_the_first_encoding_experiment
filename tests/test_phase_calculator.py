@@ -108,9 +108,7 @@ def test_half_integer_snap_rejects_large_displacement() -> None:
 def test_positionwise_exact_cells_compute_exact_addition() -> None:
     circuit = PositionwisePhaseFullAdderCircuit(maximum_width=8)
     with torch.no_grad():
-        circuit.coefficients.copy_(
-            exact_full_adder_coefficients().expand(8, -1, -1)
-        )
+        circuit.coefficients.copy_(exact_full_adder_coefficients().expand(8, -1, -1))
     values = torch.arange(256, dtype=torch.int64)
     left, right = torch.meshgrid(values, values, indexing="ij")
 
@@ -132,9 +130,7 @@ def test_positionwise_exact_cells_compute_exact_addition() -> None:
 def test_positionwise_cells_are_not_shared_across_bit_positions() -> None:
     circuit = PositionwisePhaseFullAdderCircuit(maximum_width=4)
     with torch.no_grad():
-        circuit.coefficients.copy_(
-            exact_full_adder_coefficients().expand(4, -1, -1)
-        )
+        circuit.coefficients.copy_(exact_full_adder_coefficients().expand(4, -1, -1))
         circuit.coefficients[3].zero_()
     values = torch.arange(8, dtype=torch.int64)
     left, right = torch.meshgrid(values, values, indexing="ij")
@@ -169,9 +165,7 @@ def test_cyclic_offsets_give_every_cell_the_same_logical_role_exposure() -> None
 def test_exact_positionwise_cells_work_at_every_cyclic_offset() -> None:
     circuit = PositionwisePhaseFullAdderCircuit(maximum_width=8)
     with torch.no_grad():
-        circuit.coefficients.copy_(
-            exact_full_adder_coefficients().expand(8, -1, -1)
-        )
+        circuit.coefficients.copy_(exact_full_adder_coefficients().expand(8, -1, -1))
     width = 4
     values = torch.arange(1 << width, dtype=torch.int64)
     left, right = torch.meshgrid(values, values, indexing="ij")

@@ -23,9 +23,7 @@ from typing import Final, Protocol, cast
 DEFAULT_CPU_JOBS: Final = 8
 MAX_CPU_JOBS: Final = 12
 CPU_JOBS_ENVIRONMENT_VARIABLE: Final = "PHASE_CPU_JOBS"
-_ORIGINAL_AFFINITY_ENVIRONMENT_VARIABLE: Final = (
-    "PHASE_CPU_ORIGINAL_AFFINITY_MASK"
-)
+_ORIGINAL_AFFINITY_ENVIRONMENT_VARIABLE: Final = "PHASE_CPU_ORIGINAL_AFFINITY_MASK"
 _BELOW_NORMAL_PRIORITY_CLASS: Final = 0x0000_4000
 _IDLE_PRIORITY_CLASS: Final = 0x0000_0040
 
@@ -159,9 +157,7 @@ def _apply_windows_process_policy(
     environment: MutableMapping[str, str],
 ) -> tuple[int, int, str]:
     kernel32 = WinDLL("kernel32", use_last_error=True)
-    get_current_process = _foreign_function(
-        kernel32, "GetCurrentProcess", [], HANDLE
-    )
+    get_current_process = _foreign_function(kernel32, "GetCurrentProcess", [], HANDLE)
     get_process_affinity_mask = _foreign_function(
         kernel32,
         "GetProcessAffinityMask",
@@ -189,9 +185,7 @@ def _apply_windows_process_policy(
     original_raw = environment.get(_ORIGINAL_AFFINITY_ENVIRONMENT_VARIABLE)
     if original_raw is None:
         allowed_mask = int(process_mask.value)
-        environment[_ORIGINAL_AFFINITY_ENVIRONMENT_VARIABLE] = format(
-            allowed_mask, "x"
-        )
+        environment[_ORIGINAL_AFFINITY_ENVIRONMENT_VARIABLE] = format(allowed_mask, "x")
     else:
         try:
             allowed_mask = int(original_raw, 16) & int(system_mask.value)
@@ -214,9 +208,7 @@ def _apply_windows_process_policy(
     if raw_priority == 0:
         _raise_last_windows_error("GetPriorityClass")
     if raw_priority not in {_IDLE_PRIORITY_CLASS, _BELOW_NORMAL_PRIORITY_CLASS}:
-        if not bool(
-            set_priority_class(process, DWORD(_BELOW_NORMAL_PRIORITY_CLASS))
-        ):
+        if not bool(set_priority_class(process, DWORD(_BELOW_NORMAL_PRIORITY_CLASS))):
             _raise_last_windows_error("SetPriorityClass")
         priority = "below-normal"
     elif raw_priority == _IDLE_PRIORITY_CLASS:

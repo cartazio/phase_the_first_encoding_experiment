@@ -307,8 +307,10 @@ def differentiable_add_unsigned_positionwise_offsets(
         )
         inputs = torch.stack((left_bit, right_bit, carry_bit), dim=-1)
         positions = (
-            offsets_work[:, None] + bit_index
-        ).remainder(circuit.maximum_width).expand(operand_shape)
+            (offsets_work[:, None] + bit_index)
+            .remainder(circuit.maximum_width)
+            .expand(operand_shape)
+        )
         signed_outputs = circuit.forward_at_positions(inputs, positions)
         sum_outputs.append(signed_outputs[..., 0])
         carry_signed = signed_outputs[..., 1]
@@ -348,9 +350,7 @@ def transport_shared_cell_to_positionwise(
     bank = PositionwisePhaseFullAdderCircuit(maximum_width).to(
         device=shared.coefficients.device
     )
-    bank.coefficients.copy_(
-        shared.coefficients.detach().expand(maximum_width, -1, -1)
-    )
+    bank.coefficients.copy_(shared.coefficients.detach().expand(maximum_width, -1, -1))
     return bank
 
 
@@ -508,9 +508,7 @@ def train_balanced_positionwise_phase_adder_end_to_end(
             )
             expanded_targets = targets.unsqueeze(0).expand(maximum_width, -1, -1)
             gradient_matched_loss = gradient_matched_loss + (
-                maximum_width
-                * F.mse_loss(prediction, expanded_targets)
-                / len(panels)
+                maximum_width * F.mse_loss(prediction, expanded_targets) / len(panels)
             )
         gradient_matched_loss.backward()
         optimizer.step()
