@@ -83,7 +83,7 @@ class TokenPhaseEncoding(str, Enum):
 
 
 class PhaseReadoutFlavor(str, Enum):
-    """Output laws kept explicit because they answer different questions."""
+    """Output parameterizations kept explicit because they answer different questions."""
 
     LEARNED_PROTOTYPES = "learned_prototypes"
     FIXED_BIT_COORDINATES = "fixed_bit_coordinates"
@@ -91,7 +91,7 @@ class PhaseReadoutFlavor(str, Enum):
 
 
 class ResidualOutputInitialization(str, Enum):
-    """Initialization law for the two phase-residual writes in every block."""
+    """Initialization distribution for the two phase-residual writes in every block."""
 
     UNSCALED_XAVIER = "unscaled_xavier"
     DEPTH_SCALED_XAVIER = "depth_scaled_xavier"
@@ -254,7 +254,7 @@ class PurePhaseAttention(nn.Module):
         base = phase.radians.float()
         # These are angles, not Euclidean residual coordinates. Their sine/cosine
         # observations already quotient by full turns, so no interval cap belongs
-        # in the learned layer law.
+        # in the learned layer computation.
         query = base + q_turn.float() + sequence_turn
         key = base + k_turn.float() + sequence_turn
         value = base + v_turn.float()
@@ -521,7 +521,7 @@ class JointByteArrangementDistanceReadout(nn.Module):
             raise ValueError("joint byte output bank is outside the phase residual")
         lane_distance = projective_ray_distance(output[..., None, :], self.arrangements)
         # The unsquared norm couples lanes. Squared distance here would produce
-        # additive logits and silently recover the factorized Bernoulli law.
+        # additive logits and silently recover the factorized Bernoulli distribution.
         joint_distance = cast(Tensor, torch.linalg.vector_norm(lane_distance, dim=-1))
         logits = -JOINT_BYTE_DISTANCE_LOGIT_SCALE_PER_RADIAN * joint_distance
         return DecoderLogits(logits, logits, torch.zeros_like(logits))
@@ -652,7 +652,7 @@ class PurePhaseByteLanguageModel(ByteLanguageModel):
 
     @torch.no_grad()
     def _zero_initialize_new_attention_paths(self) -> None:
-        """Start the treatment at the established first-harmonic attention law."""
+        """Start the treatment at the established first-harmonic attention computation."""
         for module in self.blocks:
             block = cast(PurePhaseBlock, module)
             atoms = block.attention.harmonic_score_atoms

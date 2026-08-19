@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import torch
+
+from phase_the_first.gf257_ntt import exact_butterfly_core, random_invertible_bank
 from phase_the_first.gf257_ntt_experiment import (
     GF257NTTConfig,
     evaluate_gf257_ntt,
     field_panel,
     train_gf257_ntt,
 )
-
-from phase_the_first.gf257_ntt import exact_butterfly_core, random_invertible_bank
 
 ROOT_A = "11" * 32
 ROOT_B = "22" * 32
@@ -76,7 +76,7 @@ def test_evaluation_localizes_first_untouched_stage() -> None:
     evaluation = evaluate_gf257_ntt(outcome, treatment)
 
     for name in ("exact_analytic", "shared_inferred", "transported_shared"):
-        assert evaluation[name]["all_laws_exact"] is True
+        assert evaluation[name]["all_exact_checks_pass"] is True
     for name in ("prefix_stagewise", "balanced_seen_stagewise"):
         stages = evaluation[name]["lengths"]["32"]["stagewise_forward"]
         assert all(stage["mismatched_values"] == 0 for stage in stages[:4])

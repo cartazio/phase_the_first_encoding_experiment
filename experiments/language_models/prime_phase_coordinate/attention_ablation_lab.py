@@ -325,7 +325,7 @@ class MicroAttention(nn.Module):
             score = torch.matmul(query_real, key_real.transpose(-2, -1)) / math.sqrt(self.config.phases_per_head)
             # Coherent value transport still needs a receiver frame.  Preserve
             # the canonical position-rotated receiver by default so real-QK can
-            # isolate the routing score law.  receiver_position=False reproduces
+            # isolate the routing score computation.  receiver_position=False reproduces
             # the earlier no-position-frame treatment.
             query = carrier + qturn
             if self.config.receiver_position:
@@ -451,7 +451,7 @@ class MicroPhaseLM(nn.Module):
 
 
 class QwenMicroLM(nn.Module):
-    """Small Qwen3-law control with configurable vocabulary."""
+    """Small Qwen3-architecture control with configurable vocabulary."""
 
     def __init__(
         self,

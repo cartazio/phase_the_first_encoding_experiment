@@ -128,15 +128,15 @@ def summarize(path: Path) -> dict[str, object]:
         raise ValueError(f"unexpected result format: {path}")
     evaluation = object_mapping(result.get("evaluation"), label="evaluation")
     training = object_mapping(result.get("training"), label="training")
-    law_checks = object_mapping(
-        result.get("executable_law_checks"), label="executable_law_checks"
+    property_checks = object_mapping(
+        result.get("executable_property_checks"), label="executable_property_checks"
     )
     return {
         "result": str(path.resolve()),
         "git_commit": result.get("git_commit"),
         "seed_provenance": result.get("seed_provenance"),
         "derived_seeds": result.get("derived_seeds"),
-        "law_checks": law_checks,
+        "property_checks": property_checks,
         "arms": {
             name: summarize_arm(name, evaluation.get(name), training)
             for name in MODEL_NAMES

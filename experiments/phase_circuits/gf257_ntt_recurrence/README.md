@@ -4,7 +4,7 @@ Author: Carter Schonwald
 
 This experiment asks a narrow mechanism question: if local observations identify
 the exact `2×2` butterfly used at radix-2 stages 0–3, which representations can
-execute the same law at unseen stages 4–7?
+execute the same learned butterfly circuit at unseen stages 4–7?
 
 Arithmetic uses canonical `int64` residues modulo 257. The multiplicative group
 has order 256 and generator 3, so every evaluated length from 2 through 256 has

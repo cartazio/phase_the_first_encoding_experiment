@@ -79,7 +79,7 @@ def root257_complete_character_byte_codebook() -> Tensor:
 def root257_shuffled_marginal_byte_codebook(
     *, seed: int = ROOT257_SHUFFLED_MARGINAL_SEED
 ) -> Tensor:
-    """Match each character lane's root marginal but destroy its group law."""
+    """Match each character lane's root marginal while destroying character composition."""
     generator = torch.Generator(device="cpu").manual_seed(seed)
     root_indices = torch.stack(
         tuple(

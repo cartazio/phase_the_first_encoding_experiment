@@ -44,7 +44,7 @@ def test_exact_factorization_matches_direct_definition(length: int) -> None:
     assert torch.equal(gf257_ntt_exact(panel), direct_ntt(panel))
 
 
-def test_exact_inverse_and_convolution_laws() -> None:
+def test_exact_inverse_and_convolution_identities() -> None:
     left = values(4, 256, seed=81)
     right = values(4, 256, seed=82)
 

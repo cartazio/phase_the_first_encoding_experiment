@@ -22,13 +22,13 @@ only determine semantic class-run boundaries.
 - [x] Retract the misplaced data-library implementation non-destructively
       (`72e3bcd` reverts `445056f`).
 - [x] Implement the neutral transducer in the phase model-design library.
-- [x] Verify the model-owned library with the existing Unicode law tests.
+- [x] Verify the model-owned library with the existing Unicode property tests.
 - [x] Keep traversal, batching, persistence, caching, and model encoding outside
       the library transform.
 
 Non-goals: no grapheme vocabulary, no corpus re-encoding, no model-specific
 phase coordinates, no mandatory generated artifact, and no inherited `k=8`
-packet law.
+packet encoding.
 
 ## 2. Retire stale CP1252 code and launch paths — COMPLETE
 
@@ -50,7 +50,7 @@ packet law.
 
 - [x] Locate and verify the current shared calculator treatment and result.
 - [x] Add an unshared-per-position memorization control.
-- [x] Match or explicitly separate train exposure, mutable state, and reuse law.
+- [x] Match or explicitly separate train exposure, mutable state, and parameter-sharing pattern.
 - [x] Train on the declared width range and evaluate unseen widths.
 - [x] Report in-range fit and out-of-range generalization separately.
 - [x] Add balanced local-exposure and transported/reused-cell controls.
@@ -73,11 +73,11 @@ packet law.
 
 - [x] Implement an exact CPU reference through length 256 before any CUDA work.
 - [x] Verify primitive-root, stage-factorization, exact inverse, and convolution
-      laws externally against direct definitions.
+      identities externally against direct definitions.
 - [x] Mirror the shared, transported, and stage-specific recurrence controls
       without importing floating-point error into the conclusion.
 - [ ] Run multiple fresh-root learned instances when learning is present.
-- [x] Keep graph-law evidence separate from item 5 hardware feasibility.
+- [x] Keep factorization-structure evidence separate from item 5 hardware feasibility.
 
 Current execution order is item 3 through Carter review, then item 4. The
 corrected item-4 instrument may be preserved in Git but must not be executed or
@@ -111,12 +111,12 @@ tuned while item 3 is active.
 
 ## 5. Minimal GF257 CUDA feasibility screen — PENDING
 
-- [ ] Inventory existing finite-field micro sources and verified laws.
+- [ ] Inventory existing finite-field micro sources and verified identities.
 - [ ] Implement or reuse GF257 shear, cubic shear, affine/cubic permutation,
       character materialization, and a fused block.
 - [ ] Compare matched wrapped FP32, paired-real/complex64, and comparable BF16
       paths.
-- [ ] Verify exact laws before benchmarking performance.
+- [ ] Verify exact identities before benchmarking performance.
 - [ ] Measure bytes moved, occupancy, launch count, achieved bandwidth, and
       end-to-end latency.
 - [ ] Kill production-kernel work unless the fused mechanism earns it.
@@ -126,7 +126,7 @@ tuned while item 3 is active.
 - [ ] Freeze corpus partitions, sampler stream, optimizer stream, parameter/state
       budget, and evaluation cadence.
 - [ ] Run baseline, identity carrier, affine carrier, keyed cubic carrier, and
-      support-matched destroyed-law control.
+      support-matched control with the group operation destroyed.
 - [ ] Measure BPB trajectory, throughput, memory, contribution RMS, character
       use, and OOD behavior.
 - [ ] Change one mechanism at a time and publish complete trajectories.
@@ -170,7 +170,7 @@ tuned while item 3 is active.
   agrees with the independent quadratic NTT at every radix-2 length through
   256; inverse, direct cyclic convolution, arbitrary-bank inverse, root order,
   identification exposure, and first-untouched-stage localization pass. This
-  is CPU graph-law work, not item-5 CUDA evidence. No 3c execution exists yet.
+  is CPU factorization-structure work, not item-5 CUDA evidence. No 3c execution exists yet.
 
 - 2026-08-15: Item 3b completed through Carter review from clean pushed commit
   `c4e1c55`. Three paired v2 replays of the motivating v1 roots and three fresh
@@ -184,7 +184,7 @@ tuned while item 3 is active.
   complex64 factorization sits near `1.9e-7`. Higher-precision training targets
   explain most paired v1-to-v2 improvement; training-loss selection separately
   protects new roots from fixed-rate Adam tail excursions. The supported claim
-  is reuse of one learned butterfly under an analytic twiddle/topology law, not
+  is reuse of one learned butterfly under an analytic twiddle/topology definition, not
   learned twiddles, topology, or a generic Fourier learner. Item 3c is next.
 
 - 2026-08-15: Item 3b v1 ran three fresh-root full instances from clean pushed
@@ -196,7 +196,7 @@ tuned while item 3 is active.
   DFT imposed a `~2.4e-5` length-256 oracle floor. Carter received the results
   and proposed repair before the plan changed. The v2 instrument now preserves
   training-loss-selected and final states/evaluations and uses a complex128
-  external DFT; 23 focused laws, Ruff, strict Pyright, CLI preflights, and v1
+  external DFT; 23 focused property tests, Ruff, strict Pyright, CLI preflights, and v1
   summarizer compatibility pass. This pre-execution entry is superseded by the
   completed v2 evidence above.
 
@@ -205,7 +205,7 @@ tuned while item 3 is active.
   experiment library owns split-root panels, training, accounting, and forward,
   inverse, Parseval, direct-convolution, and stagewise metrics. The thin runner
   writes start/checkpoint/result/source/bundle artifacts, and the independent
-  verifier recomputes checkpoint semantics. Exact laws through length 256 and
+  verifier recomputes checkpoint semantics. Exact identities through length 256 and
   the zero-gradient held-out-stage boundary pass 21 focused tests; the expanded
   calculator/Fourier verification set passes 40 tests. No learned Fourier run
   has started.
@@ -237,7 +237,7 @@ tuned while item 3 is active.
 - 2026-08-14: Ownership corrected again: tokenization is a model-design choice,
   not a corpus-data-library concern. The misplaced training-data commit was
   reverted as `72e3bcd`; the neutral transducer now lives in the phase monolib
-  and passes six focused Unicode law tests.
+  and passes six focused Unicode property tests.
 - 2026-08-14: Historical compact-support `k=8` recorded as a benchmark setting,
   not an architecture requirement.
 - 2026-08-14: Item 2 started. The model-side semantic-coordinate adapter now
@@ -281,7 +281,7 @@ tuned while item 3 is active.
   teacher class, nuisance atoms, and eight separate illegal-signature
   sentinels. Illegal atoms fail before execution. The full-width OS-CSPRNG root
   is `c2b5342bfeababa188772043970788c9e1e95e404ae2449e13746fbb7fa7ab1d`.
-  Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence law tests
+  Ruff, strict Pyright, and seven dictionary/signature/gauge/recurrence property tests
   pass. Controllers and recovery measurements have not run.
 - 2026-08-14: Item 4 common evaluation substrate added. Initial states, depths,
   and target noise use independent named SHA3-derived streams; enabling noise
@@ -289,13 +289,13 @@ tuned while item 3 is active.
   credit one declared rotated-basis alias, but penalize redundant aliases and
   illegal sentinels. Ruff, strict Pyright, and 10 focused tests pass. No
   controller result exists yet.
-- 2026-08-14: RNG execution law corrected. New executions elect fresh named
+- 2026-08-14: RNG initialization procedure corrected. New executions elect fresh named
   256-bit roots from OS CSPRNG entropy and log roots plus provenance. Training
   and initialization are separated from evaluation, diagnostics, proposals,
   and other uses. The Fourier comparison runner no longer contains a default
   root; it elects distinct training/evaluation roots on each launch and writes
   them to a durable start record before training. Historical result
-  `c022b85ecc98` remains unchanged under its actual single-root law. RNG library
+  `c022b85ecc98` remains unchanged under its actual single-root execution. RNG library
   and affected experiment gates: Ruff clean, Pyright zero, 26 tests passed.
 - 2026-08-14: Carter proposed factored Fourier transforms as recurrence tests.
   Preserve shared FFT butterflies and exact radix-2 GF257 NTT through length
@@ -322,7 +322,7 @@ tuned while item 3 is active.
   endpoint task; dense typed and MLP allocations are exactly 128 scalars. Ruff
   and strict Pyright pass; 24 focused tests pass. The alternate paired-real/view
   control and clean-commit runner remain; no recovery measurement exists yet.
-- 2026-08-14: Item 4 matched controls complete at the implementation/law-test
+- 2026-08-14: Item 4 matched controls complete at the implementation/property-test
   level. The physical typed execution is paired-real; its same-budget
   native-complex parameter view matches forward and VJP bitwise and one SGD
   update within `1e-19` absolute / `2e-16` relative tolerance. The observed
@@ -360,7 +360,7 @@ tuned while item 3 is active.
   Typed recovery remained at five of six (`F1=0.8333`)
   but its repaired evidence stayed finite and used 83 probes. The final six
   events repeatedly proposed replacements for a correct family after rejection
-  while an incorrect family survived. Add and law-test post-rejection family
+  while an incorrect family survived. Add and property-test post-rejection family
   cooldown before a third exploratory calibration; confirmation and sample
   efficiency remain pending.
 - 2026-08-14: Item 4 typed-family starvation repair implemented. A failed
@@ -379,8 +379,8 @@ tuned while item 3 is active.
   probes are candidate blocks, not 440 per-example birth VJPs, and 72 deletion
   interventions are currently omitted. No further typed tuning is admitted
   from this seed without a separately declared mechanistic hypothesis.
-- 2026-08-14: Carter rejected the five-event cooldown as scheduling
-  choreography without a model or evidence law. Calibration three used fresh
+- 2026-08-14: Carter rejected the five-event cooldown as proposal ordering
+  choreography without a model or evidence model. Calibration three used fresh
   roots rather than replaying the instances that motivated the change, so its
   three-of-six outcome is not a causal comparison with prior five-of-six runs.
   Remove the cooldown code and preserve its bundled execution. Every future

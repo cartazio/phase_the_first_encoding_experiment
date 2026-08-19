@@ -434,7 +434,7 @@ def main() -> None:
         "precision": "float32",
         "git_commit": commit,
         "source_hashes": hashes,
-        "comparison_law": {
+        "comparison_definition": {
             "shared": "one 2x8 Walsh coefficient cell reused at every bit",
             "prefix_unshared": (
                 "old independent bank with only prefix positions exposed"
@@ -505,7 +505,7 @@ def main() -> None:
                 "balanced_cloned": balanced_cloned_seconds,
             },
         },
-        "executable_law_checks": {
+        "executable_property_checks": {
             "balanced_cloned_to_shared_coefficient_max_abs": (
                 coefficient_max_abs_difference(
                     balanced_cloned.coefficients,

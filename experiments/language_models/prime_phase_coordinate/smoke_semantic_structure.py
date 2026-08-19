@@ -1,4 +1,4 @@
-"""Executable ownership laws for semantic byte runs.
+"""Executable ownership checks for semantic byte runs.
 
 Author: Carter Schonwald
 """

@@ -24,7 +24,7 @@ from phase_the_first.prime_phase_language_model import (
     PrimePhaseLanguageModel,
     PrimePhaseOutputHead,
     PrimePhaseProjectiveReadoutInitialization,
-    PrimePhaseRoot257ScaleLaw,
+    PrimePhaseRoot257ScaleParameterization,
     Root257AccumulatedPositiveCircularVoteOutputHead,
     Root257SummedCircularOutputHead,
     initialize_projective_readout_,
@@ -114,7 +114,7 @@ class PrimePhaseCheckpointTests(unittest.TestCase):
         )
         self.assertEqual(int(torch.count_nonzero(embedded[..., 259:])), 0)
 
-    def test_projective_readout_initialization_laws_are_distinct(self) -> None:
+    def test_projective_readout_initialization_distributions_are_distinct(self) -> None:
         zero = PrimePhaseOutputHead()
         initialize_projective_readout_(
             zero,
@@ -166,7 +166,9 @@ class PrimePhaseCheckpointTests(unittest.TestCase):
             phase_dtype="float32",
             byte_input=PrimePhaseByteInput.REPEATED_ROOT257,
             byte_output=PrimePhaseByteOutput.SUMMED_ROOT257_CIRCULAR_LOGITS,
-            root257_scale_law=(PrimePhaseRoot257ScaleLaw.LEARNED_RAW_INVERSE_RESIDUAL),
+            root257_scale_parameterization=(
+                PrimePhaseRoot257ScaleParameterization.LEARNED_RAW_INVERSE_RESIDUAL
+            ),
         )
         config_record = checkpoint_config_record(config)
 
@@ -201,7 +203,9 @@ class PrimePhaseCheckpointTests(unittest.TestCase):
             byte_output=(
                 PrimePhaseByteOutput.ACCUMULATED_POSITIVE_ROOT257_CIRCULAR_VOTES
             ),
-            root257_scale_law=(PrimePhaseRoot257ScaleLaw.LEARNED_UNIT_CONCENTRATION),
+            root257_scale_parameterization=(
+                PrimePhaseRoot257ScaleParameterization.LEARNED_UNIT_CONCENTRATION
+            ),
         )
         config_record = checkpoint_config_record(config)
 
@@ -218,7 +222,7 @@ class PrimePhaseCheckpointTests(unittest.TestCase):
             "accumulated_positive_root257_circular_votes",
         )
         self.assertEqual(
-            payload["config"]["root257_scale_law"],
+            payload["config"]["root257_scale_parameterization"],
             "learned_unit_concentration",
         )
 
