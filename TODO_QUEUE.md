@@ -118,6 +118,10 @@ Do not identify that projected torus map with an unprojected hypersphere map.
 - [x] Verify the public TurboQuant mechanism against the paper abstract and
       TurboVec explanation: normalize, shared random rotation, concentrated
       Beta coordinate law, then independent scalar operations.
+- [x] Isolate the historical representation-performance claim with one matched
+      Cartesian layer update. Across three fresh roots, eager native complex was
+      `2.115–2.132x` paired-real throughput; compiled native was within
+      `1.22–2.13%` below paired because Inductor did not generate complex ops.
 - [ ] Read and record the exact rotation construction and implementation from
       the paper and code before choosing a matched layer operator.
 - [ ] Run the existing code-reachability analysis and classify active versus
@@ -289,6 +293,17 @@ tuned while item 3 is active.
 - [x] Register the project in `C:\Users\carte\.agent\registry.toml`.
 
 ## Execution log
+
+- 2026-08-18: The matched Cartesian representation benchmark ran three
+  fresh-root panels on the RTX 3060 with official Torch
+  `2.15.0.dev20260818+cu132`. Both arms executed
+  `y=(x+Wx)/sqrt(2)` over `24*64*48` complex values, the same scalar-coordinate
+  MSE, activation/weight backward, and AdamW weight update. Eager native complex
+  was `2.115–2.132x` paired-real throughput. Compiled native was `1.22–2.13%`
+  slower than compiled paired real, coincident with Inductor's unsupported
+  complex-code-generation warning. Result hashes: `772f5f01ce75`,
+  `ecd42146a70d`, `a90f1ddbe75b`. The historical paired-tensor versus
+  native-polar `~2.2x` slowdown is not a native Cartesian dtype result.
 
 - 2026-08-15: Item 3c treatment specified before implementation. `GF(257)`
   uses primitive generator `3`, exact direct definitions, and an iterative

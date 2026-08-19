@@ -8,6 +8,24 @@ Read and proceed from `TODO_QUEUE.md`. It owns the ordered task list,
 per-task checklists, and execution log. This reboot record supplies operational
 context and evidence; it does not silently reorder or duplicate the queue.
 
+## 2026-08-18 — Cartesian representation timing corrected
+
+Queue item 0b now has a clean representation-only measurement. Three fresh-root
+RTX 3060 executions under official Torch `2.15.0.dev20260818+cu132` compared
+the identical 48-lane complex residual, loss, activation/weight backward, and
+AdamW update. Eager native complex was `2.115–2.132x` paired-real throughput;
+compiled native was only `1.22–2.13%` slower because Inductor reported no
+complex operator code generation. Raw result hashes are `772f5f01ce75`,
+`ecd42146a70d`, and `a90f1ddbe75b` under
+`runs/complex_cartesian_representation/`.
+
+Do not cite the old paired-tensor versus native-polar `55.5`/`25.1` smoke as a
+native Cartesian dtype penalty. Continue item 0b by reading TurboQuant's exact
+rotation construction, running code reachability, and extracting the layer
+semantics. Native complex is the Cartesian semantic reference; paired-real is
+a compiler/backend treatment whose current four-GEMM lowering wins only after
+compilation.
+
 ## 2026-08-16 — Reproducible-execution substrate active; GF257 v2 passes
 
 The working branch is `carters_intern/durable-todo-queue`, HEAD `28725251c654`,

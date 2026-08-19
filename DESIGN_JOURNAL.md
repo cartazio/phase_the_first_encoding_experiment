@@ -7,6 +7,27 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-18 21:54 NYC — Cartesian complex semantics no longer inherit the polar timing penalty
+
+The historical `55.5` versus `25.1` updates/second smoke compared an ordinary
+paired-real tensor block with an equal-total-parameter native complex-polar
+block. It did not compare two Cartesian realizations of one complex-linear
+operator. The clean Cartesian benchmark now makes the denotation identical:
+unit-direction complex activations, one dense unitary-initialized complex
+linear residual, scalar-coordinate MSE, gradients through activation and
+weight, and an AdamW weight update. Native `complex64` and explicit float32
+real/imaginary pairs are representation axes of that one operation; radius and
+angle charts are absent.
+
+Native complex is therefore the default semantic reference for Cartesian
+complex algebra, not a representation rejected by the old polar timing. A
+paired-real semantic lowering remains useful as a compiler/backend treatment:
+on the admitted official nightly, eager native complex wins strongly while
+`torch.compile` cannot generate the complex operators and erases that advantage.
+Do not introduce a project-local paired-real complex dtype merely to reproduce
+semantics PyTorch already expresses; earn it with a compiled lowering that
+beats or unlocks operations unavailable to native complex.
+
 ## 2026-08-18 20:28 NYC — Phase-native layers may quotient radial scale before rotation
 
 Phase-native does not mean that bare angles must be the storage format. For a

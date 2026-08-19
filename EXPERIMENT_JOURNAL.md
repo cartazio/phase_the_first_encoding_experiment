@@ -9,6 +9,35 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-18 21:54 NYC — Cartesian native complex reverses the historical polar slowdown
+
+Three fresh-root executions on the RTX 3060 with official Torch
+`2.15.0.dev20260818+cu132` measured the same real computation in two storage
+forms. Each update applied `y=(x+Wx)/sqrt(2)` to `24*64` normalized tokens with
+48 complex lanes, evaluated real/imaginary-coordinate MSE, differentiated the
+activation and dense unitary-initialized weight, and updated the weight with
+unfused, non-foreach AdamW. The paired arm used four real `linear` contractions;
+the native arm used one complex `linear`. Each arm/mode had 20 warmup updates
+and 30 interleaved raw timing rounds of 10 updates. Forward maximum error was at
+most `1.49e-7`, weight-gradient relative L2 error at most `1.86e-6`, and
+post-Adam weight relative L2 error at most `3.89e-8`.
+
+Eager native complex ran at `1,539–1,568` updates/second versus `722–741` for
+paired real: native throughput was `2.115–2.132` times paired in all three
+executions. Compiled native ran at `1,127–1,142` versus `1,146–1,156` for paired:
+native retained `0.979–0.988` of paired throughput, a `1.22–2.13%` deficit.
+Inductor explicitly reported that it does not generate complex operators; the
+compiled path accelerated the four-real-contraction arm and slowed the native
+arm relative to its eager execution. Result hashes are `772f5f01ce75`,
+`ecd42146a70d`, and `a90f1ddbe75b`; corresponding source/result bundles are
+`3146203b8662`, `8ec3e158f406`, and `93407bb25381`. This kills the claim that
+native Cartesian complex itself caused the historical roughly `2.2x` slowdown.
+It does not compare a future fused or three-real-GEMM paired lowering. A
+post-run generated-wrapper inspection found no graph break: native forward and
+backward retained respectively one and two direct complex
+`torch.ops.aten.mm.default` calls, whereas paired forward used four real
+`extern_kernels.mm` calls and Triton-fused surrounding pointwise work.
+
 ## 2026-08-16 — GF257 v2 exact replay proves the evidence vertical slice
 
 One fresh-root GF257 v2 execution and one explicitly linked same-input replay

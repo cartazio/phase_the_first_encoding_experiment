@@ -7,6 +7,28 @@ consequence and an executable discharge condition. This is not a general TODO
 list: speculative designs belong in `POSITIVE_IDEAS.md`, accepted design decisions in
 `DESIGN_JOURNAL.md`, and measurements in `EXPERIMENT_JOURNAL.md`.
 
+## 2026-08-18 — Inductor does not code-generate the admitted native complex layer
+
+The Cartesian representation benchmark found native complex eager execution
+`2.115–2.132x` as fast as an explicit four-real-linear lowering, but the
+admitted official nightly emitted an unsupported-complex-code-generation
+warning under `torch.compile`. Compilation raised paired-real throughput from
+`722–741` to `1,146–1,156` updates/second while native complex fell from
+`1,539–1,568` to `1,127–1,142`, leaving native `1.22–2.13%` slower. The model
+architecture should not absorb this compiler boundary as its mathematical
+semantics. Generated-wrapper inspection confirms partial compilation rather
+than a graph break: complex forward/backward matrix products remain direct ATen
+calls inside the wrapper, while paired-real surrounding arithmetic is emitted
+as fused Triton code around real external GEMMs.
+
+Discharge this debt by testing a library-owned paired-real complex lowering at
+the actual direction-layer boundary, then inspect generated kernels and memory
+traffic. Promote the lowering only if it preserves forward, activation/weight
+gradients, and optimizer updates within the declared float32 tolerance and
+beats the native compiled path. The first implementation uses four real GEMMs;
+a fused kernel or a separately admitted three-real-GEMM formula is future work,
+not an inferred result.
+
 ## 2026-08-16 — Completion coherence is not a first-class result
 
 The project target is decent held-out BPB together with highly coherent
