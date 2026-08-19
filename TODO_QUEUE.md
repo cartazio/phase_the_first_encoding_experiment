@@ -31,6 +31,48 @@ and removed exactly 894 numbered intermediates totaling 206,047,811,288 bytes
 `5a9fa22a06b8` records the reconciled result. No directories, standalone
 checkpoints, Git objects, experiments, or processes were removed or changed.
 
+## 0a. Reproducible execution substrate — ACTIVE
+
+Carter reprioritized this applied-mathematics/CS instrument work ahead of new
+executions on 2026-08-16. Reproducibility is the result-admission boundary;
+software architecture is useful only insofar as it makes the science faster and
+more trustworthy. Historical APIs and checkpoint layouts need no compatibility.
+
+- [ ] Capture the executing checkout's current Git commit, ref state, staged,
+      unstaged, and untracked state in every versioned run/checkpoint header.
+- [ ] Bind each execution to an explicit content-hashed causal source closure.
+- [ ] Distinguish verification-only evidence snapshots from continuation
+      checkpoints in the format type.
+- [x] Make the local custom-Torch workflow hash-gated and non-building when the
+      admitted wheel/environment already matches.
+- [ ] Make repository verification non-mutating and cover active code, tests,
+      launchers, and scripts.
+- [ ] Demonstrate same-input replay with an exact witness or a declared
+      numerical equivalence rule before admitting a new result.
+
+Dirty execution is admissible only when the complete relevant source closure,
+including untracked causal files, is preserved and hashed. A dirty-state digest
+alone is not reconstructive evidence. Item 3 remains scientifically current but
+receives no new execution until this minimum substrate passes its witnesses.
+
+2026-08-16 implementation state: the forward-only stdlib evidence package now
+captures full local `HEAD`, branch/detached state, exact NUL-delimited status
+including untracked paths, tracked binary-patch digest, explicit source closure,
+runtime/invocation identity, and checkpoint-publication Git/source identity. Its
+format type separates `evidence_snapshot` from `resume_checkpoint`. Ruff,
+formatter, strict Pyright, four temp-repository tests, and a dirty-current-tree
+capture smoke pass. The checklist remains open until a real runner writes and
+replays these headers.
+
+The custom-Torch verifier now has an `--admitted-local` path that performs no
+UV synchronization, build, installation, Torch import, or CUDA initialization.
+It binds the manifest, `pyproject.toml`, `uv.lock`, local wheel SHA-256/SHA3 and
+ZIP contents, installed `direct_url.json`, embedded Torch commit/version/CUDA,
+Triton version, and every installed file covered by the admitted wheel's
+`RECORD`. The 2026-08-16 witness passed for all 12,404 hashed entries
+(1,992,988,398 installed bytes); two synthetic disagreement/drift tests pass.
+The UV source checkout cache is not an admission dependency.
+
 ## 1. Grapheme classification with byte emission — COMPLETE
 
 Goal: UTF-8 corpus bytes remain the exact payload. Extended grapheme clusters
@@ -66,7 +108,7 @@ packet encoding.
 - [x] Preserve historical manifests/results verbatim unless explicitly migrated.
 - [x] Run focused tests, full verification, and missing-path launch preflights.
 
-## 3. Recurrence and factorization tests — ACTIVE
+## 3. Recurrence and factorization tests — PENDING REPRODUCIBILITY GATE
 
 ### 3a. Shared-versus-unshared latent-carry calculator
 
