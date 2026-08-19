@@ -169,6 +169,11 @@ class LogComplexState:
             first * self.direction + second * other.direction, safe_maximum
         )
 
+    def scale(self, gain: float) -> LogComplexState:
+        if not math.isfinite(gain) or gain <= 0:
+            raise ValueError("log-complex scale gain must be finite and positive")
+        return LogComplexState(self.direction, self.log_scale + math.log(gain))
+
     def unit_boundary(self) -> LogComplexState:
         torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
             torch.all(torch.isfinite(self.log_scale)),
@@ -335,16 +340,18 @@ class MatchedComplexBlock(nn.Module):
         return gated.linear(self.ff_out), gate
 
     def forward(
-        self, state: LogComplexState, mode: ScaleMode
+        self, state: LogComplexState, mode: ScaleMode, residual_gain: float
     ) -> tuple[LogComplexState, dict[str, Tensor]]:
         layer_input = self._boundary(state, mode)
         rotated = F.linear(layer_input.direction, self.rotation)
         state = LogComplexState(rotated, layer_input.log_scale)
         attention_update, attention = self._attention(state)
-        state = self._boundary(state.add(attention_update), mode)
+        state = self._boundary(state.add(attention_update.scale(residual_gain)), mode)
         post_attention = state
         feed_forward_update, gate = self._feed_forward(state)
-        state = self._boundary(state.add(feed_forward_update), mode)
+        state = self._boundary(
+            state.add(feed_forward_update.scale(residual_gain)), mode
+        )
         post_mlp = state
         telemetry = {
             "input_log_scale": layer_input.log_scale.detach(),
@@ -372,15 +379,19 @@ class MatchedComplexModel(nn.Module):
         heads: int,
         hidden_width: int,
         depth: int = 1,
+        residual_gain: float = 1.0,
         mode: ScaleMode,
         seed: int,
     ) -> None:
         super().__init__()
         if depth < 1:
             raise ValueError("depth must be positive")
+        if not math.isfinite(residual_gain) or residual_gain <= 0:
+            raise ValueError("residual gain must be finite and positive")
         self.vocab = vocab
         self.width = width
         self.depth = depth
+        self.residual_gain = residual_gain
         self.mode = mode
         self.embedding = nn.Parameter(
             torch.randn(
@@ -421,7 +432,7 @@ class MatchedComplexModel(nn.Module):
         all_telemetry: dict[str, Tensor] = {}
         for layer, block_module in enumerate(self.blocks):
             block = cast(MatchedComplexBlock, block_module)
-            state, telemetry = block(state, self.mode)
+            state, telemetry = block(state, self.mode, self.residual_gain)
             for name, value in telemetry.items():
                 all_telemetry[f"layer_{layer}_{name}"] = value
         materialized = state.materialize()
@@ -446,6 +457,7 @@ class RunConfig:
     heads: int = 4
     hidden_width: int = 64
     depth: int = 1
+    residual_gain: float = 1.0
     learning_rate: float = 3e-3
 
 
@@ -500,6 +512,7 @@ def train_arm(
         heads=config.heads,
         hidden_width=config.hidden_width,
         depth=config.depth,
+        residual_gain=config.residual_gain,
         mode=mode,
         seed=initialization_seed,
     ).to(device)
@@ -590,7 +603,7 @@ def _write_start_record(
     device: torch.device,
 ) -> tuple[Path, str]:
     payload = {
-        "schema": "log_scaled_complex_training_start.v3",
+        "schema": "log_scaled_complex_training_start.v4",
         "author": "Carter Schonwald",
         "git_commit": commit,
         "git_status_before": status,
@@ -613,7 +626,7 @@ def _write_start_record(
     timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = (
-        out_dir / f"log_scaled_complex_training_start_v3_{timestamp}_{digest[:12]}.json"
+        out_dir / f"log_scaled_complex_training_start_v4_{timestamp}_{digest[:12]}.json"
     )
     path.write_bytes(encoded)
     return path, digest
@@ -646,6 +659,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
         heads=config.heads,
         hidden_width=config.hidden_width,
         depth=config.depth,
+        residual_gain=config.residual_gain,
         mode="unit",
         seed=initialization_seed,
     )
@@ -659,7 +673,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
         ),
     ]
     payload = {
-        "schema": "log_scaled_complex_training.v3",
+        "schema": "log_scaled_complex_training.v4",
         "author": "Carter Schonwald",
         "git_commit": commit,
         "git_status_before": status,
@@ -686,7 +700,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
     digest = hashlib.sha3_256(encoded).hexdigest()[:12]
     timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"log_scaled_complex_training_result_v3_{timestamp}_{digest}.json"
+    path = out_dir / f"log_scaled_complex_training_result_v4_{timestamp}_{digest}.json"
     path.write_bytes(encoded)
     if _git_output(["status", "--porcelain"], root):
         raise RuntimeError("experiment checkout became dirty")
@@ -700,6 +714,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--updates", type=int, default=64)
     parser.add_argument("--depth", type=int, default=1)
+    parser.add_argument("--residual-gain", type=float, default=1.0)
     parser.add_argument("--initialization-root")
     parser.add_argument("--training-batches-root")
     return parser.parse_args()
@@ -720,7 +735,11 @@ def main() -> None:
             provenance="explicit replay roots supplied on command line",
         )
     )
-    config = RunConfig(updates=cast(int, args.updates), depth=cast(int, args.depth))
+    config = RunConfig(
+        updates=cast(int, args.updates),
+        depth=cast(int, args.depth),
+        residual_gain=cast(float, args.residual_gain),
+    )
     print(run(config, cast(Path, args.out), roots))
 
 

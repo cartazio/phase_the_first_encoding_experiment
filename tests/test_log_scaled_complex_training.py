@@ -94,6 +94,44 @@ def test_log_scaled_operations_match_cartesian_over_safe_dynamic_range() -> None
         rtol=2e-5,
         atol=1e-13,
     )
+    torch.testing.assert_close(
+        state.scale(0.25).materialize(),
+        cartesian * 0.25,
+        rtol=2e-5,
+        atol=1e-13,
+    )
+    zero = LogComplexState.zero_like(cartesian)
+    assert torch.isneginf(zero.scale(0.25).log_scale).all()
+
+
+def test_residual_gain_changes_math_without_changing_parameters() -> None:
+    unscaled = MatchedComplexModel(
+        vocab=11,
+        width=8,
+        heads=2,
+        hidden_width=16,
+        depth=2,
+        mode="log_scaled",
+        seed=17,
+        residual_gain=1.0,
+    )
+    scaled = MatchedComplexModel(
+        vocab=11,
+        width=8,
+        heads=2,
+        hidden_width=16,
+        depth=2,
+        mode="log_scaled",
+        seed=17,
+        residual_gain=0.5,
+    )
+    for name, value in unscaled.state_dict().items():
+        torch.testing.assert_close(value, scaled.state_dict()[name], rtol=0.0, atol=0.0)
+
+    tokens = torch.arange(12).remainder(11).reshape(2, 6)
+    unscaled_logits = unscaled(tokens)
+    scaled_logits = scaled(tokens)
+    assert not torch.allclose(unscaled_logits, scaled_logits)
 
 
 def test_model_records_each_scale_boundary_and_invalid_count() -> None:
