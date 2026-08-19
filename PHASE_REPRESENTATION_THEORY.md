@@ -10,9 +10,19 @@ no timestamp or draft number.
 
 ## Thesis
 
-A phase-first transformer may do more than preserve exact token identity or
+The project objective is to understand how an LLM-type model can carry and use
+more information per declared unit of model resource. A phase-first transformer
+is one candidate route: it may do more than preserve exact token identity or
 route information through angular lanes. A vector of phases can support learned
 actions of the transformation algebras that underlie symbolic calculation.
+
+“Information density” is not a free-standing capacity claim. Each experiment
+must state the behavior through which usable information is observed and the
+fixed denominator—parameters, stored bytes, activation state, memory traffic,
+or compute—including decoding and routing costs. The primary applied behavior
+is decent held-out bits per byte together with highly coherent completions;
+exact mechanism probes explain how a candidate may achieve it. Exact code-space
+cardinality without held-out use does not establish increased density.
 
 The strongest version of the hypothesis is:
 

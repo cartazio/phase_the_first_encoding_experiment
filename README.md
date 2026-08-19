@@ -12,6 +12,22 @@
 > A reproducible mechanism that fails unconditionally can be retired directly;
 > it does not need ceremonial controls or an ablation campaign.
 
+## Project objective
+
+This repository studies how to increase the **usable information density of an
+LLM-type model**. Phase-valued state, compact operators, structured recurrence,
+group actions, typed composition, and richer carriers are candidate mechanisms,
+not the objective themselves.
+
+An information-density claim must name its numerator and denominator. The
+primary behavioral target is decent held-out bits per byte together with highly
+coherent completions; either one without the other is insufficient. Exact
+reconstruction and compositional probes diagnose candidate mechanisms, while
+representational cardinality alone does not count. The denominator may be
+parameters, parameter bytes, activation/state bytes, memory traffic, or compute,
+but it must remain fixed across the comparison and include any decoder, routing,
+or transfer cost that the treatment requires.
+
 After context compaction, start with [`handoffs/CURRENT.md`](handoffs/CURRENT.md).
 It is an operational recovery note; source, Git objects, logs, and checkpoints
 remain the evidence.

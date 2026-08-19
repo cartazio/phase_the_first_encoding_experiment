@@ -7,6 +7,28 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-16 — Usable information density is the project objective
+
+The project asks how an LLM-type model can carry and use more information per
+declared unit of resource. Phase state, compact operators, structured routing,
+and algebraic recurrence are candidate mechanisms rather than ends. Every
+density claim must fix an empirical numerator and a denominator such as
+parameters, stored bytes, activation/state bytes, memory traffic, or compute;
+decoder, routing, and representation-transfer costs remain inside the budget.
+The primary behavioral numerator is decent held-out bits per byte together with
+high completion coherence. Raw code-space cardinality without held-out use is
+not an information-density result; exact reconstructive and compositional tests
+are mechanism evidence in service of the applied target.
+
+## 2026-08-16 — Repository conformance has no grandfathered red state
+
+The current Python tree must pass one direct Ruff lint/format and strict Pyright
+gate; pre-standard files do not receive hash-pinned formatting exemptions.
+Repository verification runs the complete test suite with bytecode, pytest
+cache, and temporary outputs redirected to scratch, and fails if an exact Git
+status/patch witness differs afterward. The gate protects scientific work from
+workflow friction; it is not a compatibility layer or an archival policy.
+
 ## 2026-08-16 — Evidence publication is a typed, replayable boundary
 
 New evidence-producing entrypoints must capture their own current local Git

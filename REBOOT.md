@@ -26,9 +26,15 @@ their execution identities remain distinct. Evidence lives under
 `runs/gf257_ntt_recurrence/v2_reproducibility_witness` and
 `runs/gf257_ntt_recurrence/v2_reproducibility_replay`.
 
-Next: make repository verification non-mutating, then classify active versus
-historical entrypoints and port or fail-close them. Do not launch an unmigrated
-runner. The remaining scientific queue stays ordered by `TODO_QUEUE.md`.
+Repository verification is now strict and non-mutating across `src/`,
+`experiments/`, `tests/`, and `scripts/`. Ruff lint/format, strict Pyright, and
+all 219 tests passed in 41.98 seconds; before/after Git status and tracked-patch
+digests were identical. The 54 formatter failures were fixed globally rather
+than grandfathered behind a baseline.
+
+Next: classify active versus historical entrypoints and port or fail-close
+them. Do not launch an unmigrated runner. The remaining scientific queue stays
+ordered by `TODO_QUEUE.md`.
 
 ## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
 

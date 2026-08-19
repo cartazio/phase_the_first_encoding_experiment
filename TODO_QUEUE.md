@@ -47,7 +47,7 @@ more trustworthy. Historical APIs and checkpoint layouts need no compatibility.
       `resume_checkpoint` type distinction; GF257 v2 uses the former.
 - [x] Make the local custom-Torch workflow hash-gated and non-building when the
       admitted wheel/environment already matches.
-- [ ] Make repository verification non-mutating and cover active code, tests,
+- [x] Make repository verification non-mutating and cover active code, tests,
       launchers, and scripts.
 - [x] Demonstrate same-input replay with an exact witness or a declared
       numerical equivalence rule before admitting a new result.
@@ -83,6 +83,15 @@ toolchain, and regeneration verification. Regeneration imports the reconstructed
 bundle source rather than today's checkout. The replay's parent is the complete
 original digest and its exact scientific identity is `29c6ab501cb0`; timings and
 execution identities are intentionally outside that identity.
+
+Repository verification is now one strict, non-grandfathered gate over `src/`,
+`experiments/`, `tests/`, and `scripts/`: Ruff lint, Ruff formatting, strict
+Pyright, and the complete pytest suite. The 2026-08-16 witness passed all four
+lanes with 219 tests in 41.98 seconds. A full Git witness taken before and after
+the run had unchanged status digest `d1bacee4ad5b` and tracked-patch digest
+`70df400298c4`; tests use external scratch/bytecode paths and do not mutate the
+checkout. All 54 previously unformatted Python files were formatted rather than
+encoded as permanent exceptions.
 
 ## 1. Grapheme classification with byte emission — COMPLETE
 
@@ -204,6 +213,10 @@ tuned while item 3 is active.
       support-matched control with the group operation destroyed.
 - [ ] Measure BPB trajectory, throughput, memory, contribution RMS, character
       use, and OOD behavior.
+- [ ] Preserve exact prompt bytes, sampling configuration/root, and raw
+      completions; judge completion coherence alongside held-out BPB.
+- [ ] State the density denominator and include decoder, routing, and
+      representation-transfer costs in its resource budget.
 - [ ] Change one mechanism at a time and publish complete trajectories.
 - [ ] Promote only if the exact carrier earns its memory and compute.
 
