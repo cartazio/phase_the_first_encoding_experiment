@@ -1,0 +1,3155 @@
+{
+  "author": "Carter Schonwald",
+  "derived_seeds": {
+    "balanced_initialization": 4456142930789271509,
+    "evaluation_left_panels": {
+      "128": 5377960583106540978,
+      "16": 1450343659657804359,
+      "2": 7575536074157432851,
+      "256": 6788128161055252718,
+      "32": 7367524617330088556,
+      "4": 1517427470790568212,
+      "64": 5242270290724807503,
+      "8": 2923097408867336171
+    },
+    "evaluation_right_panels": {
+      "128": 6924123880506112306,
+      "16": 4928901120849894458,
+      "2": 1118321662038832243,
+      "256": 8776348627572811206,
+      "32": 4972044497131449254,
+      "4": 1274673158224377908,
+      "64": 7841394065387480229,
+      "8": 9059974738260379839
+    },
+    "prefix_initialization": 6972840064501825578,
+    "training_panels": {
+      "16": 6054722980423616219,
+      "2": 5483883393581662332,
+      "4": 4542328645362237190,
+      "8": 4606119504778712023
+    }
+  },
+  "evaluation": {
+    "balanced_seen_stagewise": {
+      "all_laws_exact": false,
+      "coefficients": {
+        "coefficients_by_stage": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              190,
+              176
+            ],
+            [
+              232,
+              215
+            ]
+          ],
+          [
+            [
+              45,
+              153
+            ],
+            [
+              75,
+              203
+            ]
+          ],
+          [
+            [
+              37,
+              244
+            ],
+            [
+              43,
+              173
+            ]
+          ],
+          [
+            [
+              64,
+              92
+            ],
+            [
+              34,
+              41
+            ]
+          ]
+        ],
+        "exact_core_by_stage": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "lengths": {
+        "128": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1020,
+            "total_values": 1024
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1018,
+            "total_values": 1024
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1018,
+            "total_values": 1024
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1016,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1020,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1018,
+              "total_values": 1024
+            }
+          ]
+        },
+        "16": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            }
+          ]
+        },
+        "2": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 16
+            }
+          ]
+        },
+        "256": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2043,
+            "total_values": 2048
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2037,
+            "total_values": 2048
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2039,
+            "total_values": 2048
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2044,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2039,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2042,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2037,
+              "total_values": 2048
+            }
+          ]
+        },
+        "32": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 254,
+            "total_values": 256
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 256,
+            "total_values": 256
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 254,
+            "total_values": 256
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 256,
+              "total_values": 256
+            }
+          ]
+        },
+        "4": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            }
+          ]
+        },
+        "64": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 510,
+            "total_values": 512
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 507,
+            "total_values": 512
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 511,
+            "total_values": 512
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 511,
+              "total_values": 512
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 507,
+              "total_values": 512
+            }
+          ]
+        },
+        "8": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            }
+          ]
+        }
+      },
+      "local_observations_by_stage": [
+        784,
+        784,
+        784,
+        784,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "exact_analytic": {
+      "all_laws_exact": true,
+      "coefficients": {
+        "coefficients_by_stage": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ]
+        ],
+        "exact_core_by_stage": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "lengths": {
+        "128": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            }
+          ]
+        },
+        "16": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            }
+          ]
+        },
+        "2": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 16
+            }
+          ]
+        },
+        "256": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            }
+          ]
+        },
+        "32": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            }
+          ]
+        },
+        "4": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            }
+          ]
+        },
+        "64": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            }
+          ]
+        },
+        "8": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            }
+          ]
+        }
+      },
+      "local_observations_by_stage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "prefix_stagewise": {
+      "all_laws_exact": false,
+      "coefficients": {
+        "coefficients_by_stage": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              23,
+              219
+            ],
+            [
+              80,
+              19
+            ]
+          ],
+          [
+            [
+              134,
+              63
+            ],
+            [
+              3,
+              147
+            ]
+          ],
+          [
+            [
+              219,
+              6
+            ],
+            [
+              52,
+              171
+            ]
+          ],
+          [
+            [
+              183,
+              152
+            ],
+            [
+              148,
+              34
+            ]
+          ]
+        ],
+        "exact_core_by_stage": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "lengths": {
+        "128": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1022,
+            "total_values": 1024
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1020,
+            "total_values": 1024
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 1021,
+            "total_values": 1024
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1023,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1019,
+              "total_values": 1024
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 1020,
+              "total_values": 1024
+            }
+          ]
+        },
+        "16": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            }
+          ]
+        },
+        "2": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 16
+            }
+          ]
+        },
+        "256": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2040,
+            "total_values": 2048
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2045,
+            "total_values": 2048
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 2039,
+            "total_values": 2048
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2043,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2030,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2044,
+              "total_values": 2048
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 2045,
+              "total_values": 2048
+            }
+          ]
+        },
+        "32": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 256,
+            "total_values": 256
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 256,
+            "total_values": 256
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 254,
+            "total_values": 256
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 256,
+              "total_values": 256
+            }
+          ]
+        },
+        "4": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            }
+          ]
+        },
+        "64": {
+          "all_laws_exact": false,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "convolution": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 509,
+            "total_values": 512
+          },
+          "forward_vs_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 509,
+            "total_values": 512
+          },
+          "inverse_of_direct": {
+            "all_exact": false,
+            "examples_with_any_mismatch": 8,
+            "mismatched_values": 510,
+            "total_values": 512
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 509,
+              "total_values": 512
+            },
+            {
+              "all_exact": false,
+              "examples_with_any_mismatch": 8,
+              "mismatched_values": 509,
+              "total_values": 512
+            }
+          ]
+        },
+        "8": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            }
+          ]
+        }
+      },
+      "local_observations_by_stage": [
+        240,
+        224,
+        192,
+        128,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "shared_inferred": {
+      "all_laws_exact": true,
+      "coefficients": {
+        "coefficients_by_stage": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ]
+        ],
+        "exact_core_by_stage": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "lengths": {
+        "128": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            }
+          ]
+        },
+        "16": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            }
+          ]
+        },
+        "2": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 16
+            }
+          ]
+        },
+        "256": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            }
+          ]
+        },
+        "32": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            }
+          ]
+        },
+        "4": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            }
+          ]
+        },
+        "64": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            }
+          ]
+        },
+        "8": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            }
+          ]
+        }
+      },
+      "local_observations_by_stage": [
+        784
+      ]
+    },
+    "transported_shared": {
+      "all_laws_exact": true,
+      "coefficients": {
+        "coefficients_by_stage": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ],
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              256
+            ]
+          ]
+        ],
+        "exact_core_by_stage": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "lengths": {
+        "128": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 1024
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 1024
+            }
+          ]
+        },
+        "16": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 128
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 128
+            }
+          ]
+        },
+        "2": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 16
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 16
+            }
+          ]
+        },
+        "256": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 2048
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 2048
+            }
+          ]
+        },
+        "32": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 256
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 256
+            }
+          ]
+        },
+        "4": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 32
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 32
+            }
+          ]
+        },
+        "64": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 512
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 512
+            }
+          ]
+        },
+        "8": {
+          "all_laws_exact": true,
+          "analytic_factorization_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "convolution": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "forward_vs_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "inverse_of_direct": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "roundtrip": {
+            "all_exact": true,
+            "examples_with_any_mismatch": 0,
+            "mismatched_values": 0,
+            "total_values": 64
+          },
+          "stagewise_forward": [
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            },
+            {
+              "all_exact": true,
+              "examples_with_any_mismatch": 0,
+              "mismatched_values": 0,
+              "total_values": 64
+            }
+          ]
+        }
+      },
+      "local_observations_by_stage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "evaluation_wall_seconds": 0.29776340001262724,
+  "experiment_config": {
+    "balanced_initialization_root_seed_hex": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+    "evaluation_examples_per_length": 8,
+    "evaluation_lengths": [
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128,
+      256
+    ],
+    "evaluation_root_seed_hex": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+    "prefix_initialization_root_seed_hex": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+    "training_examples_per_length": 16,
+    "training_lengths": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "training_root_seed_hex": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+  },
+  "format": "gf257_ntt_recurrence_result.v1",
+  "git_commit": "315363c7e2ef405c93d3e7bd0abd200869041637",
+  "seed_provenance": "Python secrets.token_hex(32), backed by the OS CSPRNG",
+  "seed_roots": {
+    "balanced_initialization": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+    "evaluation_panels": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+    "prefix_initialization": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+    "training_panels": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+  },
+  "source_hashes": {
+    "experiments/phase_circuits/gf257_ntt_recurrence/README.md": "0d09e0cf45891151c8e7ad683970bea91cf10e6d8ebabfb19d1da388b856e801",
+    "experiments/phase_circuits/gf257_ntt_recurrence/run.py": "185ac725d51916dec0c86e1a5b893c2b296dfc6b7b0a8c5317341eedef76493a",
+    "experiments/phase_circuits/gf257_ntt_recurrence/run_panel.py": "7b263c2b1c15f65e280a63bef8953e7f9992e9e2b2db01ccfee8be690062bb56",
+    "experiments/phase_circuits/gf257_ntt_recurrence/summarize_panel.py": "3ccb3116c5abe665b316eea2d499ba39401a6dc7d09be9bd13c4ffeaf6611402",
+    "experiments/phase_circuits/gf257_ntt_recurrence/verify.py": "bc59bc6794ef76121d3ad0eb931ce5ee6565103c20cd4f118f1b6a7462cedc26",
+    "src/phase_the_first/gf257_ntt.py": "40b65ef02d1108eee7adc54ee70c54ca19991309328ea036a97cef90314d7043",
+    "src/phase_the_first/gf257_ntt_experiment.py": "da53396c549d185e2724426b85374af60a30ba8fce8cc5b8b64893e2b9b29920",
+    "src/phase_the_first/randomness.py": "0627e0054889c5e08f1a4baa214ad74d27a35366218a1809d4a37e0260824117",
+    "tests/test_gf257_ntt.py": "72f48c155a06ee9057266a9303212b69f933b5a2c3e79005ce404c4a2e72f663",
+    "tests/test_gf257_ntt_experiment.py": "c4dac7a9fdb8d6d31f0c72fd12de103b72fc5b87fa444b62bf50393435d7a658"
+  },
+  "start_record": {
+    "filename": "gf257_ntt_recurrence_start_v1_20260819T024603NYC_c389f709f92f.json",
+    "sha3_256": "c389f709f92fcc71ad478cda183a23b1216ebc4f330ddc80570a5844082fb33a"
+  },
+  "status": "complete",
+  "training": {
+    "exact_identification_wall_seconds": 0.0038736999267712235,
+    "observation_counts": {
+      "balanced_seen_stagewise": [
+        784,
+        784,
+        784,
+        784,
+        0,
+        0,
+        0,
+        0
+      ],
+      "prefix_stagewise": [
+        240,
+        224,
+        192,
+        128,
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_inferred": [
+        784
+      ],
+      "transported_shared": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "treatment": {
+    "field": "GF(257) canonical int64 residues",
+    "held_out_physical_stages": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "identification": "exact finite-field linear solve",
+    "learned_object": "exact 2x2 local butterfly law",
+    "primitive_generator": 3,
+    "twiddles_and_topology": "analytic radix-2 schedule"
+  }
+}

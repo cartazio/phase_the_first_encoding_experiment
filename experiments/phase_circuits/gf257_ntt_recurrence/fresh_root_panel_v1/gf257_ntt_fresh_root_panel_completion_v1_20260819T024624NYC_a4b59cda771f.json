@@ -1,0 +1,66 @@
+{
+  "author": "Carter Schonwald",
+  "cells": [
+    {
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024603NYC_220b39a4e8c2.zip",
+      "replicate": 0,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024603NYC_55061d041d96.json",
+      "seed_roots": {
+        "balanced_initialization": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+        "evaluation_panels": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+        "prefix_initialization": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+        "training_panels": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+      },
+      "verifier_report": {
+        "bundle_members": 12,
+        "bundle_sha3_256": "220b39a4e8c2aeb98a406075f98a4cf941e9fcc0925df70812e82d29f3255809",
+        "regenerated_evaluation": "exact match",
+        "result_sha3_256": "55061d041d9632ee8944f72b32e07904328c01356ffc7ab64ccd4ec1bff96191",
+        "start_result_identity": "passed",
+        "status": "verified"
+      }
+    },
+    {
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024611NYC_bfd292b1637b.zip",
+      "replicate": 1,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024611NYC_717c6fdb0e6f.json",
+      "seed_roots": {
+        "balanced_initialization": "9098bbb1456a95046ca2e039dcc834ddc706ca06bf07c86fc9dd2a80a2c18251",
+        "evaluation_panels": "a733b42f28bf63a32c9fce9f1c8072030848dfb9233e5ec41b774be945edd6da",
+        "prefix_initialization": "9f47bb23ffe1868133c37c929ca42c8706c4a6b7f21e16084de01beefacd6913",
+        "training_panels": "74702e0c2c7f8cb9a4ed03d1b040259ab3f7b938fcd2acdcd00c46a7d9650d88"
+      },
+      "verifier_report": {
+        "bundle_members": 12,
+        "bundle_sha3_256": "bfd292b1637bdf632ea21aa6e1e2cfe9c18db0554135c176afb0fff1506dcadf",
+        "regenerated_evaluation": "exact match",
+        "result_sha3_256": "717c6fdb0e6fbce541a7e8d6edfcf666b512c7f1b83fe70ab70f1e5fc8ba8ca9",
+        "start_result_identity": "passed",
+        "status": "verified"
+      }
+    },
+    {
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024619NYC_cbc02cac6a9a.zip",
+      "replicate": 2,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024619NYC_353214df6e1f.json",
+      "seed_roots": {
+        "balanced_initialization": "f768696e4b39f982dcf4244f1ac0253aad8551ad99d02b7ce56a62bc89ac794e",
+        "evaluation_panels": "36f3b82ca0af0b79947e9600ced164746625b911f4a2f86c9853ffb19a3b3268",
+        "prefix_initialization": "ffe9d8f720a2302d11b30b538688a57fcc68746bd3da5f13a704282aa7a0b319",
+        "training_panels": "5361c54be78c9a79dafb810b66495801cfddfb78b8cd49581f9e7894e726a632"
+      },
+      "verifier_report": {
+        "bundle_members": 12,
+        "bundle_sha3_256": "cbc02cac6a9acd1dcf969192dc6d40911a8678453d436bebd6c6565cdf75f3ea",
+        "regenerated_evaluation": "exact match",
+        "result_sha3_256": "353214df6e1f6145d37887084be27a5cc8c2451f0f5a98e43ffbbe1ce80445b8",
+        "start_result_identity": "passed",
+        "status": "verified"
+      }
+    }
+  ],
+  "distinct_root_count": 12,
+  "git_commit": "315363c7e2ef405c93d3e7bd0abd200869041637",
+  "panel_start": "gf257_ntt_fresh_root_panel_start_v1_20260819T024600NYC_63660cb283a4.json",
+  "schema": "gf257_ntt_fresh_root_panel_completion.v1"
+}

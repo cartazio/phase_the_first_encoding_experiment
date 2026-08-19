@@ -9,6 +9,26 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-19 — Exact GF257 recurrence survives every fresh root
+
+From frozen commit `315363c`, three full fresh-root exact-system-identification
+cells independently recovered the GF257 butterfly. Analytic, shared-inferred,
+and transported-shared arms satisfied every forward, inverse, round-trip,
+convolution, and stagewise law through length 256 in all three cells. Both
+stage-specific controls were exact through trained length 16, then first
+differed from the NTT at length 32 and untouched physical stage 4 in all three;
+their model-specific round trips remained exact. This separates correct NTT law
+from mere invertibility.
+
+The verifier regenerated every cell from its recorded roots, checked each
+12-member source/start/result bundle, and proved start/result/source identity.
+The panel-level verifier checked 12 distinct named roots, 24 distinct untouched
+random-core signatures, fixed treatment identity, and the exact causal boundary
+above. Result prefixes are `55061d041d96`, `717c6fdb0e6f`, and
+`353214df6e1f`; summary prefix is `4f6c8e2ed987`. This is exact CPU graph-law
+evidence, not optimizer, compact-storage, CUDA, throughput, or bank-orbit
+evidence.
+
 ## 2026-08-19 — Live hierarchy favors unit transport, heterogeneously
 
 From frozen commit `28737e5`, the live hierarchical `CausalByteTransformer`

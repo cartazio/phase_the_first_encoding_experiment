@@ -1,0 +1,1691 @@
+{
+  "aggregate": {
+    "distinct_heldout_random_core_signatures": 24,
+    "distinct_named_roots": 12,
+    "heldout_random_core_count": 24,
+    "mean_evaluation_wall_seconds": 0.29835579998325557,
+    "mean_exact_identification_wall_seconds": 0.0039527999858061475,
+    "negative_controls_localized_cells": 3,
+    "primary_law_exact_cells": 3,
+    "replicates": 3
+  },
+  "author": "Carter Schonwald",
+  "cells": [
+    {
+      "arms": {
+        "balanced_seen_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                190,
+                176
+              ],
+              [
+                232,
+                215
+              ]
+            ],
+            [
+              [
+                45,
+                153
+              ],
+              [
+                75,
+                203
+              ]
+            ],
+            [
+              [
+                37,
+                244
+              ],
+              [
+                43,
+                173
+              ]
+            ],
+            [
+              [
+                64,
+                92
+              ],
+              [
+                34,
+                41
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            784,
+            784,
+            784,
+            784,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "exact_analytic": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "prefix_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                23,
+                219
+              ],
+              [
+                80,
+                19
+              ]
+            ],
+            [
+              [
+                134,
+                63
+              ],
+              [
+                3,
+                147
+              ]
+            ],
+            [
+              [
+                219,
+                6
+              ],
+              [
+                52,
+                171
+              ]
+            ],
+            [
+              [
+                183,
+                152
+              ],
+              [
+                148,
+                34
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            240,
+            224,
+            192,
+            128,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "shared_inferred": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            784
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "transported_shared": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        }
+      },
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024603NYC_220b39a4e8c2.zip",
+      "bundle_sha3_256": "220b39a4e8c2aeb98a406075f98a4cf941e9fcc0925df70812e82d29f3255809",
+      "evaluation_wall_seconds": 0.29776340001262724,
+      "exact_identification_wall_seconds": 0.0038736999267712235,
+      "replicate": 0,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024603NYC_55061d041d96.json",
+      "result_sha3_256": "55061d041d9632ee8944f72b32e07904328c01356ffc7ab64ccd4ec1bff96191",
+      "seed_roots": {
+        "balanced_initialization": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+        "evaluation_panels": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+        "prefix_initialization": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+        "training_panels": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+      }
+    },
+    {
+      "arms": {
+        "balanced_seen_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                68,
+                204
+              ],
+              [
+                69,
+                3
+              ]
+            ],
+            [
+              [
+                198,
+                0
+              ],
+              [
+                125,
+                247
+              ]
+            ],
+            [
+              [
+                252,
+                56
+              ],
+              [
+                156,
+                143
+              ]
+            ],
+            [
+              [
+                112,
+                227
+              ],
+              [
+                136,
+                114
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            784,
+            784,
+            784,
+            784,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "exact_analytic": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "prefix_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                103,
+                130
+              ],
+              [
+                112,
+                3
+              ]
+            ],
+            [
+              [
+                138,
+                104
+              ],
+              [
+                141,
+                82
+              ]
+            ],
+            [
+              [
+                45,
+                64
+              ],
+              [
+                52,
+                187
+              ]
+            ],
+            [
+              [
+                162,
+                249
+              ],
+              [
+                139,
+                114
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            240,
+            224,
+            192,
+            128,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "shared_inferred": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            784
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "transported_shared": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        }
+      },
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024611NYC_bfd292b1637b.zip",
+      "bundle_sha3_256": "bfd292b1637bdf632ea21aa6e1e2cfe9c18db0554135c176afb0fff1506dcadf",
+      "evaluation_wall_seconds": 0.29993259999901056,
+      "exact_identification_wall_seconds": 0.0039224999491125345,
+      "replicate": 1,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024611NYC_717c6fdb0e6f.json",
+      "result_sha3_256": "717c6fdb0e6fbce541a7e8d6edfcf666b512c7f1b83fe70ab70f1e5fc8ba8ca9",
+      "seed_roots": {
+        "balanced_initialization": "9098bbb1456a95046ca2e039dcc834ddc706ca06bf07c86fc9dd2a80a2c18251",
+        "evaluation_panels": "a733b42f28bf63a32c9fce9f1c8072030848dfb9233e5ec41b774be945edd6da",
+        "prefix_initialization": "9f47bb23ffe1868133c37c929ca42c8706c4a6b7f21e16084de01beefacd6913",
+        "training_panels": "74702e0c2c7f8cb9a4ed03d1b040259ab3f7b938fcd2acdcd00c46a7d9650d88"
+      }
+    },
+    {
+      "arms": {
+        "balanced_seen_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                18,
+                85
+              ],
+              [
+                3,
+                43
+              ]
+            ],
+            [
+              [
+                6,
+                232
+              ],
+              [
+                108,
+                119
+              ]
+            ],
+            [
+              [
+                233,
+                181
+              ],
+              [
+                140,
+                238
+              ]
+            ],
+            [
+              [
+                189,
+                106
+              ],
+              [
+                86,
+                233
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            784,
+            784,
+            784,
+            784,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "exact_analytic": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "prefix_stagewise": {
+          "all_laws_exact": false,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                145,
+                190
+              ],
+              [
+                218,
+                189
+              ]
+            ],
+            [
+              [
+                249,
+                62
+              ],
+              [
+                63,
+                221
+              ]
+            ],
+            [
+              [
+                187,
+                4
+              ],
+              [
+                39,
+                223
+              ]
+            ],
+            [
+              [
+                122,
+                62
+              ],
+              [
+                125,
+                30
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "first_bad_length": 32,
+          "first_bad_stage_at_length_32": 4,
+          "forward_length_256_exact": false,
+          "local_observations_by_stage": [
+            240,
+            224,
+            192,
+            128,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "shared_inferred": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            784
+          ],
+          "roundtrip_length_256_exact": true
+        },
+        "transported_shared": {
+          "all_laws_exact": true,
+          "coefficients_by_stage": [
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ],
+            [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                256
+              ]
+            ]
+          ],
+          "exact_core_by_stage": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "first_bad_length": null,
+          "first_bad_stage_at_length_32": null,
+          "forward_length_256_exact": true,
+          "local_observations_by_stage": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "roundtrip_length_256_exact": true
+        }
+      },
+      "bundle": "gf257_ntt_recurrence_bundle_v1_20260819T024619NYC_cbc02cac6a9a.zip",
+      "bundle_sha3_256": "cbc02cac6a9acd1dcf969192dc6d40911a8678453d436bebd6c6565cdf75f3ea",
+      "evaluation_wall_seconds": 0.2973713999381289,
+      "exact_identification_wall_seconds": 0.004062200081534684,
+      "replicate": 2,
+      "result": "gf257_ntt_recurrence_result_v1_20260819T024619NYC_353214df6e1f.json",
+      "result_sha3_256": "353214df6e1f6145d37887084be27a5cc8c2451f0f5a98e43ffbbe1ce80445b8",
+      "seed_roots": {
+        "balanced_initialization": "f768696e4b39f982dcf4244f1ac0253aad8551ad99d02b7ce56a62bc89ac794e",
+        "evaluation_panels": "36f3b82ca0af0b79947e9600ced164746625b911f4a2f86c9853ffb19a3b3268",
+        "prefix_initialization": "ffe9d8f720a2302d11b30b538688a57fcc68746bd3da5f13a704282aa7a0b319",
+        "training_panels": "5361c54be78c9a79dafb810b66495801cfddfb78b8cd49581f9e7894e726a632"
+      }
+    }
+  ],
+  "git_commit": "315363c7e2ef405c93d3e7bd0abd200869041637",
+  "panel_completion": {
+    "path": "C:\\Users\\carte\\Documents\\carter_code_science\\phase_the_first_transformer\\.experiment_worktrees\\log_scaled_complex_sigmoid\\runs\\gf257_ntt_recurrence\\fresh_root_panel_v1\\gf257_ntt_fresh_root_panel_completion_v1_20260819T024624NYC_a4b59cda771f.json",
+    "sha3_256": "a4b59cda771f6be567a21e739cc1d77e37f286fa2cac080c5aaabc9b6087c232"
+  },
+  "panel_start": {
+    "path": "C:\\Users\\carte\\Documents\\carter_code_science\\phase_the_first_transformer\\.experiment_worktrees\\log_scaled_complex_sigmoid\\runs\\gf257_ntt_recurrence\\fresh_root_panel_v1\\gf257_ntt_fresh_root_panel_start_v1_20260819T024600NYC_63660cb283a4.json",
+    "sha3_256": "63660cb283a4fcc97b51e2294555aa2e8d0e5e5fbc8a31a535117abfaa258b12"
+  },
+  "schema": "gf257_ntt_fresh_root_panel_summary.v1",
+  "scope": "exact CPU graph-law evidence only; no optimizer, storage, CUDA, throughput, or bank-orbit claim"
+}

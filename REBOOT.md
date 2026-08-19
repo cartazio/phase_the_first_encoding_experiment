@@ -36,24 +36,25 @@ selected exact-zero failure/fix replay are archived under
 not an optimized-kernel limit. Item 0b is complete; keep the separate
 coprime/factor-order GPU bank-orbit hypothesis separate when it is scheduled.
 
-## 2026-08-15 — Exact GF257 NTT instrument ready for clean-commit execution
+## 2026-08-19 — Exact GF257 NTT fresh-root panel complete
 
-Item 3c is implemented as reusable exact GF257 transform and treatment
-libraries plus a thin artifact runner and regenerating verifier. Generator `3`
-supplies every radix-2 root through order 256. An independent quadratic NTT and
-direct cyclic convolution check the iterative factorization; all arithmetic is
-int64 residues modulo 257, with no floating optimizer or CUDA claim.
+Item 3c completed its frozen three-cell fresh-root panel from commit `315363c`.
+Exact local observations at lengths 2–16 recovered one shared GF257 butterfly,
+four prefix cores, and four cyclic exposure-balanced seen cores in every cell.
+Analytic, shared-inferred, and transported-shared arms satisfied every forward,
+inverse, round-trip, convolution, and stagewise law through length 256. Prefix
+and balanced banks were exact through length 16, then first differed at length
+32 and untouched stage 4 while retaining exact model-specific round trips.
 
-Exact local observations at lengths 2–16 identify one shared butterfly, four
-prefix cores, and four cyclically exposure-balanced seen cores. Prefix and
-balanced stages four through seven retain separate random invertible
-initializations with zero observations. A transported arm copies the shared
-law into eight distinct storage objects. The arbitrary banks use their own true
-inverse, so roundtrip success cannot be mistaken for NTT identity. Ruff,
-strict Pyright, and 20 focused algebra/control tests pass. Commit and push the
-instrument, run a small fresh-root smoke and independently verify it, then run
-multiple full fresh-root instances before explaining the item-3c result to
-Carter. Item 4 remains dormant.
+All three cells independently regenerated exactly. Their 12 named roots and 24
+untouched random-core signatures were distinct; result prefixes are
+`55061d041d96`, `717c6fdb0e6f`, and `353214df6e1f`, and verified summary prefix
+is `4f6c8e2ed987`. The 39 individual source/start/result/panel artifacts and
+three bundles are archived under
+`experiments/phase_circuits/gf257_ntt_recurrence/fresh_root_panel_v1/`. This
+closes item 3c's exact CPU graph-law execution. It does not supply item 5 CUDA,
+storage, throughput, or bank-orbit evidence. Item 4 remains dormant until the
+item-3 result is explained to Carter.
 
 ## 2026-08-15 — Item 3b complete; exact GF257 NTT is active
 

@@ -1,0 +1,32 @@
+{
+  "author": "Carter Schonwald",
+  "evaluation_examples_per_length": 8,
+  "evaluation_lengths": [
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+  ],
+  "git_commit": "315363c7e2ef405c93d3e7bd0abd200869041637",
+  "invocation": [
+    "experiments\\phase_circuits\\gf257_ntt_recurrence\\run_panel.py",
+    "--out-dir",
+    "runs\\gf257_ntt_recurrence\\fresh_root_panel_v1"
+  ],
+  "negative_control_law": "prefix and balanced stagewise banks first differ at length 32, stage 4, while retaining exact model-specific round trips",
+  "primary_law": "analytic, shared-inferred, and transported-shared remain exact through length 256 in every fresh-root cell",
+  "replicates": 3,
+  "schema": "gf257_ntt_fresh_root_panel_start.v1",
+  "scope_exclusion": "exact CPU graph-law evidence only; no optimizer, storage, CUDA, throughput, or bank-orbit claim",
+  "training_examples_per_length": 16,
+  "training_lengths": [
+    2,
+    4,
+    8,
+    16
+  ]
+}

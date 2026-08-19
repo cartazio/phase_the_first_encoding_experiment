@@ -99,7 +99,7 @@ packet law.
       laws externally against direct definitions.
 - [x] Mirror the shared, transported, and stage-specific recurrence controls
       without importing floating-point error into the conclusion.
-- [ ] Run multiple fresh-root learned instances when learning is present.
+- [x] Run multiple fresh-root learned instances when learning is present.
 - [x] Keep graph-law evidence separate from item 5 hardware feasibility.
 
 Current execution order is item 3 through Carter review, then item 4. The
@@ -434,3 +434,12 @@ tuned while item 3 is active.
   direction in all pairs but not its magnitude: unit final loss `3.422776`,
   log-scaled `3.433611`, mean paired gap `0.010835`. Verified summary hash
   prefix: `2a605db4efda`.
+- 2026-08-19: Item 3c full fresh-root panel completed from frozen commit
+  `315363c`. Three independently verified cells each recovered the exact shared
+  butterfly and transported it through all eight stages, satisfying forward,
+  inverse, round-trip, convolution, and stagewise laws through length 256.
+  Prefix and cyclic exposure-balanced stage banks were exact through trained
+  length 16, then first differed at length 32 and untouched stage 4 in every
+  cell while retaining exact model-specific round trips. All 12 roots and all
+  24 untouched random-core signatures were distinct. Summary hash prefix:
+  `4f6c8e2ed987`. This closes item 3c's graph-law run, not item 5 CUDA evidence.

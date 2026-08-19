@@ -1,0 +1,79 @@
+{
+  "author": "Carter Schonwald",
+  "derived_seeds": {
+    "balanced_initialization": 4456142930789271509,
+    "evaluation_left_panels": {
+      "128": 5377960583106540978,
+      "16": 1450343659657804359,
+      "2": 7575536074157432851,
+      "256": 6788128161055252718,
+      "32": 7367524617330088556,
+      "4": 1517427470790568212,
+      "64": 5242270290724807503,
+      "8": 2923097408867336171
+    },
+    "evaluation_right_panels": {
+      "128": 6924123880506112306,
+      "16": 4928901120849894458,
+      "2": 1118321662038832243,
+      "256": 8776348627572811206,
+      "32": 4972044497131449254,
+      "4": 1274673158224377908,
+      "64": 7841394065387480229,
+      "8": 9059974738260379839
+    },
+    "prefix_initialization": 6972840064501825578,
+    "training_panels": {
+      "16": 6054722980423616219,
+      "2": 5483883393581662332,
+      "4": 4542328645362237190,
+      "8": 4606119504778712023
+    }
+  },
+  "experiment_config": {
+    "balanced_initialization_root_seed_hex": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+    "evaluation_examples_per_length": 8,
+    "evaluation_lengths": [
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128,
+      256
+    ],
+    "evaluation_root_seed_hex": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+    "prefix_initialization_root_seed_hex": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+    "training_examples_per_length": 16,
+    "training_lengths": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "training_root_seed_hex": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+  },
+  "format": "gf257_ntt_recurrence_start.v1",
+  "git_commit": "315363c7e2ef405c93d3e7bd0abd200869041637",
+  "seed_provenance": "Python secrets.token_hex(32), backed by the OS CSPRNG",
+  "seed_roots": {
+    "balanced_initialization": "bc48faba5985d2e15fc2331da5859bffad6bce15936c6fd39783a19e31fdb960",
+    "evaluation_panels": "390c7e9b65a3d746a8fc8de1164e10c21c3ffff0794c19ba56c72186a303810a",
+    "prefix_initialization": "a302a27eb66d5d2f2e52206b51fe8a25056ac3b5169844310cf3042251ef0aef",
+    "training_panels": "dc47bed222bad0f3389277117a5307bfe247d1ffc8ec8a0f6023c03c38b0fcda"
+  },
+  "source_hashes": {
+    "experiments/phase_circuits/gf257_ntt_recurrence/README.md": "0d09e0cf45891151c8e7ad683970bea91cf10e6d8ebabfb19d1da388b856e801",
+    "experiments/phase_circuits/gf257_ntt_recurrence/run.py": "185ac725d51916dec0c86e1a5b893c2b296dfc6b7b0a8c5317341eedef76493a",
+    "experiments/phase_circuits/gf257_ntt_recurrence/run_panel.py": "7b263c2b1c15f65e280a63bef8953e7f9992e9e2b2db01ccfee8be690062bb56",
+    "experiments/phase_circuits/gf257_ntt_recurrence/summarize_panel.py": "3ccb3116c5abe665b316eea2d499ba39401a6dc7d09be9bd13c4ffeaf6611402",
+    "experiments/phase_circuits/gf257_ntt_recurrence/verify.py": "bc59bc6794ef76121d3ad0eb931ce5ee6565103c20cd4f118f1b6a7462cedc26",
+    "src/phase_the_first/gf257_ntt.py": "40b65ef02d1108eee7adc54ee70c54ca19991309328ea036a97cef90314d7043",
+    "src/phase_the_first/gf257_ntt_experiment.py": "da53396c549d185e2724426b85374af60a30ba8fce8cc5b8b64893e2b9b29920",
+    "src/phase_the_first/randomness.py": "0627e0054889c5e08f1a4baa214ad74d27a35366218a1809d4a37e0260824117",
+    "tests/test_gf257_ntt.py": "72f48c155a06ee9057266a9303212b69f933b5a2c3e79005ce404c4a2e72f663",
+    "tests/test_gf257_ntt_experiment.py": "c4dac7a9fdb8d6d31f0c72fd12de103b72fc5b87fa444b62bf50393435d7a658"
+  },
+  "status": "started"
+}
