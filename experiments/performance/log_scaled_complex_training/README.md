@@ -2,6 +2,42 @@
 
 Author: Carter Schonwald
 
+## V5 frozen fresh-root confirmation
+
+Commit `19e11f9` froze the calibration-selected treatment before electing any
+confirmation roots: depth four, residual gain `0.25`, 512 updates, and three
+new paired initialization/batch roots. The runner mechanically excluded every
+named calibration root. The primary statistic was the paired final-loss
+difference, log-scaled minus unit.
+
+| Replicate | Unit final | Log-scaled final | Log − unit final |
+|---:|---:|---:|---:|
+| 0 | 3.419350 | 3.433305 | +0.013955 |
+| 1 | 3.429995 | 3.432765 | +0.002769 |
+| 2 | 3.418983 | 3.434764 | +0.015781 |
+| Mean | 3.422776 | 3.433611 | +0.010835 |
+
+The directional result held in all three fresh pairs: the unit arm ended below
+the log-scaled arm, while the log-scaled mean remained effectively at the
+uniform-predictor loss `ln(31) = 3.4339872`. The unit arm improved from
+`3.438583` to `3.422776`; the log-scaled arm improved from `3.437355` to
+`3.433611`. This confirms a modest effect, not the calibration magnitude: the
+mean paired gap was `0.010835`, versus `0.217891` on the roots that selected the
+treatment.
+
+No invalid state occurred. Maximum recorded sigmoid saturation was zero for
+the log-scaled arm and `6.51e-6` for the unit arm. Mean log-scaled/unit update
+time ratio was `0.998841`, so this eager instrumented panel resolves no timing
+difference. The retained log radius again contracted through depth: mean input
+log scale moved from `−0.615205` in block zero to `−0.886270` in block
+three, ending at `−0.930842` after the final MLP. Late log/unit block-gradient
+ratios were `0.4268`, `0.4366`, `0.3857`, and `0.3030`.
+
+The verifier checked every filename SHA3 suffix, source commit, treatment,
+result/start digest and identity, exact completion file set, and disjointness
+from all calibration named roots. The machine-readable aggregate is
+`residual_gain_confirmation_v5/log_scaled_complex_residual_gain_confirmation_summary_v1_20260819T015138NYC_2a605db4efda.json`.
+
 ## V4 matched residual-gain calibration
 
 Clean commit `1ad7b32` added one declared axis to the depth-four model: the

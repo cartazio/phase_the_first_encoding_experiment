@@ -1,0 +1,39 @@
+{
+  "author": "Carter Schonwald",
+  "calibration_panel_start": {
+    "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_residual_gain_panel_start_v1_20260819T012746NYC_549da39c7c85.json",
+    "sha3_256": "549da39c7c8559814c7ded9a03b64ff8db40c2b68eff1993d1f928e706b0978b"
+  },
+  "git_commit": "19e11f919260fa7eda02511e9d4397591c9450b6",
+  "git_status_before": "",
+  "hypothesis": "At depth four and residual gain 0.25, positive radial-scale erasure produces lower final loss than log-scale retention.",
+  "invocation": [
+    "experiments/performance/log_scaled_complex_training/run_residual_gain_confirmation.py",
+    "experiments/performance/log_scaled_complex_training/residual_gain_v4/log_scaled_complex_residual_gain_panel_start_v1_20260819T012746NYC_549da39c7c85.json"
+  ],
+  "primary_statistic": "mean paired final-loss difference, log_scaled minus unit",
+  "replicate_roots": [
+    {
+      "initialization": "1e6128eed474ee3de745bff0d39937b06eaaaaf32442d67baa21c393d7aa2688",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "a58b5d66f176c92e83e371f603826ad736adca8bcc0c6df12bf23560a6308518"
+    },
+    {
+      "initialization": "723e0bda5db5f358f2fe2872f7bc38045d84fd6e710a1d9df4ee6ff3ea825a05",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "6d9344f670ba40baae6b29e28bc344bb3d99bda3836413b8ac4a6ea01c084b38"
+    },
+    {
+      "initialization": "d79481e4d197b3189bbd6bf3ec290c9afe6107498649d79bf4b6b14a25675dc2",
+      "provenance": "operating-system CSPRNG via secrets.token_hex",
+      "training_batches": "51d51dae263c18f71d49fb78596ad222d2efb3cb30b2e931355262fbe61df926"
+    }
+  ],
+  "schema": "log_scaled_complex_residual_gain_confirmation_start.v1",
+  "treatment": {
+    "depth": 4,
+    "replicates": 3,
+    "residual_gain": 0.25,
+    "updates": 512
+  }
+}

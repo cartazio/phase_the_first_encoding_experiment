@@ -1,0 +1,20 @@
+{
+  "author": "Carter Schonwald",
+  "git_commit": "19e11f919260fa7eda02511e9d4397591c9450b6",
+  "panel_start_path": "runs\\log_scaled_complex_training\\residual_gain_confirmation_v5\\log_scaled_complex_residual_gain_confirmation_start_v1_20260819T014546NYC_875f408a35c4.json",
+  "results": [
+    {
+      "replicate": 0,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_confirmation_v5\\log_scaled_complex_training_result_v4_20260819T014651NYC_340c736c1506.json"
+    },
+    {
+      "replicate": 1,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_confirmation_v5\\log_scaled_complex_training_result_v4_20260819T014754NYC_9368d5135479.json"
+    },
+    {
+      "replicate": 2,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_confirmation_v5\\log_scaled_complex_training_result_v4_20260819T014856NYC_4008d1a29b93.json"
+    }
+  ],
+  "schema": "log_scaled_complex_residual_gain_confirmation_completion.v1"
+}

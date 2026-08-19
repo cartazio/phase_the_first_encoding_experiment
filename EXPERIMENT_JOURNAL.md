@@ -9,6 +9,23 @@ timestamped, content-addressed files under `notes/`, referenced here by a
 stable descriptive link. Run journals, checkpoints, Git objects, and corpus
 manifests remain the primary evidence.
 
+## 2026-08-19 — Unit-sphere advantage survives frozen depth-four confirmation
+
+From clean preregistration commit `19e11f9`, three fresh paired root sets ran
+the calibration-selected depth-four, residual-gain-`0.25` treatment for 512
+updates. Unit final loss averaged `3.422776`, versus `3.433611` log-scaled and
+`ln(31) = 3.433987` for a uniform predictor. Log-scaled-minus-unit final loss
+was positive in all three pairs (`0.013955`, `0.002769`, `0.015781`), averaging
+`0.010835`. The direction confirmed, but the calibration's `0.217891` gap did
+not replicate in magnitude.
+
+All states were valid; saturation was at most `6.51e-6`, and the mean eager
+time ratio was `0.998841`. The log-scaled state contracted to mean log radius
+`−0.930842` after the last MLP, with late block-gradient norms only 30–44% of
+the paired unit arm. The verifier checked hashes, source/treatment identity,
+start/result links, completion membership, and disjointness from calibration
+roots. Summary hash prefix: `2a605db4efda`.
+
 ## 2026-08-15 — Fourier v2 recovers one reusable butterfly at arithmetic floor
 
 From clean pushed commit `c4e1c55`, three paired replays of the v1 root sets and
