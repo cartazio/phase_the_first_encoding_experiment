@@ -89,6 +89,23 @@ def test_log_scaled_linear_and_sigmoid_match_safe_cartesian_arithmetic() -> None
     )
 
 
+def test_log_scaled_sigmoid_has_correct_finite_gradient_at_exact_zero() -> None:
+    significand = torch.tensor([0.0, -0.5, 0.5], requires_grad=True)
+    log_scale = torch.tensor([-1.0, 0.25, 0.25], requires_grad=True)
+
+    output = sigmoid_from_log_scaled_real(significand, log_scale)
+    output.sum().backward()  # pyright: ignore[reportUnknownMemberType]
+
+    assert significand.grad is not None
+    assert log_scale.grad is not None
+    assert torch.isfinite(significand.grad).all()
+    assert torch.isfinite(log_scale.grad).all()
+    torch.testing.assert_close(
+        significand.grad[0], 0.25 * torch.exp(torch.tensor(-1.0))
+    )
+    torch.testing.assert_close(log_scale.grad[0], torch.tensor(0.0))
+
+
 def test_positive_scale_is_erased_but_global_phase_is_retained() -> None:
     value = torch.tensor(
         [[1.0 + 0.25j, -2.0 + 1.0j, 0.5 - 1.5j]], dtype=torch.complex64

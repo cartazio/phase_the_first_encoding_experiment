@@ -29,10 +29,16 @@ def sigmoid_from_log_scaled_real(significand: Tensor, log_scale: Tensor) -> Tens
     """Evaluate ``sigmoid(exp(log_scale) * significand)`` without overflow."""
     if torch.is_complex(significand) or torch.is_complex(log_scale):
         raise TypeError("log-scaled sigmoid requires real tensors")
-    log_absolute = log_scale + torch.log(significand.abs())
-    cap = torch.full_like(log_absolute, math.log(80.0))
-    magnitude = torch.exp(torch.minimum(log_absolute, cap))
-    return torch.sigmoid(torch.sign(significand) * magnitude)
+    if not significand.is_floating_point() or not log_scale.is_floating_point():
+        raise TypeError("log-scaled sigmoid requires floating-point tensors")
+    finfo = torch.finfo(significand.dtype)
+    log_absolute = torch.log(significand.abs().clamp_min(finfo.tiny))
+    saturation_scale_limit = math.log(80.0) - log_absolute
+    finite_scale_limit = torch.full_like(log_scale, math.log(finfo.max) - 1.0)
+    bounded_log_scale = torch.minimum(
+        log_scale, torch.minimum(saturation_scale_limit, finite_scale_limit)
+    )
+    return torch.sigmoid(significand * torch.exp(bounded_log_scale))
 
 
 def _canonical_complex_direction(value: Tensor, axis: int) -> Tensor:
