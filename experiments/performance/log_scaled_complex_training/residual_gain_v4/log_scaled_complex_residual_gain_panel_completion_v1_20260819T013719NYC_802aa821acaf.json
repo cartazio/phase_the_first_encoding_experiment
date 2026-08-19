@@ -1,0 +1,53 @@
+{
+  "author": "Carter Schonwald",
+  "git_commit": "1ad7b321820fe5ca496df938a95ed4f325dd7b09",
+  "panel_start_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_residual_gain_panel_start_v1_20260819T012746NYC_549da39c7c85.json",
+  "results": [
+    {
+      "replicate": 0,
+      "residual_gain": 1.0,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T012850NYC_b46092f8cb64.json"
+    },
+    {
+      "replicate": 0,
+      "residual_gain": 0.5,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T012954NYC_87dcb371bdbd.json"
+    },
+    {
+      "replicate": 0,
+      "residual_gain": 0.25,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013057NYC_f40f522ce963.json"
+    },
+    {
+      "replicate": 1,
+      "residual_gain": 1.0,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013201NYC_c3315e548ed0.json"
+    },
+    {
+      "replicate": 1,
+      "residual_gain": 0.5,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013304NYC_d878313c4c73.json"
+    },
+    {
+      "replicate": 1,
+      "residual_gain": 0.25,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013408NYC_8b7878623ee0.json"
+    },
+    {
+      "replicate": 2,
+      "residual_gain": 1.0,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013512NYC_7dacda57b7c4.json"
+    },
+    {
+      "replicate": 2,
+      "residual_gain": 0.5,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013616NYC_664ec7263c5a.json"
+    },
+    {
+      "replicate": 2,
+      "residual_gain": 0.25,
+      "result_path": "runs\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013719NYC_7871ec6160b3.json"
+    }
+  ],
+  "schema": "log_scaled_complex_residual_gain_panel_completion.v1"
+}

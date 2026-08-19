@@ -1,0 +1,48 @@
+{
+  "author": "Carter Schonwald",
+  "depth": 4,
+  "gains": [
+    1.0,
+    0.5,
+    0.25
+  ],
+  "git_commit": "1ad7b321820fe5ca496df938a95ed4f325dd7b09",
+  "git_status_before": "",
+  "invocation": [
+    "experiments\\performance\\log_scaled_complex_training\\run_residual_gain_panel.py",
+    "experiments\\performance\\log_scaled_complex_training\\depth_v3\\log_scaled_complex_depth_panel_start_v1_20260819T011044NYC_e003dca669e9.json",
+    "--updates",
+    "512",
+    "--depth",
+    "4",
+    "--gains",
+    "1.0",
+    "0.5",
+    "0.25",
+    "--out",
+    "runs\\log_scaled_complex_training\\residual_gain_v4"
+  ],
+  "prior_panel_start": {
+    "path": "experiments\\performance\\log_scaled_complex_training\\depth_v3\\log_scaled_complex_depth_panel_start_v1_20260819T011044NYC_e003dca669e9.json",
+    "sha3_256": "e003dca669e9a922b72ecb9538f0bfde15e12fbccc682a725b89eb28844b05d9"
+  },
+  "replicate_roots": [
+    {
+      "initialization": "3db7d149bb176aa8ef16ba6010450b70776e7b7387a825cbbc062e31c481defa",
+      "provenance": "paired replay from v3 depth panel",
+      "training_batches": "935561db912e2641dc9f366adc916863ce1a15b6f5becde9e04422610288307f"
+    },
+    {
+      "initialization": "2bf493e58da411d9720fdf51deb1aa07e061377f5eb4858a52ab810aa10dc364",
+      "provenance": "paired replay from v3 depth panel",
+      "training_batches": "92799b381919c7ceb44ee15804c9927fd746d913e4da4d891491cc0b295e1876"
+    },
+    {
+      "initialization": "8123491065c8c802d38eeca83df69ecc6d7da30d84614e52cc705da554f8c85e",
+      "provenance": "paired replay from v3 depth panel",
+      "training_batches": "be6921797edc50c7930267a3cf98ff389706db84c079e84bac0c7968b31081ab"
+    }
+  ],
+  "schema": "log_scaled_complex_residual_gain_panel_start.v1",
+  "updates": 512
+}

@@ -1,0 +1,1811 @@
+{
+  "aggregate_by_gain": [
+    {
+      "layers": [
+        {
+          "layer": 0,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.526236891746521,
+            "post_attention": -0.41611841320991516,
+            "post_mlp": -0.5739948451519012
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.026938823362191517,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.0028166494254643717
+        },
+        {
+          "layer": 1,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.5739948451519012,
+            "post_attention": -0.37938614189624786,
+            "post_mlp": -0.5273684859275818
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.024500738518933456,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.0015687710256315768
+        },
+        {
+          "layer": 2,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.5273684859275818,
+            "post_attention": -0.21727941930294037,
+            "post_mlp": -0.2784941842158635
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.026631762894491356,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.0016199592888976138
+        },
+        {
+          "layer": 3,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.2784941842158635,
+            "post_attention": -0.33010320365428925,
+            "post_mlp": -0.4739040235678355
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.03053715235243241,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.006959025825684269
+        }
+      ],
+      "log_scaled_final_loss_mean": 3.4332869052886963,
+      "log_scaled_first_loss_mean": 4.052123228708903,
+      "log_scaled_first_minus_final_loss_mean": 0.6188363234202067,
+      "log_scaled_maximum_invalid_count": 0,
+      "log_scaled_maximum_recorded_sigmoid_saturation_fraction": 0.006269531324505806,
+      "log_scaled_minus_unit_final_loss_mean": -0.002546230951944987,
+      "log_scaled_over_unit_mean_seconds_mean": 1.0212585774820122,
+      "residual_gain": 1.0,
+      "unit_final_loss_mean": 3.435833136240641,
+      "unit_first_loss_mean": 3.4400270779927573,
+      "unit_first_minus_final_loss_mean": 0.004193941752115886,
+      "unit_maximum_invalid_count": 0,
+      "unit_maximum_recorded_sigmoid_saturation_fraction": 0.0
+    },
+    {
+      "layers": [
+        {
+          "layer": 0,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.5841397245724996,
+            "post_attention": -0.5642898877461752,
+            "post_mlp": -0.7308152715365092
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.007678610583146413,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.00882571372979631
+        },
+        {
+          "layer": 1,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.7308152715365092,
+            "post_attention": -0.7103065252304077,
+            "post_mlp": -0.8526665369669596
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.006668817019090056,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.006956133215377728
+        },
+        {
+          "layer": 2,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.8526665369669596,
+            "post_attention": -0.8253078460693359,
+            "post_mlp": -0.9432039658228556
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.006711964340259631,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.0065999683186722296
+        },
+        {
+          "layer": 3,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.9432039658228556,
+            "post_attention": -0.8909369309743246,
+            "post_mlp": -0.9741695721944174
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.007570144487544894,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.010654486017301679
+        }
+      ],
+      "log_scaled_final_loss_mean": 3.434560537338257,
+      "log_scaled_first_loss_mean": 3.4465314547220864,
+      "log_scaled_first_minus_final_loss_mean": 0.011970917383829752,
+      "log_scaled_maximum_invalid_count": 0,
+      "log_scaled_maximum_recorded_sigmoid_saturation_fraction": 0.0,
+      "log_scaled_minus_unit_final_loss_mean": 0.006539821624755859,
+      "log_scaled_over_unit_mean_seconds_mean": 1.0164570254808445,
+      "residual_gain": 0.5,
+      "unit_final_loss_mean": 3.428020715713501,
+      "unit_first_loss_mean": 3.43779722849528,
+      "unit_first_minus_final_loss_mean": 0.00977651278177897,
+      "unit_maximum_invalid_count": 0,
+      "unit_maximum_recorded_sigmoid_saturation_fraction": 0.0
+    },
+    {
+      "layers": [
+        {
+          "layer": 0,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.5957928498586019,
+            "post_attention": -0.5913365681966146,
+            "post_mlp": -0.7002368966738383
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.0042650441561515135,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.0726250521838665
+        },
+        {
+          "layer": 1,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.7002368966738383,
+            "post_attention": -0.6887032389640808,
+            "post_mlp": -0.7808414498964945
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.0036784453162302575,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.10102870672320326
+        },
+        {
+          "layer": 2,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.7808414498964945,
+            "post_attention": -0.7632352709770203,
+            "post_mlp": -0.8367477456728617
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.003657143757057687,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.08648685117562611
+        },
+        {
+          "layer": 3,
+          "log_scaled_final_log_scale_mean": {
+            "input": -0.8367477456728617,
+            "post_attention": -0.7996633450190226,
+            "post_mlp": -0.8552257418632507
+          },
+          "log_scaled_parameter_gradient_norm_median_last_64_mean": 0.004201439248087506,
+          "unit_parameter_gradient_norm_median_last_64_mean": 0.049070851101229586
+        }
+      ],
+      "log_scaled_final_loss_mean": 3.4356911977132163,
+      "log_scaled_first_loss_mean": 3.4355804125467935,
+      "log_scaled_first_minus_final_loss_mean": -0.00011078516642252605,
+      "log_scaled_maximum_invalid_count": 0,
+      "log_scaled_maximum_recorded_sigmoid_saturation_fraction": 0.0,
+      "log_scaled_minus_unit_final_loss_mean": 0.21789105733235678,
+      "log_scaled_over_unit_mean_seconds_mean": 1.0180983848354785,
+      "residual_gain": 0.25,
+      "unit_final_loss_mean": 3.2178001403808594,
+      "unit_first_loss_mean": 3.4360568523406982,
+      "unit_first_minus_final_loss_mean": 0.21825671195983887,
+      "unit_maximum_invalid_count": 0,
+      "unit_maximum_recorded_sigmoid_saturation_fraction": 0.0
+    }
+  ],
+  "author": "Carter Schonwald",
+  "cells": [
+    {
+      "arms": [
+        {
+          "final_loss": 3.4181296825408936,
+          "first_loss": 3.442548990249634,
+          "first_minus_final_loss": 0.024419307708740234,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.011373168788850307
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.011305589694529772
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.01048594806343317
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.012796211522072554
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05743270793293107,
+          "median_embedding_gradient_norm_last_64_updates": 0.027144876308739185,
+          "median_readout_gradient_norm_last_64_updates": 0.034864285960793495,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.4336788654327393,
+          "first_loss": 3.441061019897461,
+          "first_minus_final_loss": 0.00738215446472168,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5933386087417603,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5936762690544128,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7118050456047058,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.0038035771576687694
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7118050456047058,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7085776329040527,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8021599054336548,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0034010413801297545
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.8021599054336548,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7966758012771606,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.871745765209198,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.003305638558231294
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.871745765209198,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8616636991500854,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.9190473556518555,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.0036485131131485105
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05840986031883707,
+          "median_embedding_gradient_norm_last_64_updates": 0.013520806096494198,
+          "median_readout_gradient_norm_last_64_updates": 0.01459227129817009,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0170138658105257,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013057NYC_f40f522ce963.json",
+      "replicate": 0,
+      "residual_gain": 0.25,
+      "sha3_256": "f40f522ce9631ff0867dbc85cc15b15c1b02274a1130c5c72d67b1c6dafeffa7",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T012954NYC_ca8526d3ba44.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.434778928756714,
+          "first_loss": 3.443220853805542,
+          "first_minus_final_loss": 0.008441925048828125,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.003825557534582913
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0018412210047245026
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0018227038090117276
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.006875346647575498
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.057427202977585634,
+          "median_embedding_gradient_norm_last_64_updates": 0.009625400882214308,
+          "median_readout_gradient_norm_last_64_updates": 0.036173874512314796,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.43340802192688,
+          "first_loss": 3.454944610595703,
+          "first_minus_final_loss": 0.021536588668823242,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5894736051559448,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5735083818435669,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7460497617721558,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.007680845679715276
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7460497617721558,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7217654585838318,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8584279417991638,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.006612319033592939
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.8584279417991638,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8362988829612732,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.9472023844718933,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.006684359395876527
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.9472023844718933,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.9101213216781616,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.9878870844841003,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.007375998422503471
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05824621963972551,
+          "median_embedding_gradient_norm_last_64_updates": 0.013683508150279522,
+          "median_readout_gradient_norm_last_64_updates": 0.014533737674355507,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0142618240080323,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T012954NYC_87dcb371bdbd.json",
+      "replicate": 0,
+      "residual_gain": 0.5,
+      "sha3_256": "87dcb371bdbd2c43c18e01cb4842e3efc9fabdb30f6ea840cec9493c74a8cbc2",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T012851NYC_b5f914407910.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.4351470470428467,
+          "first_loss": 3.4430148601531982,
+          "first_minus_final_loss": 0.007867813110351562,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.0033093091333284974
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0011986478348262608
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0012288552825339139
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.006755780661478639
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.0573804567476535,
+          "median_embedding_gradient_norm_last_64_updates": 0.007769780931994319,
+          "median_readout_gradient_norm_last_64_updates": 0.035370731726288795,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.4333553314208984,
+          "first_loss": 4.040586948394775,
+          "first_minus_final_loss": 0.607231616973877,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5089780688285828,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.37182003259658813,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.5410766005516052,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.032145220786333084
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5410766005516052,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.3344952464103699,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.46613985300064087,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.029915545135736465
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.46613985300064087,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.11376966536045074,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.1407696008682251,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.031141861341893673
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.1407696008682251,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.23073232173919678,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.3675912320613861,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.037460774183273315
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0036393229383975267,
+          "mean_seconds": 0.05786759027701226,
+          "median_embedding_gradient_norm_last_64_updates": 0.037384746596217155,
+          "median_readout_gradient_norm_last_64_updates": 0.03948579542338848,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0084895373262897,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T012850NYC_b46092f8cb64.json",
+      "replicate": 0,
+      "residual_gain": 1.0,
+      "sha3_256": "b46092f8cb6483422a8c1a80c011101299c445f02a50dfadb9050656205e65a1",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T012746NYC_d33f2af73200.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 2.8882217407226562,
+          "first_loss": 3.4343574047088623,
+          "first_minus_final_loss": 0.546135663986206,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.18859529495239258
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.27397581934928894
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.23260024189949036
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.1171160638332367
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05747054047842828,
+          "median_embedding_gradient_norm_last_64_updates": 0.1910000964999199,
+          "median_readout_gradient_norm_last_64_updates": 0.042095160111784935,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.4365482330322266,
+          "first_loss": 3.433912992477417,
+          "first_minus_final_loss": -0.0026352405548095703,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.6094256639480591,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5976521372795105,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.6997319459915161,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.004846367286518216
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.6997319459915161,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.6781908869743347,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7715622782707214,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.003989095101132989
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7715622782707214,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7326438426971436,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7992571592330933,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.00394529290497303
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7992571592330933,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.720973014831543,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7685021162033081,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.0048016333021223545
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05843344265766006,
+          "median_embedding_gradient_norm_last_64_updates": 0.015999180264770985,
+          "median_readout_gradient_norm_last_64_updates": 0.016332967206835747,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0167547089555076,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013408NYC_8b7878623ee0.json",
+      "replicate": 1,
+      "residual_gain": 0.25,
+      "sha3_256": "8b7878623ee0a089f02227358d05271c425552a3c2fa2595996a519e9b4f7476",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013304NYC_111832338c61.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.4185473918914795,
+          "first_loss": 3.436546564102173,
+          "first_minus_final_loss": 0.01799917221069336,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.01567159779369831
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.013257041107863188
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0118654347024858
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.014271222986280918
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05750203809478239,
+          "median_embedding_gradient_norm_last_64_updates": 0.03278597444295883,
+          "median_readout_gradient_norm_last_64_updates": 0.036473892629146576,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.434638023376465,
+          "first_loss": 3.442169427871704,
+          "first_minus_final_loss": 0.007531404495239258,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.6038216948509216,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5765670537948608,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7373442053794861,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.00811240216717124
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7373442053794861,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7140688300132751,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.860595166683197,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.006910237250849605
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.860595166683197,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8254374265670776,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.9430853724479675,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.006875499850139022
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.9430853724479675,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8644450902938843,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.9440879225730896,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.008035126142203808
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05839583710379278,
+          "median_embedding_gradient_norm_last_64_updates": 0.015289536211639643,
+          "median_readout_gradient_norm_last_64_updates": 0.01605146285146475,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0155437796402471,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013304NYC_d878313c4c73.json",
+      "replicate": 1,
+      "residual_gain": 0.5,
+      "sha3_256": "d878313c4c73275c79bc3119a7c8e5a2ebe9b2fd925573368aa49603222f0831",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013201NYC_79db0a21a77a.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.4355955123901367,
+          "first_loss": 3.4371554851531982,
+          "first_minus_final_loss": 0.0015599727630615234,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.0021405606530606747
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0013498255284503102
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0015038520214147866
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.006630090763792396
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05740806666786768,
+          "median_embedding_gradient_norm_last_64_updates": 0.005115691805258393,
+          "median_readout_gradient_norm_last_64_updates": 0.036299027502536774,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.4348628520965576,
+          "first_loss": 4.007679462432861,
+          "first_minus_final_loss": 0.5728166103363037,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5918757915496826,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5242640376091003,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.6842595338821411,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.017615238204598427
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.6842595338821411,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.587766170501709,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.766563892364502,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.015681148506700993
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.766563892364502,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.6756380796432495,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8069995641708374,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.016118725761771202
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.8069995641708374,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.689934253692627,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8080689311027527,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.01831755507737398
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 1.52587890625e-05,
+          "mean_seconds": 0.05855105416909311,
+          "median_embedding_gradient_norm_last_64_updates": 0.017995220609009266,
+          "median_readout_gradient_norm_last_64_updates": 0.019960978999733925,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0199098762171899,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013201NYC_c3315e548ed0.json",
+      "replicate": 1,
+      "residual_gain": 1.0,
+      "sha3_256": "c3315e548ed0b96fc6812c24a8f628ab2d9da67aca5bba85efe6daf05bf02e57",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013057NYC_14865184c6c0.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.3470489978790283,
+          "first_loss": 3.4312641620635986,
+          "first_minus_final_loss": 0.08421516418457031,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.017906692810356617
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.017804711125791073
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.01637436356395483
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.017300277948379517
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05756569286024878,
+          "median_embedding_gradient_norm_last_64_updates": 0.038150206208229065,
+          "median_readout_gradient_norm_last_64_updates": 0.03708769008517265,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.4368464946746826,
+          "first_loss": 3.431767225265503,
+          "first_minus_final_loss": -0.0050792694091796875,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5846142768859863,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5826812982559204,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.689173698425293,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.004145188024267554
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.689173698425293,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.679341197013855,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7688021659851074,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0036451994674280286
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7688021659851074,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.7603861689567566,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.839240312576294,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0037204998079687357
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.839240312576294,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8163533210754395,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8781277537345886,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.0041541713289916515
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.058747319645056174,
+          "median_embedding_gradient_norm_last_64_updates": 0.014265294652432203,
+          "median_readout_gradient_norm_last_64_updates": 0.015530709642916918,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0205265797404022,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013719NYC_7871ec6160b3.json",
+      "replicate": 2,
+      "residual_gain": 0.25,
+      "sha3_256": "7871ec6160b3f0c72ae81e74e111f5e3ab6cf0f4fa53317efcfa411d37e352e9",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013616NYC_d9f0541ff908.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.4307358264923096,
+          "first_loss": 3.433624267578125,
+          "first_minus_final_loss": 0.0028884410858154297,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.006979985861107707
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.005770137533545494
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.006111766444519162
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.01081688841804862
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.057701409524140344,
+          "median_embedding_gradient_norm_last_64_updates": 0.014078665524721146,
+          "median_readout_gradient_norm_last_64_updates": 0.036059923470020294,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.435635566711426,
+          "first_loss": 3.4424803256988525,
+          "first_minus_final_loss": 0.006844758987426758,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.5591238737106323,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.5427942276000977,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.7090518474578857,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.007242583902552724
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.7090518474578857,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.6950852870941162,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.8389765024185181,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.006483894772827625
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.8389765024185181,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.814187228679657,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.939324140548706,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.006576033774763346
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.939324140548706,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.8982443809509277,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.990533709526062,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.0072993088979274035
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.05883036488237502,
+          "median_embedding_gradient_norm_last_64_updates": 0.01351161627098918,
+          "median_readout_gradient_norm_last_64_updates": 0.014523827470839024,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.019565472794254,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013616NYC_664ec7263c5a.json",
+      "replicate": 2,
+      "residual_gain": 0.5,
+      "sha3_256": "664ec7263c5a04d4bfb67185b203aa5acc4c18cd07cb904ffd8187cb238e9952",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013512NYC_3902315a8adf.json"
+    },
+    {
+      "arms": [
+        {
+          "final_loss": 3.4367568492889404,
+          "first_loss": 3.439910888671875,
+          "first_minus_final_loss": 0.0031540393829345703,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.0030000784900039434
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.0021578397136181593
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.0021271705627441406
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.0,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.007491206051781774
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.0,
+          "mean_seconds": 0.057625121821830466,
+          "median_embedding_gradient_norm_last_64_updates": 0.006672917399555445,
+          "median_readout_gradient_norm_last_64_updates": 0.036123450845479965,
+          "mode": "unit"
+        },
+        {
+          "final_loss": 3.431642532348633,
+          "first_loss": 4.108103275299072,
+          "first_minus_final_loss": 0.6764607429504395,
+          "layers": [
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.4778568148612976,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.352271169424057,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.4966484010219574,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 0,
+              "median_parameter_gradient_norm_last_64_updates": 0.031056011095643044
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.4966484010219574,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.21589700877666473,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.34940171241760254,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 1,
+              "median_parameter_gradient_norm_last_64_updates": 0.027905521914362907
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": -0.34940171241760254,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": 0.13756948709487915,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": 0.11228661239147186,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 2,
+              "median_parameter_gradient_norm_last_64_updates": 0.03263470157980919
+            },
+            {
+              "boundaries": {
+                "input": {
+                  "final_log_scale_mean": 0.11228661239147186,
+                  "maximum_invalid_count": 0
+                },
+                "post_attention": {
+                  "final_log_scale_mean": -0.069643035531044,
+                  "maximum_invalid_count": 0
+                },
+                "post_mlp": {
+                  "final_log_scale_mean": -0.24605190753936768,
+                  "maximum_invalid_count": 0
+                }
+              },
+              "layer": 3,
+              "median_parameter_gradient_norm_last_64_updates": 0.03583312779664993
+            }
+          ],
+          "maximum_invalid_count": 0,
+          "maximum_recorded_sigmoid_saturation_fraction": 0.006269531324505806,
+          "mean_seconds": 0.059663686508198255,
+          "median_embedding_gradient_norm_last_64_updates": 0.03333871811628342,
+          "median_readout_gradient_norm_last_64_updates": 0.03958062268793583,
+          "mode": "log_scaled"
+        }
+      ],
+      "log_scaled_over_unit_mean_seconds": 1.0353763189025573,
+      "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_result_v4_20260819T013512NYC_7dacda57b7c4.json",
+      "replicate": 2,
+      "residual_gain": 1.0,
+      "sha3_256": "7dacda57b7c4f6296992863d6bbb4503bc976e59f3e4073e9a18bd95cfce4623",
+      "start_path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_training_start_v4_20260819T013408NYC_dff0cdb48472.json"
+    }
+  ],
+  "completed_cell_count": 9,
+  "expected_cell_count": 9,
+  "generated_at": "2026-08-19T01:38:59.262074-04:00",
+  "git_commit": "1ad7b321820fe5ca496df938a95ed4f325dd7b09",
+  "panel_completion": {
+    "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_residual_gain_panel_completion_v1_20260819T013719NYC_802aa821acaf.json",
+    "sha3_256": "802aa821acaf16ce69382f592f0689d11ad0edab9371afd81e4928932ad2cbf2"
+  },
+  "panel_start": {
+    "path": "experiments\\performance\\log_scaled_complex_training\\residual_gain_v4\\log_scaled_complex_residual_gain_panel_start_v1_20260819T012746NYC_549da39c7c85.json",
+    "sha3_256": "549da39c7c8559814c7ded9a03b64ff8db40c2b68eff1993d1f928e706b0978b"
+  },
+  "schema": "log_scaled_complex_residual_gain_panel_summary.v1"
+}

@@ -2,6 +2,48 @@
 
 Author: Carter Schonwald
 
+## V4 matched residual-gain calibration
+
+Clean commit `1ad7b32` added one declared axis to the depth-four model: the
+same positive scalar multiplies both the attention update and the MLP update
+immediately before their residual additions. Gains `1.0`, `0.5`, and `0.25`
+were run for 512 updates on the exact three root pairs from the V3 depth-four
+panel. Every other model, batch, initialization, work, and instrumentation axis
+was held fixed. This is a calibration panel on preserved roots, not independent
+confirmation.
+
+| Residual gain | Unit first → final | Log-scaled first → final | Log − unit final | Log/unit time |
+|---:|---:|---:|---:|---:|
+| 1.00 | 3.440027 → 3.435833 | 4.052123 → 3.433287 | −0.002546 | 1.021259 |
+| 0.50 | 3.437797 → 3.428021 | 3.446531 → 3.434561 | +0.006540 | 1.016457 |
+| 0.25 | 3.436057 → 3.217800 | 3.435580 → 3.435691 | +0.217891 | 1.018098 |
+
+The gain-0.25 unit arm learned the generated recurrence materially below the
+uniform-predictor loss `ln(31) = 3.4339872`; the matched log-scaled arm did not.
+Thus the V3 depth-four failure was partly residual calibration, but preserving
+the radial coefficient did not benefit from that repair. At gain 0.25, the
+log-scaled arm's final mean log norm contracted across the four blocks:
+
+| Block | Input | Post-attention | Post-MLP | Log/unit late-gradient ratio |
+|---:|---:|---:|---:|---:|
+| 0 | −0.595793 | −0.591337 | −0.700237 | 0.058727 |
+| 1 | −0.700237 | −0.688703 | −0.780841 | 0.036410 |
+| 2 | −0.780841 | −0.763235 | −0.836748 | 0.042286 |
+| 3 | −0.836748 | −0.799663 | −0.855226 | 0.085620 |
+
+All nine cells completed with no invalid states. Neither arm recorded sigmoid
+saturation at gain 0.25. These eager native-complex measurements therefore
+support a sharper hypothesis for fresh-root confirmation: under stabilized
+depth-four residual math, erasing positive radial scale at the unit-sphere
+boundary can outperform retaining and propagating it. They do not establish a
+language-model result or a general impossibility for log-scaled states.
+
+The verifier found the complete three-root-by-three-gain matrix, checked every
+filename SHA3 suffix, matched every result to its start-record digest, checked
+the prior-panel start digest, and checked the completion manifest's exact file
+set. The machine-readable aggregate is
+`residual_gain_v4/log_scaled_complex_residual_gain_panel_summary_v1_20260819T013859NYC_cdc16adc0457.json`.
+
 ## V3 prefix-matched depth panel
 
 Clean commit `54d6e547c6b7966ce24e3f72d3c2c72fa03e3dcc` ran three
