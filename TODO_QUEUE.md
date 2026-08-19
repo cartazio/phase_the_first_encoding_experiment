@@ -47,6 +47,9 @@ more trustworthy. Historical APIs and checkpoint layouts need no compatibility.
       `resume_checkpoint` type distinction; GF257 v2 uses the former.
 - [x] Make the local custom-Torch workflow hash-gated and non-building when the
       admitted wheel/environment already matches.
+- [x] Migrate active execution from the custom Torch fork to official 2.15
+      nightlies at or after `2.15.0.dev20260818`, retaining the exact compiled
+      gradient regression as the semantic admission gate.
 - [x] Make repository verification non-mutating and cover active code, tests,
       launchers, and scripts.
 - [x] Demonstrate same-input replay with an exact witness or a declared
@@ -75,6 +78,14 @@ Triton version, and every installed file covered by the admitted wheel's
 (1,992,988,398 installed bytes); three synthetic identity/disagreement/drift
 tests pass. Its path-independent admission digest is `ba4c9511eccb`.
 The UV source checkout cache is not an admission dependency.
+
+On 2026-08-18, future active execution moved to the official PyTorch nightly
+range `>=2.15.0.dev20260818,<2.16.0.dev0` through an explicit CUDA 13.2 wheel
+index. The installed `2.15.0.dev20260818+cu132` wheel reports nightly Git
+`e0474491d782a73b73cf132f732a8513b3c9f49d`. The exact upstream
+noncontiguous-reshape Inductor regression checked all three eager/compiled
+gradients on the RTX 3060 with maximum absolute error `4.8828125e-4`. The old
+custom-wheel manifest and byte verifier remain unchanged for historical replay.
 
 GF257 v2 is the first complete vertical slice. Fresh result `55f8cdaab6ab`
 (execution `0f181bb8d231`) and linked replay `d22f5dae8f7f` (execution
