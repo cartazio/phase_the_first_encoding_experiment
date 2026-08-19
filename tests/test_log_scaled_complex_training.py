@@ -13,8 +13,11 @@ from torch import Tensor
 from phase_the_first.log_scaled_complex_training import (
     LogComplexState,
     MatchedComplexModel,
+    RunConfig,
     RunRoots,
+    generated_recurrence_batches,
     sigmoid_log_scaled,
+    train_arm,
 )
 
 
@@ -99,6 +102,7 @@ def test_model_records_each_scale_boundary_and_invalid_count() -> None:
         width=8,
         heads=2,
         hidden_width=16,
+        depth=3,
         mode="log_scaled",
         seed=17,
     )
@@ -107,12 +111,15 @@ def test_model_records_each_scale_boundary_and_invalid_count() -> None:
     logits = model(tokens)
 
     assert torch.isfinite(logits).all()
-    for boundary in ("token_entry", "post_attention", "post_mlp"):
-        scale = model.last_telemetry[f"{boundary}_log_scale"]
-        invalid_count = model.last_telemetry[f"{boundary}_invalid_count"]
-        assert scale.shape == (2, 6, 1)
-        assert invalid_count.shape == ()
-        assert int(invalid_count) == 0
+    for layer in range(3):
+        for boundary in ("input", "post_attention", "post_mlp"):
+            scale = model.last_telemetry[f"layer_{layer}_{boundary}_log_scale"]
+            invalid_count = model.last_telemetry[
+                f"layer_{layer}_{boundary}_invalid_count"
+            ]
+            assert scale.shape == (2, 6, 1)
+            assert invalid_count.shape == ()
+            assert int(invalid_count) == 0
 
 
 def test_run_roots_are_full_width_distinct_and_domain_separated() -> None:
@@ -133,7 +140,14 @@ def test_run_roots_are_full_width_distinct_and_domain_separated() -> None:
 
 
 def test_modes_share_parameters_and_both_backpropagate() -> None:
-    common = {"vocab": 11, "width": 8, "heads": 2, "hidden_width": 16, "seed": 17}
+    common = {
+        "vocab": 11,
+        "width": 8,
+        "heads": 2,
+        "hidden_width": 16,
+        "depth": 3,
+        "seed": 17,
+    }
     unit = MatchedComplexModel(**common, mode="unit")
     log_scaled = MatchedComplexModel(**common, mode="log_scaled")
     unit_state = unit.state_dict()
@@ -151,3 +165,41 @@ def test_modes_share_parameters_and_both_backpropagate() -> None:
         for parameter in model.parameters():
             assert parameter.grad is not None
             assert torch.isfinite(parameter.grad).all()
+
+
+def test_training_row_records_each_layer_gradient_and_boundary() -> None:
+    config = RunConfig(
+        updates=1,
+        batch_size=2,
+        tokens=4,
+        vocab=7,
+        width=4,
+        heads=1,
+        hidden_width=8,
+        depth=2,
+    )
+    reference = MatchedComplexModel(
+        vocab=config.vocab,
+        width=config.width,
+        heads=config.heads,
+        hidden_width=config.hidden_width,
+        depth=config.depth,
+        mode="unit",
+        seed=19,
+    )
+    initial_state = {
+        name: value.detach().clone() for name, value in reference.state_dict().items()
+    }
+    batches = generated_recurrence_batches(config, torch.device("cpu"), 23)
+
+    result = train_arm(
+        "log_scaled", config, batches, initial_state, torch.device("cpu"), 19
+    )
+
+    rows = cast(list[dict[str, float | int | str]], result["rows"])
+    assert len(rows) == 1
+    row = rows[0]
+    for layer in range(config.depth):
+        assert cast(float, row[f"layer_{layer}_parameter_gradient_norm"]) > 0
+        for boundary in ("input", "post_attention", "post_mlp"):
+            assert row[f"layer_{layer}_{boundary}_invalid_count"] == 0

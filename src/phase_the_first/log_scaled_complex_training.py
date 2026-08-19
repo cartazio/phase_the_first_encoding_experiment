@@ -14,6 +14,7 @@ import math
 import secrets
 import subprocess
 import time
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -245,34 +246,25 @@ def random_unitary(width: int, generator: torch.Generator) -> Tensor:
     return q * phase.unsqueeze(0)
 
 
-class MatchedComplexModel(nn.Module):
-    """One shared mathematical block under unit or log-scaled state semantics."""
+class MatchedComplexBlock(nn.Module):
+    """One complex attention/MLP block with a fixed unitary rotation."""
 
     rotation: Tensor
 
     def __init__(
         self,
         *,
-        vocab: int,
         width: int,
         heads: int,
         hidden_width: int,
-        mode: ScaleMode,
-        seed: int,
+        generator: torch.Generator,
     ) -> None:
         super().__init__()
         if width % heads:
             raise ValueError("width must be head-aligned")
-        self.vocab = vocab
         self.width = width
         self.heads = heads
         self.head_width = width // heads
-        self.mode = mode
-        generator = torch.Generator().manual_seed(seed)
-        self.embedding = nn.Parameter(
-            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
-            / math.sqrt(2 * width)
-        )
         self.qkv = nn.Parameter(
             torch.randn(3 * width, width, dtype=torch.complex64, generator=generator)
             / math.sqrt(2 * width)
@@ -293,15 +285,11 @@ class MatchedComplexModel(nn.Module):
             torch.randn(width, hidden_width, dtype=torch.complex64, generator=generator)
             / math.sqrt(2 * hidden_width)
         )
-        self.readout = nn.Parameter(
-            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
-            / math.sqrt(2 * width)
-        )
         self.register_buffer("rotation", random_unitary(width, generator))
-        self.last_telemetry: dict[str, Tensor] = {}
 
-    def _boundary(self, state: LogComplexState) -> LogComplexState:
-        return state.unit_boundary() if self.mode == "unit" else state
+    @staticmethod
+    def _boundary(state: LogComplexState, mode: ScaleMode) -> LogComplexState:
+        return state.unit_boundary() if mode == "unit" else state
 
     def _attention(self, state: LogComplexState) -> tuple[LogComplexState, Tensor]:
         batch, tokens, _ = state.direction.shape
@@ -336,30 +324,21 @@ class MatchedComplexModel(nn.Module):
         gated = LogComplexState.factor(content.direction * gate, content.log_scale)
         return gated.linear(self.ff_out), gate
 
-    def forward(self, tokens: Tensor) -> Tensor:
-        token_indicators = F.one_hot(tokens, self.vocab).to(self.embedding.dtype)
-        embedded = token_indicators @ self.embedding
-        state = self._boundary(LogComplexState.factor(embedded))
-        token_entry = state
-        rotated = F.linear(state.direction, self.rotation)
-        state = LogComplexState(rotated, state.log_scale)
+    def forward(
+        self, state: LogComplexState, mode: ScaleMode
+    ) -> tuple[LogComplexState, dict[str, Tensor]]:
+        layer_input = self._boundary(state, mode)
+        rotated = F.linear(layer_input.direction, self.rotation)
+        state = LogComplexState(rotated, layer_input.log_scale)
         attention_update, attention = self._attention(state)
-        state = self._boundary(state.add(attention_update))
+        state = self._boundary(state.add(attention_update), mode)
         post_attention = state
         feed_forward_update, gate = self._feed_forward(state)
-        state = self._boundary(state.add(feed_forward_update))
+        state = self._boundary(state.add(feed_forward_update), mode)
         post_mlp = state
-        materialized = state.materialize()
-        torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
-            torch.all(
-                torch.isfinite(materialized.real) & torch.isfinite(materialized.imag)
-            ),
-            "final complex state is not materializable",
-        )
-        logits = F.linear(materialized, self.readout).real
-        self.last_telemetry = {
-            "token_entry_log_scale": token_entry.log_scale.detach(),
-            "token_entry_invalid_count": _invalid_state_count(token_entry).detach(),
+        telemetry = {
+            "input_log_scale": layer_input.log_scale.detach(),
+            "input_invalid_count": _invalid_state_count(layer_input).detach(),
             "post_attention_log_scale": post_attention.log_scale.detach(),
             "post_attention_invalid_count": _invalid_state_count(
                 post_attention
@@ -369,6 +348,72 @@ class MatchedComplexModel(nn.Module):
             "attention": attention.detach(),
             "gate": gate.detach(),
         }
+        return post_mlp, telemetry
+
+
+class MatchedComplexModel(nn.Module):
+    """A matched stack under unit or log-scaled persistent-state semantics."""
+
+    def __init__(
+        self,
+        *,
+        vocab: int,
+        width: int,
+        heads: int,
+        hidden_width: int,
+        depth: int = 1,
+        mode: ScaleMode,
+        seed: int,
+    ) -> None:
+        super().__init__()
+        if depth < 1:
+            raise ValueError("depth must be positive")
+        self.vocab = vocab
+        self.width = width
+        self.depth = depth
+        self.mode = mode
+        generator = torch.Generator().manual_seed(seed)
+        self.embedding = nn.Parameter(
+            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
+            / math.sqrt(2 * width)
+        )
+        self.blocks = nn.ModuleList(
+            MatchedComplexBlock(
+                width=width,
+                heads=heads,
+                hidden_width=hidden_width,
+                generator=generator,
+            )
+            for _ in range(depth)
+        )
+        self.readout = nn.Parameter(
+            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
+            / math.sqrt(2 * width)
+        )
+        self.last_telemetry: dict[str, Tensor] = {}
+
+    def _boundary(self, state: LogComplexState) -> LogComplexState:
+        return state.unit_boundary() if self.mode == "unit" else state
+
+    def forward(self, tokens: Tensor) -> Tensor:
+        token_indicators = F.one_hot(tokens, self.vocab).to(self.embedding.dtype)
+        embedded = token_indicators @ self.embedding
+        state = self._boundary(LogComplexState.factor(embedded))
+        all_telemetry: dict[str, Tensor] = {}
+        for layer, block_module in enumerate(self.blocks):
+            block = cast(MatchedComplexBlock, block_module)
+            state, telemetry = block(state, self.mode)
+            for name, value in telemetry.items():
+                all_telemetry[f"layer_{layer}_{name}"] = value
+        materialized = state.materialize()
+        torch._assert_async(  # pyright: ignore[reportPrivateUsage, reportPrivateImportUsage]
+            torch.all(
+                torch.isfinite(materialized.real) & torch.isfinite(materialized.imag)
+            ),
+            "final complex state is not materializable",
+        )
+        logits = F.linear(materialized, self.readout).real
+        self.last_telemetry = all_telemetry
         return logits
 
 
@@ -381,6 +426,7 @@ class RunConfig:
     width: int = 32
     heads: int = 4
     hidden_width: int = 64
+    depth: int = 1
     learning_rate: float = 3e-3
 
 
@@ -408,6 +454,19 @@ def _git_output(arguments: list[str], root: Path) -> str:
     ).stdout.strip()
 
 
+def _gradient_norm(parameters: Iterable[Tensor]) -> Tensor:
+    total: Tensor | None = None
+    for parameter in parameters:
+        gradient = parameter.grad
+        if gradient is None:
+            raise RuntimeError("matched model parameter has no gradient")
+        squared_norm = gradient.abs().square().sum()
+        total = squared_norm if total is None else total + squared_norm
+    if total is None:
+        raise RuntimeError("gradient norm requires at least one parameter")
+    return total.sqrt()
+
+
 def train_arm(
     mode: ScaleMode,
     config: RunConfig,
@@ -421,6 +480,7 @@ def train_arm(
         width=config.width,
         heads=config.heads,
         hidden_width=config.hidden_width,
+        depth=config.depth,
         mode=mode,
         seed=initialization_seed,
     ).to(device)
@@ -433,40 +493,62 @@ def train_arm(
         logits = model(tokens)
         loss = F.cross_entropy(logits.flatten(0, 1), targets.flatten())
         loss.backward()  # pyright: ignore[reportUnknownMemberType]
+        embedding_gradient_norm = _gradient_norm([model.embedding])
+        readout_gradient_norm = _gradient_norm([model.readout])
+        layer_gradient_norms = [
+            _gradient_norm(cast(MatchedComplexBlock, block).parameters())
+            for block in model.blocks
+        ]
         gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()  # pyright: ignore[reportUnknownMemberType]
         if device.type == "cuda":
             torch.cuda.synchronize(device)
         telemetry = model.last_telemetry
-        attention = telemetry["attention"]
-        gate = telemetry["gate"]
-        allowed = torch.tril(
-            torch.ones(attention.shape[-2:], device=attention.device, dtype=torch.bool)
-        )[None, None, :, :].expand_as(attention)
-        allowed_attention = attention.masked_select(allowed)
+        allowed_attention_values: list[Tensor] = []
+        gate_values: list[Tensor] = []
+        for layer in range(config.depth):
+            attention = telemetry[f"layer_{layer}_attention"]
+            allowed = torch.tril(
+                torch.ones(
+                    attention.shape[-2:], device=attention.device, dtype=torch.bool
+                )
+            )[None, None, :, :].expand_as(attention)
+            allowed_attention_values.append(attention.masked_select(allowed))
+            gate_values.append(telemetry[f"layer_{layer}_gate"].flatten())
+        allowed_attention = torch.cat(allowed_attention_values)
+        gates = torch.cat(gate_values)
         row: dict[str, float | int | str] = {
             "mode": mode,
             "update": update,
             "loss": float(loss.detach()),
             "gradient_norm": float(gradient_norm.detach()),
+            "embedding_gradient_norm": float(embedding_gradient_norm.detach()),
+            "readout_gradient_norm": float(readout_gradient_norm.detach()),
             "attention_below_1e-4_fraction": float(
                 (allowed_attention < 1e-4).float().mean()
             ),
             "attention_above_1_minus_1e-4_fraction": float(
                 (allowed_attention > 1 - 1e-4).float().mean()
             ),
-            "gate_below_1e-4_fraction": float((gate < 1e-4).float().mean()),
-            "gate_above_1_minus_1e-4_fraction": float((gate > 1 - 1e-4).float().mean()),
+            "gate_below_1e-4_fraction": float((gates < 1e-4).float().mean()),
+            "gate_above_1_minus_1e-4_fraction": float(
+                (gates > 1 - 1e-4).float().mean()
+            ),
             "seconds": time.perf_counter() - started,
         }
-        for boundary in ("token_entry", "post_attention", "post_mlp"):
-            log_scale = telemetry[f"{boundary}_log_scale"]
-            row[f"{boundary}_log_scale_min"] = float(log_scale.min())
-            row[f"{boundary}_log_scale_mean"] = float(log_scale.mean())
-            row[f"{boundary}_log_scale_max"] = float(log_scale.max())
-            row[f"{boundary}_invalid_count"] = int(
-                telemetry[f"{boundary}_invalid_count"]
+        for layer, layer_gradient_norm in enumerate(layer_gradient_norms):
+            row[f"layer_{layer}_parameter_gradient_norm"] = float(
+                layer_gradient_norm.detach()
             )
+            for boundary in ("input", "post_attention", "post_mlp"):
+                prefix = f"layer_{layer}_{boundary}"
+                log_scale = telemetry[f"{prefix}_log_scale"]
+                row[f"{prefix}_log_scale_min"] = float(log_scale.min())
+                row[f"{prefix}_log_scale_mean"] = float(log_scale.mean())
+                row[f"{prefix}_log_scale_max"] = float(log_scale.max())
+                row[f"{prefix}_invalid_count"] = int(
+                    telemetry[f"{prefix}_invalid_count"]
+                )
         rows.append(row)
     return {
         "mode": mode,
@@ -493,6 +575,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
         width=config.width,
         heads=config.heads,
         hidden_width=config.hidden_width,
+        depth=config.depth,
         mode="unit",
         seed=initialization_seed,
     )
@@ -506,7 +589,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
         ),
     ]
     payload = {
-        "schema": "log_scaled_complex_training.v2",
+        "schema": "log_scaled_complex_training.v3",
         "author": "Carter Schonwald",
         "git_commit": commit,
         "git_status_before": status,
@@ -529,7 +612,7 @@ def run(config: RunConfig, out_dir: Path, roots: RunRoots) -> Path:
     digest = hashlib.sha3_256(encoded).hexdigest()[:12]
     timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%dT%H%M%SNYC")
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"log_scaled_complex_training_result_v2_{timestamp}_{digest}.json"
+    path = out_dir / f"log_scaled_complex_training_result_v3_{timestamp}_{digest}.json"
     path.write_bytes(encoded)
     if _git_output(["status", "--porcelain"], root):
         raise RuntimeError("experiment checkout became dirty")
@@ -542,6 +625,7 @@ def parse_args() -> argparse.Namespace:
         "--out", type=Path, default=Path("runs/log_scaled_complex_training")
     )
     parser.add_argument("--updates", type=int, default=64)
+    parser.add_argument("--depth", type=int, default=1)
     parser.add_argument("--initialization-root")
     parser.add_argument("--training-batches-root")
     return parser.parse_args()
@@ -562,7 +646,7 @@ def main() -> None:
             provenance="explicit replay roots supplied on command line",
         )
     )
-    config = RunConfig(updates=cast(int, args.updates))
+    config = RunConfig(updates=cast(int, args.updates), depth=cast(int, args.depth))
     print(run(config, cast(Path, args.out), roots))
 
 
