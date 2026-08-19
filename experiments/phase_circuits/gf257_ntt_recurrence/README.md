@@ -32,10 +32,23 @@ Every fresh execution elects four pairwise-distinct 256-bit roots from the OS
 CSPRNG and writes them to the start artifact before identification or evaluation.
 Explicit replay preserves all four roots and the complete configuration.
 
+The fixed full panel runs three independent fresh-root executions with 16 local
+identification examples and 8 evaluation examples per length. Its panel-start
+record fixes the count and treatment before any cell elects roots. Every cell is
+then independently regenerated and verified; the panel summarizer additionally
+checks that all 12 named roots are distinct and reports the first failing length
+and stage for each representation.
+
 From a clean committed worktree:
 
 ```powershell
 uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\run.py
+```
+
+Run the frozen three-root panel:
+
+```powershell
+uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\run_panel.py
 ```
 
 Verify by regenerating the complete exact treatment and checking every bundled
@@ -43,6 +56,12 @@ source:
 
 ```powershell
 uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\verify.py RESULT.json BUNDLE.zip
+```
+
+After a panel completes, regenerate all cells and write its compact summary:
+
+```powershell
+uv run --active --no-sync python experiments\phase_circuits\gf257_ntt_recurrence\summarize_panel.py PANEL_START.json PANEL_COMPLETION.json --out-dir DIR
 ```
 
 This CPU treatment makes no CUDA throughput or kernel claim. That remains the

@@ -7,6 +7,23 @@ not measurements. Keep each entry to one to three paragraphs; longer designs
 belong in timestamped, content-addressed files under `notes/`, referenced here
 by a stable descriptive link.
 
+## 2026-08-19 — Freeze the exact GF257 NTT fresh-root panel
+
+Item 3c's full panel fixes three independent fresh-root executions, 16 exact
+local-identification examples per training length, and 8 evaluation examples
+per length before any full-run roots are elected. Each execution has distinct
+roots for prefix initialization, balanced initialization, training panels, and
+evaluation panels; the panel requires all 12 roots to be distinct. The primary
+law is exactness through length 256 for analytic, shared-inferred, and
+transported-shared representations. The negative controls must remain exact
+through trained length 16 and first differ from the NTT at length 32, stage 4,
+while retaining exact model-specific round trips.
+
+This panel tests root-invariance of exact finite-field identification and the
+causal boundary at the first physically untouched stage. It does not estimate
+an optimizer success probability, because identification is an exact linear
+solve, and it makes no storage, CUDA, throughput, or bank-orbit claim.
+
 ## 2026-08-19 — Live transport screen fixes operators before fresh roots
 
 The next unit/log comparison uses the repository's live hierarchical

@@ -42,6 +42,8 @@ ROOT_NAMES = (
 SOURCE_PATHS = (
     Path(__file__).resolve(),
     Path(__file__).resolve().with_name("verify.py"),
+    Path(__file__).resolve().with_name("run_panel.py"),
+    Path(__file__).resolve().with_name("summarize_panel.py"),
     Path(__file__).resolve().with_name("README.md"),
     ROOT / "src/phase_the_first/gf257_ntt.py",
     ROOT / "src/phase_the_first/gf257_ntt_experiment.py",

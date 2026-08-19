@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import torch
+
+from phase_the_first.gf257_ntt import exact_butterfly_core, random_invertible_bank
 from phase_the_first.gf257_ntt_experiment import (
     GF257NTTConfig,
     evaluate_gf257_ntt,
     field_panel,
     train_gf257_ntt,
 )
-
-from phase_the_first.gf257_ntt import exact_butterfly_core, random_invertible_bank
 
 ROOT_A = "11" * 32
 ROOT_B = "22" * 32
