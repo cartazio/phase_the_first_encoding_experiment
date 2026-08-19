@@ -28,6 +28,7 @@ uv run python \
 uv run python experiments/packing/polar_surface_byte_codebook/run.py --help
 uv run python experiments/provenance/hierarchical_residual_forecaster/run.py --help
 uv run python experiments/provenance/transition_oracle/run.py --help
+uv run python experiments/performance/complex_cartesian_representation/run.py --help
 ```
 
 ## Mechanism map
@@ -42,12 +43,13 @@ uv run python experiments/provenance/transition_oracle/run.py --help
 | `language_models/context_phase_factors/` | Which of the 16 token/sequence/hierarchy/flag phase-factor arms contributes under a fixed prose protocol? |
 | `language_models/nested_provenance_phase_forecast/` | Is nested provenance merely decodable, or does its auxiliary objective shape the byte model? |
 | `language_models/projective_phase_readout/` | Does gauge-invariant Fubini--Study token readout improve over the ordinary readout path? |
-| `language_models/complex_polar_transport/` | Do native complex-polar blocks survive tensor and parameter-budget controls? |
+| `language_models/complex_polar_transport/` | How do radius-carrying native complex-polar blocks and globally normalized unit-complex blocks compare with the tensor and parameter-budget controls? |
 | `packing/polar_surface_byte_codebook/` | How far apart can 256 byte codes be packed when surface and phase-equivalence metric are independent choices? |
 | `packing/search_additive_mode_bases.py` | Which pairwise-coprime primitive modes maximize finite signed-sum coverage at a fixed circuit depth? |
 | `phase_circuits/gradient_calculator/` | Can gradient descent recover an inspectable phase-character full adder that composes beyond its training width? |
 | `provenance/hierarchical_residual_forecaster/` | Can an explicit bounded path mixture predict multi-step nested provenance transitions coherently? |
 | `provenance/transition_oracle/` | Does an independent byte parser agree with the model's hierarchical provenance transition support? |
+| `performance/complex_cartesian_representation/` | What is the eager and compiled training-update cost of the same three-layer phase-coupled block when only its 18 complex-linear projections use native-complex versus paired-real execution? |
 | `corpora/phase_prose/` | How is the 27-writing provenance-bound corpus built and content-verified? |
 
 Each directory names one live mechanism or support boundary. Revisions use Git;
