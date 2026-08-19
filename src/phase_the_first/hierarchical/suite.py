@@ -2302,11 +2302,11 @@ class NativeComplexAttention(nn.Module):
             self.register_parameter("rotation_basis", None)
             self.register_parameter("rotation_mix", None)
 
-    def forward(
+    def forward_with_weights(
         self,
         value: Tensor,
         coords: Tensor | AttentionCoordinates,
-    ) -> Tensor:
+    ) -> tuple[Tensor, Tensor]:
         if not torch.is_complex(value):
             raise TypeError("native-complex attention requires a complex tensor")
         batch, tokens, _ = value.shape
@@ -2374,7 +2374,15 @@ class NativeComplexAttention(nn.Module):
             mix = torch.sigmoid(self.rotation_mix)[None, :, None, None]
             mixed = ordinary * (1.0 - mix) + rotated * mix
         output = mixed.transpose(1, 2).reshape(batch, tokens, self.complex_width)
-        return self.out(output)
+        return self.out(output), attention
+
+    def forward(
+        self,
+        value: Tensor,
+        coords: Tensor | AttentionCoordinates,
+    ) -> Tensor:
+        output, _ = self.forward_with_weights(value, coords)
+        return output
 
 
 class NativeComplexFeedForward(nn.Module):
@@ -2386,10 +2394,35 @@ class NativeComplexFeedForward(nn.Module):
         self.gate = NativeComplexLinear(complex_width, hidden_width)
         self.out = NativeComplexLinear(hidden_width, complex_width)
 
-    def forward(self, value: Tensor) -> Tensor:
+    def forward_with_gate(self, value: Tensor) -> tuple[Tensor, Tensor]:
         content = self.content(value)
         gate = torch.sigmoid(self.gate(value).real)
-        return self.out(content * gate)
+        return self.out(content * gate), gate
+
+    def forward(self, value: Tensor) -> Tensor:
+        output, _ = self.forward_with_gate(value)
+        return output
+
+
+def _unit_complex_invalid_count(value: Tensor) -> Tensor:
+    norm = torch.sqrt(value.abs().square().sum(dim=-1))
+    valid = (
+        torch.isfinite(value.real).all(dim=-1)
+        & torch.isfinite(value.imag).all(dim=-1)
+        & torch.isclose(norm, torch.ones_like(norm), rtol=2e-4, atol=2e-5)
+    )
+    return (~valid).sum()
+
+
+def _log_scaled_complex_invalid_count(state: LogScaledComplexVector) -> Tensor:
+    norm = torch.sqrt(state.direction.abs().square().sum(dim=-1, keepdim=True))
+    valid = (
+        torch.isfinite(state.direction.real).all(dim=-1, keepdim=True)
+        & torch.isfinite(state.direction.imag).all(dim=-1, keepdim=True)
+        & torch.isclose(norm, torch.ones_like(norm), rtol=2e-4, atol=2e-5)
+        & (torch.isfinite(state.log_scale) | torch.isneginf(state.log_scale))
+    )
+    return (~valid).sum()
 
 
 class UnitComplexBlock(nn.Module):
@@ -2417,6 +2450,10 @@ class UnitComplexBlock(nn.Module):
         self.feed_forward = NativeComplexFeedForward(
             complex_width, config.ff_mult * complex_width
         )
+        self.last_boundary_log_scales: tuple[Tensor, Tensor, Tensor] | None = None
+        self.last_boundary_invalid_counts: tuple[Tensor, Tensor, Tensor] | None = None
+        self.last_attention: Tensor | None = None
+        self.last_gate: Tensor | None = None
 
     @staticmethod
     def _state_boundary(value: Tensor) -> Tensor:
@@ -2431,12 +2468,29 @@ class UnitComplexBlock(nn.Module):
             raise TypeError("native-complex block requires a complex tensor")
         normalized_entry = self._state_boundary(state)
         rotated = self.rotation.rotate_tensor(normalized_entry)
-        attended = self._state_boundary(
-            rotated + self.residual_gain * self.attention(rotated, coords)
+        attention_update, attention = self.attention.forward_with_weights(
+            rotated, coords
         )
-        return self._state_boundary(
-            attended + self.residual_gain * self.feed_forward(attended)
+        attended = self._state_boundary(rotated + self.residual_gain * attention_update)
+        feed_forward_update, gate = self.feed_forward.forward_with_gate(attended)
+        output = self._state_boundary(
+            attended + self.residual_gain * feed_forward_update
         )
+        zero_scale = torch.zeros(
+            *normalized_entry.shape[:-1],
+            1,
+            dtype=normalized_entry.real.dtype,
+            device=normalized_entry.device,
+        )
+        self.last_boundary_log_scales = (zero_scale, zero_scale, zero_scale)
+        self.last_boundary_invalid_counts = (
+            _unit_complex_invalid_count(normalized_entry).detach(),
+            _unit_complex_invalid_count(attended).detach(),
+            _unit_complex_invalid_count(output).detach(),
+        )
+        self.last_attention = attention.detach()
+        self.last_gate = gate.detach()
+        return output
 
 
 def _factor_log_scaled_with_base(
@@ -2668,6 +2722,9 @@ class LogScaledComplexBlock(nn.Module):
             complex_width, config.ff_mult * complex_width
         )
         self.last_boundary_log_scales: tuple[Tensor, Tensor, Tensor] | None = None
+        self.last_boundary_invalid_counts: tuple[Tensor, Tensor, Tensor] | None = None
+        self.last_attention: Tensor | None = None
+        self.last_gate: Tensor | None = None
 
     def forward(
         self,
@@ -2680,15 +2737,22 @@ class LogScaledComplexBlock(nn.Module):
         rotated = LogScaledComplexVector.from_unit_direction_and_log_scale(
             rotated_direction, state.log_scale, axis=state.axis
         )
-        attention_update, _ = self.attention.forward_log_scaled(rotated, coords)
+        attention_update, attention = self.attention.forward_log_scaled(rotated, coords)
         post_attention = rotated.add(attention_update.scale(self.residual_gain))
-        feed_forward_update, _ = self.feed_forward.forward_log_scaled(post_attention)
+        feed_forward_update, gate = self.feed_forward.forward_log_scaled(post_attention)
         post_mlp = post_attention.add(feed_forward_update.scale(self.residual_gain))
         self.last_boundary_log_scales = (
             state.log_scale.detach(),
             post_attention.log_scale.detach(),
             post_mlp.log_scale.detach(),
         )
+        self.last_boundary_invalid_counts = (
+            _log_scaled_complex_invalid_count(rotated).detach(),
+            _log_scaled_complex_invalid_count(post_attention).detach(),
+            _log_scaled_complex_invalid_count(post_mlp).detach(),
+        )
+        self.last_attention = attention.detach()
+        self.last_gate = gate.detach()
         return post_mlp
 
 
