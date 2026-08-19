@@ -246,6 +246,16 @@ def random_unitary(width: int, generator: torch.Generator) -> Tensor:
     return q * phase.unsqueeze(0)
 
 
+def _derived_torch_seed(seed: int, domain: str) -> int:
+    encoded_seed = seed.to_bytes(8, "big", signed=False)
+    digest = hashlib.sha3_256(encoded_seed + domain.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") & ((1 << 63) - 1)
+
+
+def _generator(seed: int, domain: str) -> torch.Generator:
+    return torch.Generator().manual_seed(_derived_torch_seed(seed, domain))
+
+
 class MatchedComplexBlock(nn.Module):
     """One complex attention/MLP block with a fixed unitary rotation."""
 
@@ -372,9 +382,13 @@ class MatchedComplexModel(nn.Module):
         self.width = width
         self.depth = depth
         self.mode = mode
-        generator = torch.Generator().manual_seed(seed)
         self.embedding = nn.Parameter(
-            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
+            torch.randn(
+                vocab,
+                width,
+                dtype=torch.complex64,
+                generator=_generator(seed, "embedding"),
+            )
             / math.sqrt(2 * width)
         )
         self.blocks = nn.ModuleList(
@@ -382,12 +396,17 @@ class MatchedComplexModel(nn.Module):
                 width=width,
                 heads=heads,
                 hidden_width=hidden_width,
-                generator=generator,
+                generator=_generator(seed, f"block_{layer}"),
             )
-            for _ in range(depth)
+            for layer in range(depth)
         )
         self.readout = nn.Parameter(
-            torch.randn(vocab, width, dtype=torch.complex64, generator=generator)
+            torch.randn(
+                vocab,
+                width,
+                dtype=torch.complex64,
+                generator=_generator(seed, "readout"),
+            )
             / math.sqrt(2 * width)
         )
         self.last_telemetry: dict[str, Tensor] = {}

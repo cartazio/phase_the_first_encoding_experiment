@@ -167,6 +167,37 @@ def test_modes_share_parameters_and_both_backpropagate() -> None:
             assert torch.isfinite(parameter.grad).all()
 
 
+def test_depths_share_embedding_readout_and_block_prefix_initialization() -> None:
+    shallow = MatchedComplexModel(
+        vocab=11,
+        width=8,
+        heads=2,
+        hidden_width=16,
+        mode="unit",
+        seed=17,
+        depth=1,
+    )
+    deep = MatchedComplexModel(
+        vocab=11,
+        width=8,
+        heads=2,
+        hidden_width=16,
+        mode="unit",
+        seed=17,
+        depth=4,
+    )
+
+    shallow_state = shallow.state_dict()
+    deep_state = deep.state_dict()
+    shared_names = ["embedding", "readout"] + [
+        name for name in shallow_state if name.startswith("blocks.0.")
+    ]
+    for name in shared_names:
+        torch.testing.assert_close(
+            shallow_state[name], deep_state[name], rtol=0.0, atol=0.0
+        )
+
+
 def test_training_row_records_each_layer_gradient_and_boundary() -> None:
     config = RunConfig(
         updates=1,
